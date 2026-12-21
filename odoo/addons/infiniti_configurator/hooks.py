@@ -26,6 +26,18 @@ MATERIAL_SEED = [
         "metalness": 0.0,
     },
     {
+        "name": "Melamina grafito 18 mm",
+        "code": "mel-graphite-18",
+        "sequence": 25,
+        "material_type": "melamine",
+        "thickness_mm": 18.0,
+        "price_per_m2": 34.0,
+        "density_kg_m3": 690.0,
+        "color_hex": "#5B5F66",
+        "roughness": 0.58,
+        "metalness": 0.0,
+    },
+    {
         "name": "Lacado gris perla 19 mm",
         "code": "lac-grey-19",
         "sequence": 30,
@@ -35,6 +47,42 @@ MATERIAL_SEED = [
         "density_kg_m3": 720.0,
         "color_hex": "#C9C7C1",
         "roughness": 0.35,
+        "metalness": 0.0,
+    },
+    {
+        "name": "Melamina texturizada antracita 18 mm",
+        "code": "tex-antracite-18",
+        "sequence": 40,
+        "material_type": "textured_melamine",
+        "thickness_mm": 18.0,
+        "price_per_m2": 33.0,
+        "density_kg_m3": 690.0,
+        "color_hex": "#3A3D42",
+        "roughness": 0.72,
+        "metalness": 0.0,
+    },
+    {
+        "name": "Contrachapado de abedul 18 mm",
+        "code": "ply-birch-18",
+        "sequence": 50,
+        "material_type": "plywood",
+        "thickness_mm": 18.0,
+        "price_per_m2": 52.0,
+        "density_kg_m3": 680.0,
+        "color_hex": "#D9B77C",
+        "roughness": 0.6,
+        "metalness": 0.0,
+    },
+    {
+        "name": "Roble macizo 20 mm",
+        "code": "solid-oak-20",
+        "sequence": 60,
+        "material_type": "solid_wood",
+        "thickness_mm": 20.0,
+        "price_per_m2": 96.0,
+        "density_kg_m3": 720.0,
+        "color_hex": "#9C6B3F",
+        "roughness": 0.58,
         "metalness": 0.0,
     },
 ]
@@ -59,6 +107,16 @@ HARDWARE_SEED = [
 ]
 
 
+def ensure_materials(env):
+    """Crea los materiales de la semilla que falten (idempotente, no pisa ediciones)."""
+    Material = env["infiniti.material"].sudo()
+    existing = set(Material.search([]).mapped("code"))
+    missing = [row for row in MATERIAL_SEED if row["code"] not in existing]
+    if missing:
+        Material.create(missing)
+    return len(missing)
+
+
 def post_init_hook(env):
     """Semilla inicial: catálogo, producto configurable, ajustes y token del BFF."""
     params = env["ir.config_parameter"].sudo()
@@ -69,9 +127,7 @@ def post_init_hook(env):
     )
     params.set_param("infiniti_configurator.api_token", token)
 
-    Material = env["infiniti.material"].sudo()
-    if not Material.search_count([]):
-        Material.create(MATERIAL_SEED)
+    ensure_materials(env)
 
     Hardware = env["infiniti.hardware"].sudo()
     if not Hardware.search_count([]):

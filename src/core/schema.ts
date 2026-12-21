@@ -19,6 +19,7 @@ export const MaterialSpecSchema = z.object({
   code: z.string().min(1),
   label: z.string().min(1),
   type: z.enum(MATERIAL_TYPES),
+  typeLabel: z.string().min(1).optional(),
   thicknessMm: z.number().positive(),
   pricePerM2Cents: z.number().int().nonnegative(),
   densityKgM3: z.number().positive(),
@@ -26,6 +27,7 @@ export const MaterialSpecSchema = z.object({
   roughness: z.number().min(0).max(1),
   metalness: z.number().min(0).max(1).default(0),
   textureUrl: z.string().min(1).optional(),
+  hasTexture: z.boolean().optional(),
 });
 export type MaterialSpec = z.infer<typeof MaterialSpecSchema>;
 

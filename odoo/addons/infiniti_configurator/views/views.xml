@@ -10,6 +10,8 @@
                 <field name="name"/>
                 <field name="material_type"/>
                 <field name="thickness_mm"/>
+                <field name="color_hex"/>
+                <field name="texture_url" optional="hide"/>
                 <field name="price_per_m2"/>
                 <field name="density_kg_m3"/>
                 <field name="color_hex"/>

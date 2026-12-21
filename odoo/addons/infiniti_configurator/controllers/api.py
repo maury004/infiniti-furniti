@@ -88,6 +88,9 @@ class InfinitiConfiguratorController(http.Controller):
         version = "odoo-" + max(stamps).strftime("%Y%m%d%H%M%S%f") if stamps else "odoo-0"
         currency = settings.currency_id.name or env.company.currency_id.name
 
+        type_labels = dict(
+            materials._fields["material_type"]._description_selection(env)
+        )
         material_rows = []
         for m in materials:
             row = {
@@ -95,12 +98,14 @@ class InfinitiConfiguratorController(http.Controller):
                 "code": m.code,
                 "label": m.name,
                 "type": m.material_type,
+                "typeLabel": type_labels.get(m.material_type, m.material_type),
                 "thicknessMm": m.thickness_mm,
                 "pricePerM2Cents": int(round(m.price_per_m2 * 100)),
                 "densityKgM3": m.density_kg_m3,
                 "colorHex": m.color_hex,
                 "roughness": m.roughness,
                 "metalness": m.metalness,
+                "hasTexture": bool(m.texture_url),
             }
             if m.texture_url:
                 row["textureUrl"] = m.texture_url

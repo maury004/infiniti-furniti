@@ -36,6 +36,8 @@ describe("BFF", () => {
     const body = await res.json();
     expect(body.version).toBe("test-1");
     expect(body.materials).toHaveLength(2);
+    expect(body.materials[0].typeLabel).toBe("Melamina");
+    expect(body.materials[0].hasTexture).toBe(false);
   });
 
   it("rechaza add-to-cart sin Idempotency-Key", async () => {

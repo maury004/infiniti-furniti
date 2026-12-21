@@ -2,7 +2,6 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import type { Catalog, ConfiguratorState, ValidationResult } from "../core";
 import {
   ARCHETYPE_LABELS,
-  MATERIAL_TYPE_LABELS,
   cmToDisplay,
   displayToCm,
   formatLengthCm,
@@ -551,6 +550,9 @@ function MaterialsSection({
       <div className="material-list" role="radiogroup" aria-label={legend}>
         {catalog.materials.map((material) => {
           const active = selectedId === material.id;
+          const hasTexture = material.hasTexture ?? Boolean(material.textureUrl);
+          const typeLabel = material.typeLabel ?? material.type;
+          const colorHex = material.colorHex.toUpperCase();
           return (
             <label
               key={material.id}
@@ -570,14 +572,27 @@ function MaterialsSection({
               />
               <span
                 className="material-swatch"
-                style={{ backgroundColor: material.colorHex }}
-                aria-hidden="true"
+                role="img"
+                aria-label={`Color ${colorHex}${hasTexture ? " con textura" : ""}`}
+                title={`${colorHex}${hasTexture ? " · textura PBR" : ""}`}
+                data-color={colorHex}
+                data-texture={hasTexture ? "true" : "false"}
+                style={{
+                  backgroundColor: material.colorHex,
+                  ...(material.textureUrl
+                    ? { backgroundImage: `url("${material.textureUrl}")` }
+                    : {}),
+                }}
               />
               <span className="material-option__body">
                 <strong>{material.label}</strong>
                 <span className="material-option__meta">
-                  {MATERIAL_TYPE_LABELS[material.type]} · {material.thicknessMm} mm ·{" "}
-                  {formatMoney(material.pricePerM2Cents, currency)}/m²
+                  {typeLabel} · {material.thicknessMm} mm ·{" "}
+                  {formatMoney(material.pricePerM2Cents, currency)}/m² ·{" "}
+                  <span className="material-color-code" title={`Color PBR ${colorHex}`}>
+                    {colorHex}
+                  </span>
+                  {hasTexture && <span className="material-badge">Textura</span>}
                 </span>
               </span>
             </label>

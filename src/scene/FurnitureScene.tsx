@@ -28,22 +28,39 @@ interface MaterialEntry {
 function useCatalogMaterials(catalog: Catalog): Map<string, THREE.MeshStandardMaterial> {
   const entries = useMemo<MaterialEntry[]>(() => {
     const loader = new THREE.TextureLoader();
+    const loadedTextures = new Set<THREE.Texture>();
     return catalog.materials.map((spec) => {
-      let texture: THREE.Texture | null = null;
-      if (spec.textureUrl) {
-        texture = loader.load(spec.textureUrl);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.wrapS = THREE.RepeatWrapping;
-        texture.wrapT = THREE.RepeatWrapping;
-        texture.repeat.set(2, 2);
-        texture.anisotropy = 4;
-      }
       const material = new THREE.MeshStandardMaterial({
-        color: texture ? new THREE.Color("#ffffff") : new THREE.Color(spec.colorHex),
-        map: texture,
+        color: new THREE.Color(spec.colorHex),
         roughness: spec.roughness,
         metalness: spec.metalness,
       });
+      let texture: THREE.Texture | null = null;
+      if (spec.textureUrl) {
+        texture = loader.load(
+          spec.textureUrl,
+          (loaded) => {
+            if (!loadedTextures.has(loaded)) return;
+            loaded.colorSpace = THREE.SRGBColorSpace;
+            loaded.wrapS = THREE.RepeatWrapping;
+            loaded.wrapT = THREE.RepeatWrapping;
+            loaded.repeat.set(2, 2);
+            loaded.anisotropy = 4;
+            material.map = loaded;
+            material.color.set("#ffffff");
+            material.needsUpdate = true;
+          },
+          undefined,
+          () => {
+            // Si la textura falla se conserva el color plano de Odoo.
+            if (texture) loadedTextures.delete(texture);
+          }
+        );
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(2, 2);
+        loadedTextures.add(texture);
+      }
       return { spec, material, texture };
     });
   }, [catalog]);

@@ -47,7 +47,7 @@ odoo -d odoo -i website_sale,infiniti_configurator --without-demo --proxy-mode
 
 El hook de instalación siembra:
 
-- 3 materiales: `mel-white-18` (28,00/m²), `mel-oak-18` (39,00/m²), `lac-grey-19` (54,00/m²)
+- 7 materiales: `mel-white-18` (28,00/m²), `mel-oak-18` (39,00/m²), `mel-graphite-18` (34,00/m²), `lac-grey-19` (54,00/m², MDF lacado), `tex-antracite-18` (33,00/m², melamina texturizada), `ply-birch-18` (52,00/m², contrachapado) y `solid-oak-20` (96,00/m², madera maciza)
 - 2 herrajes: `kit-drawer-premium` (25,00, 1,2 kg), `kit-drawer-basic` (12,50, 0,9 kg)
 - Producto configurable `INFINITI-CUSTOM-FURNITURE` (servicio, vendible online)
 - Ajustes `infiniti.settings`: tablero 2400×3050 mm, kerf 4 mm, retazo mínimo 150×150 mm, margen 30 %, canto 2,5/m, **moneda de la empresa**
@@ -92,7 +92,9 @@ docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator --stop-a
 docker compose up -d odoo
 ```
 
-El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon.
+El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon. Las migraciones versionadas (p. ej. `migrations/19.0.1.1.0/post-migrate.py` que añade los materiales nuevos de la semilla sin pisar ediciones) se ejecutan automáticamente al subir la versión del manifiesto.
+
+Cada material define en Odoo su tipo (`material_type`), color PBR (`color_hex`, validado como `#RRGGBB`), rugosidad/metalizado y, opcionalmente, `texture_url`. El catálogo expone `typeLabel` y `hasTexture`; cambiar estos valores en Odoo se refleja en el configurador al recargar, sin recompilar la SPA.
 
 ## 2. Producción self-hosted (Odoo existente)
 

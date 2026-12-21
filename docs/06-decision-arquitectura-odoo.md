@@ -76,7 +76,7 @@ Navegador
 
 | Modelo | Uso |
 | --- | --- |
-| `infiniti.material` | Código, tipo, espesor (mm), precio/m², densidad, color/roughness/metalness y textura PBR opcional. |
+| `infiniti.material` | Código, tipo, espesor (mm), precio/m², densidad, color PBR validado (`#RRGGBB`), roughness/metalness y textura PBR opcional; el catálogo expone `typeLabel`/`hasTexture`/`textureUrl`. |
 | `infiniti.hardware` | Kits de herraje: precio unitario y peso por kit. |
 | `infiniti.settings` | Singleton lógico: tablero por defecto `2400 × 3050 mm`, kerf, retazo mínimo, margen %, canto €/m, moneda, producto configurable y web del carrito. |
 | `infiniti.configuration` | Configuración enviada: `config_uuid` único, pedido/línea, `archetype`, `catalog_version`, `config_json`, `totals_json`, `unit_price`, estado y moneda. |
