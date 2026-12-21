@@ -50,7 +50,8 @@ Reglas duras:
 
 | Módulo | Responsabilidad |
 | --- | --- |
-| `schema.ts` | Tipos + esquemas Zod (estado, materiales, tableros, opciones de precio), `schemaVersion` y migraciones. Validación de rangos de entrada. |
+| `schema.ts` | Tipos + esquemas Zod (estado, materiales, tableros, opciones de precio, tema), `schemaVersion` y migraciones. Validación de rangos de entrada. |
+| `theme.ts` | Utilidades deterministas de color/contraste WCAG y `buildThemeTokens(theme)`: deriva los tokens visuales (superficies, tinta, acento, estados, despiece y escena) desde el tema de Odoo. |
 | `catalog.ts` | Catálogo versionado: materiales (código, tipo, espesor, densidad, precio/m², PBR), tableros por defecto `2400 × 3050 mm` y variables por lote, herrajes, margen y moneda. |
 | `geometry.ts` | Solver paramétrico: alturas izquierda/derecha, pendiente superior, columnas, repisas, cajones, maletero, holguras. Devuelve un `FurnitureModel` (paneles con tamaño, posición, rotación y veta; huecos; advertencias). |
 | `validation.ts` | Reglas de dominio: rangos, holgura mínima entre frentes `>= 3 mm`, gálibo bajo inclinación, colisiones. Errores bloqueantes vs advertencias. |
@@ -105,6 +106,7 @@ El mismo estado JSON + misma `catalogVersion` debe producir siempre el mismo mod
 - Estado serializable en Zustand (`src/ui/store.ts`) con persistencia validada en `localStorage`; el estado importado/exportado sigue el esquema versionado y nunca restaura configuraciones inválidas.
 - Wizard de 6 pasos + toggle a modo experto: arquetipo, dimensiones, maletero, interior, materiales/herrajes, resumen. En modo experto todas las secciones y la vista están visibles.
 - Selectores de material con muestra de color PBR, código, espesor y precio/m².
+- Tema visual (`src/ui/theme.ts`): `applyTheme` escribe las variables CSS derivadas del tema de Odoo en `<html>` antes de renderizar; `styles.css` solo contiene el fallback de Odoo 19 en `:root` y usa variables para superficies, texto, acento, estados, despiece y barra de carrito.
 - Barra inferior fija con precio orientativo sin impuestos y peso, y botón **Añadir al carrito** con `Idempotency-Key`, estados de carga/error/reintento y enlace `cartUrl`.
 - Visor 2D de despiece (`CutPlan2D`) con tableros, retazos, aprovechamiento y piezas no colocadas.
 - Escena 3D cargada de forma diferida (`React.lazy`): paneles PBR, cotas 3D, silueta humana, apertura de cajones, cámara que encuadra el mueble y liberación de materiales/texturas/geometrías.
@@ -120,6 +122,7 @@ El mismo estado JSON + misma `catalogVersion` debe producir siempre el mismo mod
 Hono sobre Node >= 22, con la misma origen pública que la SPA:
 
 - `GET /api/health`: liveness.
+- `GET /api/v1/theme`: tema visual del Website activo de Odoo, validado con Zod, cacheado (`CATALOG_CACHE_TTL_MS`) y con fallback `DEFAULT_THEME` si Odoo falla o el payload es inválido (cabecera `Cache-Control: no-store`).
 - `GET /api/v1/catalog`: snapshot del catálogo desde el addon Odoo, validado con Zod y cacheado (`CATALOG_CACHE_TTL_MS`).
 - `POST /api/v1/cart`: valida con Zod + `src/core`, recalcula totales, exige `Idempotency-Key`, comprueba `Origin` y llama a `POST /infiniti/api/v1/cart` del addon reenviando cookie/host/proto; devuelve `cartUrl` y totales autoritativos.
 - Cotizaciones (`/api/v1/quotes`) y retazos (`/api/v1/offcuts`): no incluidos en esta fase; el addon ya modela `infiniti.offcut` y el catálogo los expone.
@@ -129,13 +132,14 @@ Hono sobre Node >= 22, con la misma origen pública que la SPA:
 
 ## Pruebas y calidad
 
-- Vitest en `src/core/__tests__/` (22 tests) y `server/app.test.ts` (6 tests):
+- Vitest en `src/core/__tests__/` (43 tests) y `server/app.test.ts` (10 tests; 53 en total):
   - catálogo/estado por defecto y rechazo de catálogos inválidos;
   - validación de rangos, holguras (`>= 3 mm`), materiales desconocidos, cajones bajo la inclinación y banco plano;
   - geometría inclinada, maletero, gálibo de frentes y determinismo;
   - peso/precio con casos conocidos y redondeo en centavos;
   - nesting: agrupación, kerf, veta bloqueada vs `allowGrainRotation`, retazos, piezas demasiado grandes y orden estable;
-  - BFF: catálogo validado, `Idempotency-Key`, `Origin`, recálculo servidor + reenvío de cookie, configuración inválida sin llamar a Odoo y Odoo caído → 503.
+  - tema: normalización/mezcla de color, luminancia y ratio de contraste WCAG, `ensureContrast`, validación Zod de hex y pilas de fuentes, tokens AA para Odoo por defecto, tema personalizado, primario oscuro y primario claro, y determinismo;
+  - BFF: catálogo validado, `Idempotency-Key`, `Origin`, recálculo servidor + reenvío de cookie, configuración inválida sin llamar a Odoo y Odoo caído → 503; tema validado, fallback por caída y por payload inválido, y caché por TTL.
 - Criterios funcionales en [`05-acceptance-criteria.md`](./05-acceptance-criteria.md).
 - Puerta de CI: `npm run typecheck && npm run test && npm run build && npm run server:build`.
 - Verificación de integración real (Docker Compose + Odoo 19): **completada y verificada** (catálogo, carrito, impuestos, `/shop/cart`, idempotencia); evidencia en [`07-despliegue-docker.md`](./07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
@@ -154,9 +158,9 @@ Hono sobre Node >= 22, con la misma origen pública que la SPA:
 
 - `src/core/`: esquemas Zod, catálogo, geometría, validación, BOM/costes con cantos por tipo, nesting con estrategias deterministas y tests.
 - `src/scene/FurnitureScene.tsx`: render R3F con paneles PBR, cotas, silueta humana y liberación de recursos.
-- `src/ui/`: store Zustand, App, workspace, controles wizard/experto, inspector, visor 2D de despiece y barra de carrito.
-- `src/integration/api.ts`: cliente HTTP tipado del BFF con validación Zod y errores uniformes.
-- `server/`: BFF Hono (`config.ts`, `app.ts`, `index.ts`, `odoo/client.ts`) con 6 tests; `server:build` genera un bundle ESM autocontenido.
+- `src/ui/`: store Zustand, App, workspace, controles wizard/experto, inspector, visor 2D de despiece, barra de carrito y `theme.ts` (variables CSS del tema Odoo).
+- `src/integration/api.ts`: cliente HTTP tipado del BFF con validación Zod y errores uniformes (catálogo, tema y carrito).
+- `server/`: BFF Hono (`config.ts`, `app.ts`, `index.ts`, `odoo/client.ts`) con 10 tests; `server:build` genera un bundle ESM autocontenido.
 - `odoo/addons/infiniti_configurator/`: addon Odoo 19 (modelos, hook de semilla, API interna con token, vistas, accesos).
 - Docker: `Dockerfile.web`, `Dockerfile.server`, `docker/nginx.conf`, `docker-compose.yml`, `.env.example` y `docs/07-despliegue-docker.md`.
-- **Integración verificada:** despliegue local activo en `http://localhost:8080/configurador/` con Odoo 19 real; catálogo 200 con tableros por material y cantos, carrito con pedido `S00001` (`278.01` + `41.70` = `319.71` y línea posterior `286.99` + `43.05` = `330.04` con cantos por tipo) e idempotencia comprobada. La BD nueva usa USD e impuesto del 15 % por defecto (configurable en Odoo).
+- **Integración verificada:** despliegue local activo en `http://localhost:8080/configurador/` con Odoo 19 real; catálogo 200 con tableros por material y cantos, carrito con pedido `S00001` (`278.01` + `41.70` = `319.71` y línea posterior `286.99` + `43.05` = `330.04` con cantos por tipo) e idempotencia comprobada. La BD nueva usa USD e impuesto del 15 % por defecto (configurable en Odoo). **Tema (FIX-004):** `/api/v1/theme` sirve la paleta y fuentes del Website activo (`odoo-theme-<sha1>`), con fallback al tema Odoo 19; cambiar el color primario en Odoo se refleja en `/configurador/` al recargar sin rebuild y mantiene contraste AA.

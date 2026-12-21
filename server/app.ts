@@ -1,13 +1,16 @@
 import { Hono } from "hono";
 import {
   CartRequestSchema,
+  DEFAULT_THEME,
   buildBom,
   parseCatalog,
+  parseTheme,
   solveGeometry,
   validateConfig,
   type Catalog,
   type ConfiguratorState,
   type QuoteTotals,
+  type Theme,
 } from "../src/core";
 import type { ServerConfig } from "./config";
 import {
@@ -20,6 +23,7 @@ export interface AppDeps {
   config: ServerConfig;
   odoo: OdooGateway;
   now?: () => number;
+  logError?: (message: string, error: unknown) => void;
 }
 
 class CatalogService {
@@ -47,6 +51,45 @@ class CatalogService {
       return await this.inFlight;
     } finally {
       this.inFlight = null;
+    }
+  }
+}
+
+class ThemeService {
+  private cached: Theme | null = null;
+  private expiresAt = 0;
+  private inFlight: Promise<Theme> | null = null;
+
+  constructor(
+    private readonly odoo: OdooGateway,
+    private readonly ttlMs: number,
+    private readonly now: () => number,
+    private readonly logError: (message: string, error: unknown) => void
+  ) {}
+
+  async get(): Promise<Theme> {
+    if (this.cached && this.now() < this.expiresAt) return this.cached;
+    if (this.inFlight) return this.inFlight;
+    this.inFlight = (async () => {
+      const raw = await this.odoo.getTheme();
+      const theme = parseTheme(raw);
+      this.cached = theme;
+      this.expiresAt = this.now() + this.ttlMs;
+      return theme;
+    })();
+    try {
+      return await this.inFlight;
+    } finally {
+      this.inFlight = null;
+    }
+  }
+
+  async getWithFallback(): Promise<Theme> {
+    try {
+      return await this.get();
+    } catch (error) {
+      this.logError("[theme] no se pudo obtener el tema de Odoo; se usa el tema por defecto", error);
+      return DEFAULT_THEME;
     }
   }
 }
@@ -81,6 +124,14 @@ export function buildApp(deps: AppDeps): Hono {
     deps.odoo,
     deps.config.catalogCacheTtlMs,
     deps.now ?? Date.now
+  );
+  const now = deps.now ?? Date.now;
+  const logError = deps.logError ?? ((message: string, error: unknown) => console.error(message, error));
+  const themeService = new ThemeService(
+    deps.odoo,
+    deps.config.catalogCacheTtlMs,
+    now,
+    logError
   );
 
   const mapOdooError = (error: unknown) => {
@@ -117,6 +168,12 @@ export function buildApp(deps: AppDeps): Hono {
       if (mapped.status === 500) console.error("[catalog] error inesperado", error);
       return c.json(mapped.body, mapped.status);
     }
+  });
+
+  app.get("/api/v1/theme", async (c) => {
+    const theme = await themeService.getWithFallback();
+    c.header("Cache-Control", "no-store");
+    return c.json(theme);
   });
 
   app.post("/api/v1/cart", async (c) => {

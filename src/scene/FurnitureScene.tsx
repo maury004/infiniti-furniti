@@ -12,11 +12,30 @@ import type {
 
 const MM = 0.001;
 
+const SCENE_FALLBACKS = {
+  line: "#5D5F62",
+  floor: "#D4D4D4",
+  human: "#919294",
+  labelBg: "rgba(33, 37, 41, 0.86)",
+  labelInk: "#FFFFFF",
+  labelMutedBg: "rgba(255, 255, 255, 0.92)",
+  labelMutedInk: "#212529",
+  labelMutedBorder: "#8E8E8F",
+  font: '"Inter", "Odoo Unicode Support Noto", sans-serif',
+};
+
+function readCssVar(name: string, fallback: string): string {
+  if (typeof document === "undefined") return fallback;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
 interface SceneProps {
   model: FurnitureModel;
   catalog: Catalog;
   units: ConfiguratorState["units"];
   viewport: ConfiguratorState["viewport"];
+  themeVersion: string;
 }
 
 interface MaterialEntry {
@@ -112,14 +131,23 @@ function roundedRectPath(
   ctx.closePath();
 }
 
-function useLabelSprites(specs: LabelSpec[]) {
+function useLabelSprites(specs: LabelSpec[], themeVersion: string) {
   const specsKey = JSON.stringify(specs);
   const sprites = useMemo(() => {
     const fontPx = 28;
     const padX = 18;
     const padY = 10;
     const dpr = 2;
-    const font = `600 ${fontPx}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+    const fontFamily = readCssVar("--font-sans", SCENE_FALLBACKS.font);
+    const font = `600 ${fontPx}px ${fontFamily}`;
+    const labelBg = readCssVar("--scene-label-bg", SCENE_FALLBACKS.labelBg);
+    const labelInk = readCssVar("--scene-label-ink", SCENE_FALLBACKS.labelInk);
+    const mutedBg = readCssVar("--scene-label-muted-bg", SCENE_FALLBACKS.labelMutedBg);
+    const mutedInk = readCssVar("--scene-label-muted-ink", SCENE_FALLBACKS.labelMutedInk);
+    const mutedBorder = readCssVar(
+      "--scene-label-muted-border",
+      SCENE_FALLBACKS.labelMutedBorder
+    );
 
     return specs.map((spec) => {
       const canvas = document.createElement("canvas");
@@ -136,14 +164,14 @@ function useLabelSprites(specs: LabelSpec[]) {
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, logicalW, logicalH);
       roundedRectPath(ctx, 1, 1, logicalW - 2, logicalH - 2, logicalH / 2);
-      ctx.fillStyle = spec.muted ? "rgba(255,253,248,0.92)" : "rgba(31,36,31,0.84)";
+      ctx.fillStyle = spec.muted ? mutedBg : labelBg;
       ctx.fill();
       if (spec.muted) {
-        ctx.strokeStyle = "rgba(200,192,172,1)";
+        ctx.strokeStyle = mutedBorder;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
-      ctx.fillStyle = spec.muted ? "#4c5249" : "#fffdf8";
+      ctx.fillStyle = spec.muted ? mutedInk : labelInk;
       ctx.font = font;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -171,7 +199,7 @@ function useLabelSprites(specs: LabelSpec[]) {
         heightM,
       };
     });
-  }, [specsKey]);
+  }, [specsKey, themeVersion]);
 
   useEffect(
     () => () => {
@@ -187,8 +215,8 @@ function useLabelSprites(specs: LabelSpec[]) {
   return sprites;
 }
 
-function Labels({ specs }: { specs: LabelSpec[] }) {
-  const sprites = useLabelSprites(specs);
+function Labels({ specs, themeVersion }: { specs: LabelSpec[]; themeVersion: string }) {
+  const sprites = useLabelSprites(specs, themeVersion);
   return (
     <group>
       {sprites.map((sprite, index) =>
@@ -251,28 +279,32 @@ function HumanScale({
   x,
   heightCm,
   units,
+  themeVersion,
 }: {
   x: number;
   heightCm: number;
   units: ConfiguratorState["units"];
+  themeVersion: string;
 }) {
   const h = heightCm / 100;
   const headR = h * 0.062;
+  const humanColor = readCssVar("--scene-human", SCENE_FALLBACKS.human);
   return (
     <group position={[x, 0, 0.18]}>
       <mesh position={[0, h * 0.46, 0]} castShadow={false}>
         <cylinderGeometry args={[h * 0.075, h * 0.06, h * 0.5, 20]} />
-        <meshStandardMaterial color="#8c877a" roughness={0.95} transparent opacity={0.5} depthWrite={false} />
+        <meshStandardMaterial color={humanColor} roughness={0.95} transparent opacity={0.5} depthWrite={false} />
       </mesh>
       <mesh position={[0, h * 0.7, 0]} castShadow={false}>
         <capsuleGeometry args={[h * 0.08, h * 0.2, 6, 16]} />
-        <meshStandardMaterial color="#8c877a" roughness={0.95} transparent opacity={0.5} depthWrite={false} />
+        <meshStandardMaterial color={humanColor} roughness={0.95} transparent opacity={0.5} depthWrite={false} />
       </mesh>
       <mesh position={[0, h * 0.9, 0]} castShadow={false}>
         <sphereGeometry args={[headR, 20, 16]} />
-        <meshStandardMaterial color="#8c877a" roughness={0.95} transparent opacity={0.5} depthWrite={false} />
+        <meshStandardMaterial color={humanColor} roughness={0.95} transparent opacity={0.5} depthWrite={false} />
       </mesh>
       <Labels
+        themeVersion={themeVersion}
         specs={[
           {
             text: `Referencia humana · ${dimLabel(heightCm, units)}`,
@@ -288,9 +320,11 @@ function HumanScale({
 function Dimensions({
   model,
   units,
+  themeVersion,
 }: {
   model: FurnitureModel;
   units: ConfiguratorState["units"];
+  themeVersion: string;
 }) {
   const w = model.boundsMm.widthMm * MM;
   const d = model.boundsMm.depthMm * MM;
@@ -302,7 +336,7 @@ function Dimensions({
     heightLeftCm: model.boundsMm.heightLeftMm / 10,
     heightRightCm: model.boundsMm.heightRightMm / 10,
   };
-  const lineColor = "#33413a";
+  const lineColor = readCssVar("--scene-line", SCENE_FALLBACKS.line);
   const frontZ = d + 0.16;
   const rightX = w + 0.22;
 
@@ -342,7 +376,7 @@ function Dimensions({
       <Line points={depthLine} color={lineColor} lineWidth={1.5} />
       <Line points={leftLine} color={lineColor} lineWidth={1.5} />
       {showRightHeight && <Line points={rightLine} color={lineColor} lineWidth={1.5} />}
-      <Labels specs={labelSpecs} />
+      <Labels specs={labelSpecs} themeVersion={themeVersion} />
     </group>
   );
 }
@@ -387,8 +421,9 @@ function CameraRig({ width, depth, height }: { width: number; depth: number; hei
   return null;
 }
 
-export function FurnitureScene({ model, catalog, units, viewport }: SceneProps) {
+export function FurnitureScene({ model, catalog, units, viewport, themeVersion }: SceneProps) {
   const materials = useCatalogMaterials(catalog);
+  const floorColor = readCssVar("--scene-floor", SCENE_FALLBACKS.floor);
   const widthM = model.boundsMm.widthMm * MM;
   const depthM = model.boundsMm.depthMm * MM;
   const heightM = model.boundsMm.heightMaxMm * MM;
@@ -433,15 +468,22 @@ export function FurnitureScene({ model, catalog, units, viewport }: SceneProps) 
 
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.004, 0]} receiveShadow>
           <circleGeometry args={[6, 64]} />
-          <meshStandardMaterial color="#e7e1d4" roughness={0.96} metalness={0} />
+          <meshStandardMaterial color={floorColor} roughness={0.96} metalness={0} />
         </mesh>
 
         <group position={[-widthM / 2, 0, -depthM / 2]}>
           <Panels model={model} materials={materials} openFactor={viewport.openFactor} />
           {viewport.showHumanScale && (
-            <HumanScale x={widthM + 0.4} heightCm={viewport.humanHeightCm} units={units} />
+            <HumanScale
+              x={widthM + 0.4}
+              heightCm={viewport.humanHeightCm}
+              units={units}
+              themeVersion={themeVersion}
+            />
           )}
-          {viewport.showDimensions && <Dimensions model={model} units={units} />}
+          {viewport.showDimensions && (
+            <Dimensions model={model} units={units} themeVersion={themeVersion} />
+          )}
         </group>
 
         <CameraRig width={framing.width} depth={framing.depth} height={framing.height} />

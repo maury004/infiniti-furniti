@@ -24,11 +24,11 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 ## Estructura
 
 ```text
-src/core/          Motor determinista TS puro: schema, catalog, geometry, validation, bom, nesting + tests
+src/core/          Motor determinista TS puro: schema, theme, catalog, geometry, validation, bom, nesting + tests
 src/scene/         Escena R3F (PBR, cotas, silueta humana, apertura de cajones, liberación de recursos)
 src/ui/            Store Zustand, wizard/experto, inspector, visor de despiece 2D y barra de carrito
 src/integration/   Cliente HTTP tipado del BFF
-server/            BFF Hono: /api/health, /api/v1/catalog, /api/v1/cart + cliente del addon + tests
+server/            BFF Hono: /api/health, /api/v1/theme, /api/v1/catalog, /api/v1/cart + cliente del addon + tests
 odoo/addons/infiniti_configurator/  Addon Odoo: modelos, API interna con token, vistas y seed
 docker/            Configuración de Nginx (SPA + /api + Odoo)
 Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
@@ -38,7 +38,7 @@ Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
 
 ```bash
 npm install
-npm run test          # 28 tests (core + BFF)
+npm run test          # 53 tests (core + BFF)
 npm run typecheck
 npm run build         # SPA en dist/web (base /configurador/)
 
@@ -60,7 +60,7 @@ docker compose up -d --build
 - Odoo: <http://localhost:8080/>
 - Health del BFF: <http://localhost:8080/api/health>
 
-> **Estado de verificación:** typecheck, tests, build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real (catálogo, carrito, impuestos, `/shop/cart` e idempotencia; pedido `S00001`). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
+> **Estado de verificación:** typecheck, tests, build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real (catálogo, tema del Website, carrito, impuestos, `/shop/cart` e idempotencia; pedido `S00001`). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
 
 ## Publicación en GitHub
 

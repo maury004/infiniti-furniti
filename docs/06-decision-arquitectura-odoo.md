@@ -34,7 +34,7 @@ Navegador
 
 ## Flujo “Añadir al carrito”
 
-1. La SPA pide `GET /api/v1/catalog` al BFF. El BFF consulta `GET /infiniti/api/v1/catalog` en Odoo (token interno), valida con Zod y cachea brevemente (`CATALOG_CACHE_TTL_MS`).
+1. La SPA pide `GET /api/v1/catalog` y `GET /api/v1/theme` al BFF en paralelo. El BFF consulta `GET /infiniti/api/v1/catalog` y `GET /infiniti/api/v1/theme` en Odoo (token interno), valida con Zod y cachea brevemente (`CATALOG_CACHE_TTL_MS`); si el tema falla o es inválido, sirve `DEFAULT_THEME` de Odoo 19.
 2. El usuario configura; la UI calcula en local geometría, despiece, peso y precio orientativo con `src/core/` (determinista). El precio mostrado es orientativo sin impuestos.
 3. Al pulsar **Añadir al carrito**, la SPA genera/retiene una `Idempotency-Key` y hace `POST /api/v1/cart` con `{ state }` (`schemaVersion: "2.0.0"`).
 4. El BFF:
@@ -57,6 +57,7 @@ Navegador
 | Método y ruta | Uso | Respuesta |
 | --- | --- | --- |
 | `GET /api/health` | Liveness | `{ ok: true }` |
+| `GET /api/v1/theme` | Tema visual del Website activo de Odoo (`Cache-Control: no-store`) | `{ version, colors: { primary, secondary, light, surface, dark, bodyColor, bodyBg, menu, footer, danger, warning, success, info }, fonts: { sans, headings, monospace } }` |
 | `GET /api/v1/catalog` | Snapshot validado del catálogo de Odoo | `Catalog` (`version`, `currency`, `product`, `materials[]`, `hardware[]`, `edgeBands[]`, `pricing`, `offcuts[]`) |
 | `POST /api/v1/cart` | Recalcular y añadir la configuración al carrito Odoo | `{ cartUrl, orderId?, orderName?, lineId?, configurationId?, totals }` |
 
@@ -64,11 +65,19 @@ Navegador
 - Errores uniformes: `{ error: { code, message, details? } }` con códigos `VALIDATION_ERROR`, `INVALID_CONFIGURATION`, `MISSING_IDEMPOTENCY_KEY`, `ORIGIN_NOT_ALLOWED`, `ODOO_UNAVAILABLE`, `ODOO_INTEGRATION_ERROR`, `INTERNAL_ERROR`.
 - Importes siempre en **centavos enteros**; el BFF redondea y suma una sola vez. Odoo recibe el precio unitario sin impuestos y calcula los impuestos.
 
+### Tema de Odoo (`GET /api/v1/theme`)
+
+- El addon (v1.3.0) resuelve el Website activo (`infiniti.settings.website_id` o el primero disponible) y obtiene su bundle `web.assets_frontend` compilado con `ir.qweb._get_asset_bundle(..., css=True, js=False, assets_params={website_id, unique, lang})`. De ese CSS extrae `--o-color-1..5`, `--body-color`, `--body-bg`, `--menu`, `--footer`, `--danger`, `--warning`, `--success`, `--info`, `--font-sans-serif`, `--headings-font` y `--font-monospace`, con fallback a los valores de Odoo 19.
+- La `version` es `odoo-theme-<sha1 12>` sobre el JSON canónico de colores y fuentes; cualquier cambio de paleta o tipografía en el Website cambia la versión.
+- El BFF (`ThemeService`) valida con `ThemeSchema` (hex `#RRGGBB` y pilas de fuentes acotadas), cachea con el mismo TTL que el catálogo y sirve `no-store`; si Odoo falla o el payload no pasa Zod, devuelve `DEFAULT_THEME` y registra el error.
+- La SPA aplica los tokens derivados por `buildThemeTokens` (`src/core/theme.ts`, contraste AA garantizado) como variables CSS en `<html>` mediante `applyTheme` antes de renderizar; no necesita rebuild al cambiar el tema en Odoo.
+
 ### Interno (addon Odoo, no expuesto por Nginx)
 
 | Método y ruta | Autenticación | Uso |
 | --- | --- | --- |
 | `GET /infiniti/api/v1/health` | `X-Configurator-Token` | Salud del addon |
+| `GET /infiniti/api/v1/theme` | `X-Configurator-Token` | Extrae colores y fuentes del Website activo desde el bundle compilado `web.assets_frontend`; devuelve `version` (`odoo-theme-<sha1 12>`), `colors` y `fonts` |
 | `GET /infiniti/api/v1/catalog` | `X-Configurator-Token` | Serializa materiales (con tablero efectivo y canto), herrajes, cantos, ajustes, retazos y producto |
 | `POST /infiniti/api/v1/cart` | `X-Configurator-Token` + cookie de sesión | Crea configuración + línea de carrito idempotente |
 
@@ -84,7 +93,7 @@ Navegador
 | `infiniti.offcut` | Inventario de retazos reutilizables (material, espesor, medidas, disponibilidad, ubicación). |
 | `sale.order.line` (extensión) | Campo `infiniti_configuration_id` para trazar la línea del carrito a su configuración. |
 
-- `post_init_hook(env)` siembra cantos, materiales (con tablero y canto por defecto), herrajes, producto configurable (`INFINITI-CUSTOM-FURNITURE`), ajustes y token; las migraciones `19.0.1.1.0` y `19.0.1.2.0` completan bases existentes de forma idempotente.
+- `post_init_hook(env)` siembra cantos, materiales (con tablero y canto por defecto), herrajes, producto configurable (`INFINITI-CUSTOM-FURNITURE`), ajustes y token; las migraciones `19.0.1.1.0` y `19.0.1.2.0` completan bases existentes de forma idempotente. La versión `1.3.0` del addon añade `GET /infiniti/api/v1/theme` sin cambios de modelos ni migración.
 - El catálogo expone `version` derivada de `write_date` de materiales, herrajes, cantos, ajustes y retazos, `currency`, `product.taxIds`, `edgeBands[]` y `pricing` en centavos (con `defaultBoardWidthMm/HeightMm` y `edgeBandingPricePerMeterCents` como fallback). El BFF recalcula el BOM con el precio del canto de cada tipo y la optimización con el tablero de cada material; el navegador nunca fija importes.
 
 ## Seguridad
@@ -105,6 +114,7 @@ Navegador
 - **Moneda/impuestos:** `infiniti.settings.currency_id` toma la moneda de la empresa (`res.company.currency_id`). Una BD nueva de Odoo 19 trae USD e impuesto por defecto del 15 %; si el negocio usa EUR/IVA español hay que cambiar empresa, impuestos, `infiniti.settings.currency_id` y el impuesto del producto configurable.
 - **Verificación realizada (2026-12-21):** `docker compose up -d --build` con `odoo:19.0`, `postgres:16-alpine`, BFF y Nginx; addon instalado/actualizado con `-u`, catálogo 200, `/infiniti/*` 403 desde el exterior, pedido real `S00001` creado (`278.01` subtotal + `41.70` impuestos = `319.71`), `/shop/cart` correcto e idempotencia comprobada (misma `Idempotency-Key` → mismo pedido, 1 configuración, 1 línea).
 - **Verificación FIX-003 (addon v1.2.0):** migración `19.0.1.2.0` aplicada, 7 materiales y 3 cantos en catálogo; edición RPC de tablero/canto reflejada sin rebuild y valores inválidos rechazados; segunda línea real en `S00001` por `286.99` + `43.05` impuestos = `330.04` (pedido acumulado `565.00` + `84.75` = `649.75`); smoke de despiece con dos tamaños de hoja, componentes/cantos/bordes y sin errores de consola; `npm test` 41/41.
+- **Verificación FIX-004 (addon v1.3.0):** `GET /api/v1/theme` por defecto `odoo-theme-1a80d3758f79` (`#714B67`/`#F0CDA8`, fuentes Inter/Inter Tight); cambiando la paleta del Website (`o-color-1=#0F6B5C`, `o-color-2=#E9A23B`) el payload pasa a `odoo-theme-b318389d5318` y `/configurador/` se actualiza al recargar sin rebuild (verde `#0F6B5C`, hover `#0D5A4D`, `--terracotta #885E23`, despiece y botones), coherente con `/shop` y `/` (`--o-color-1=#0F6B5C`); revertido vuelve a `#714B67`. Fallback `fallback-odoo-19` comprobado durante el arranque de Odoo y ante payload inválido; escritorio 1440×900 y móvil 390×844 sin errores de consola; `npm test` 53/53 (8 tests de tema + 4 de BFF).
 
 ## Variables de entorno
 

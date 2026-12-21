@@ -1,4 +1,4 @@
-import type { Catalog, ConfiguratorState } from "../schema";
+import type { Catalog, ConfiguratorState, Theme } from "../schema";
 
 export const testCatalog: Catalog = {
   version: "test-1",
@@ -73,6 +73,30 @@ export const testCatalog: Catalog = {
     minRemnantHeightMm: 150,
   },
   offcuts: [],
+};
+
+export const testTheme: Theme = {
+  version: "test-theme-1",
+  colors: {
+    primary: "#0F6B5C",
+    secondary: "#E9A23B",
+    light: "#EEF4F2",
+    surface: "#FFFFFF",
+    dark: "#101828",
+    bodyColor: "#1F2A28",
+    bodyBg: "#FFFFFF",
+    menu: "#FFFFFF",
+    footer: "#EEF4F2",
+    danger: "#B42318",
+    warning: "#B54708",
+    success: "#067647",
+    info: "#0BA5EC",
+  },
+  fonts: {
+    sans: '"Inter", "Odoo Unicode Support Noto", sans-serif',
+    headings: '"Fraunces", Georgia, serif',
+    monospace: 'ui-monospace, "Cascadia Mono", Consolas, monospace',
+  },
 };
 
 export function makeState(overrides: Partial<ConfiguratorState> = {}): ConfiguratorState {

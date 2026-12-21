@@ -1,11 +1,79 @@
+import hashlib
 import hmac
 import json
 import logging
+import re
 
 from odoo import http
 from odoo.http import Response, request
 
 _logger = logging.getLogger(__name__)
+
+_DEFAULT_THEME_COLORS = {
+    "primary": "#714B67",
+    "secondary": "#F0CDA8",
+    "light": "#F6F5F4",
+    "surface": "#FFFFFF",
+    "dark": "#1B1319",
+    "bodyColor": "#212529",
+    "bodyBg": "#FFFFFF",
+    "menu": "#FFFFFF",
+    "footer": "#F6F5F4",
+    "danger": "#DC3545",
+    "warning": "#FFC107",
+    "success": "#28A745",
+    "info": "#17A2B8",
+}
+_DEFAULT_THEME_FONTS = {
+    "sans": '"Inter", "Odoo Unicode Support Noto", sans-serif',
+    "headings": '"Inter Tight", "Odoo Unicode Support Noto", sans-serif',
+    "monospace": 'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+}
+_NAMED_COLORS = {"white": "#FFFFFF", "black": "#000000"}
+_FONT_STACK_RE = re.compile(r"^[A-Za-z0-9\s,\"_.\-]{1,260}$")
+
+
+def _css_var(css_text, name):
+    match = re.search(
+        r"(?<![\w-])" + re.escape(name) + r"\s*:\s*([^;{}]+)", css_text
+    )
+    return match.group(1).strip() if match else None
+
+
+def _css_var_all(css_text, name):
+    pattern = r"(?<![\w-])" + re.escape(name) + r"\s*:\s*([^;{}]+)"
+    return [m.group(1).strip() for m in re.finditer(pattern, css_text)]
+
+
+def _resolve_css_value(value, css_text, depth=0):
+    if not value or depth > 4:
+        return value
+    match = re.fullmatch(r"var\(\s*(--[\w-]+)\s*\)", value.strip())
+    if not match:
+        return value.strip()
+    resolved = _css_var(css_text, match.group(1))
+    return _resolve_css_value(resolved, css_text, depth + 1)
+
+
+def _theme_color(value, fallback):
+    if not value:
+        return fallback
+    raw = value.strip()
+    lowered = raw.lower()
+    if lowered in _NAMED_COLORS:
+        return _NAMED_COLORS[lowered]
+    if re.fullmatch(r"#[0-9a-fA-F]{3}", raw):
+        return "#" + "".join(ch * 2 for ch in raw[1:]).upper()
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", raw):
+        return raw.upper()
+    return fallback
+
+
+def _theme_font(value, fallback):
+    candidate = (value or "").strip()
+    if candidate and _FONT_STACK_RE.fullmatch(candidate):
+        return candidate
+    return fallback
 
 
 def _json(payload, status=200):
@@ -62,6 +130,99 @@ class InfinitiConfiguratorController(http.Controller):
         if payload is None:
             return _json({"error": "Falta configurar el producto configurable en Odoo"}, 503)
         return _json(payload)
+
+    @http.route(
+        "/infiniti/api/v1/theme",
+        type="http",
+        auth="public",
+        methods=["GET"],
+        csrf=False,
+    )
+    def theme(self, **kwargs):
+        denied = _check_token()
+        if denied:
+            return denied
+        try:
+            payload = self._serialize_theme()
+        except Exception:
+            _logger.exception("No se pudo obtener el tema del Website de Odoo")
+            return _json({"error": "No se pudo obtener el tema de Odoo"}, 500)
+        return _json(payload)
+
+    def _serialize_theme(self):
+        env = request.env
+        settings = env["infiniti.settings"].sudo().get_settings()
+        website = settings.website_id.sudo() or env["website"].sudo().search(
+            [], order="id", limit=1
+        )
+        if not website:
+            raise ValueError("No hay ninguna web configurada en Odoo")
+
+        bundle = env["ir.qweb"].sudo()._get_asset_bundle(
+            "web.assets_frontend",
+            css=True,
+            js=False,
+            assets_params={
+                "website_id": website.id,
+                "unique": "1",
+                "lang": env.lang or "en_US",
+            },
+        )
+        asset = bundle.css()
+        raw = b"".join(part.raw or b"" for part in asset)
+        css_text = raw.decode("utf-8", "ignore")
+
+        defaults = _DEFAULT_THEME_COLORS
+        colors = {
+            "primary": _theme_color(_css_var(css_text, "--o-color-1"), defaults["primary"]),
+            "secondary": _theme_color(_css_var(css_text, "--o-color-2"), defaults["secondary"]),
+            "light": _theme_color(_css_var(css_text, "--o-color-3"), defaults["light"]),
+            "surface": _theme_color(_css_var(css_text, "--o-color-4"), defaults["surface"]),
+            "dark": _theme_color(_css_var(css_text, "--o-color-5"), defaults["dark"]),
+            "bodyColor": _theme_color(_css_var(css_text, "--body-color"), defaults["bodyColor"]),
+            "bodyBg": _theme_color(_css_var(css_text, "--body-bg"), defaults["bodyBg"]),
+            "menu": _theme_color(_css_var(css_text, "--menu"), defaults["menu"]),
+            "footer": _theme_color(_css_var(css_text, "--footer"), defaults["footer"]),
+            "danger": _theme_color(_css_var(css_text, "--danger"), defaults["danger"]),
+            "warning": _theme_color(_css_var(css_text, "--warning"), defaults["warning"]),
+            "success": _theme_color(_css_var(css_text, "--success"), defaults["success"]),
+            "info": _theme_color(_css_var(css_text, "--info"), defaults["info"]),
+        }
+
+        fonts_default = _DEFAULT_THEME_FONTS
+        sans = _theme_font(
+            _resolve_css_value(_css_var(css_text, "--font-sans-serif"), css_text),
+            fonts_default["sans"],
+        )
+        headings_raw = None
+        for candidate in _css_var_all(css_text, "--headings-font"):
+            resolved = _resolve_css_value(candidate, css_text)
+            if resolved:
+                headings_raw = resolved
+        if not headings_raw:
+            headings_raw = _resolve_css_value(
+                _css_var(css_text, "--default-headings-font"), css_text
+            )
+        if headings_raw and "," not in headings_raw:
+            headings_raw = "%s, %s" % (headings_raw, sans)
+        headings = _theme_font(headings_raw, fonts_default["headings"])
+        monospace = _theme_font(
+            _resolve_css_value(_css_var(css_text, "--font-monospace"), css_text),
+            fonts_default["monospace"],
+        )
+
+        canonical = json.dumps(
+            {"colors": colors, "fonts": {"sans": sans, "headings": headings, "monospace": monospace}},
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+        )
+        version = "odoo-theme-" + hashlib.sha1(canonical.encode("utf-8")).hexdigest()[:12]
+        return {
+            "version": version,
+            "colors": colors,
+            "fonts": {"sans": sans, "headings": headings, "monospace": monospace},
+        }
 
     def _serialize_catalog(self):
         env = request.env

@@ -149,24 +149,22 @@ export function CutPlan2D({ cutPlan, catalog, units, pieces }: CutPlan2DProps) {
                   preserveAspectRatio="xMidYMid meet"
                 >
                   <rect
+                    className="sheet__board"
                     x={0}
                     y={0}
                     width={sheet.boardWidthMm}
                     height={sheet.boardHeightMm}
-                    fill="#efe9dc"
-                    stroke="#c8c0ae"
                     strokeWidth={2}
                     vectorEffect="non-scaling-stroke"
                   />
                   {sheet.leftoverRemnants.map((remnant, remIndex) => (
                     <rect
+                      className="sheet__remnant"
                       key={`rem-${remIndex}`}
                       x={remnant.x}
                       y={remnant.y}
                       width={remnant.widthMm}
                       height={remnant.heightMm}
-                      fill="none"
-                      stroke="#b4532a"
                       strokeWidth={1.5}
                       strokeDasharray="6 4"
                       vectorEffect="non-scaling-stroke"
@@ -179,12 +177,11 @@ export function CutPlan2D({ cutPlan, catalog, units, pieces }: CutPlan2DProps) {
                     return (
                       <g key={placement.pieceId}>
                         <rect
+                          className="sheet__piece"
                           x={placement.x}
                           y={placement.y}
                           width={placement.widthMm}
                           height={placement.heightMm}
-                          fill="#355445"
-                          stroke="#f7f3e8"
                           strokeWidth={1.5}
                           vectorEffect="non-scaling-stroke"
                         />
@@ -195,11 +192,11 @@ export function CutPlan2D({ cutPlan, catalog, units, pieces }: CutPlan2DProps) {
                         </title>
                         {showText && (
                           <text
+                            className="sheet__piece-label"
                             x={placement.x + placement.widthMm / 2}
                             y={placement.y + placement.heightMm / 2 + fontSize * 0.35}
                             textAnchor="middle"
                             fontSize={fontSize}
-                            fill="#f7f3e8"
                             pointerEvents="none"
                           >
                             {shortLabel(placement.label)}

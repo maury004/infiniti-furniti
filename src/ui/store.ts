@@ -1,12 +1,21 @@
 import { create } from "zustand";
 import {
   ConfiguratorStateSchema,
+  DEFAULT_THEME,
   createDefaultState,
   validateConfig,
   type Catalog,
   type ConfiguratorState,
+  type Theme,
 } from "../core";
-import { addConfigurationToCart, ApiError, fetchCatalog, type CartResponse } from "../integration/api";
+import {
+  addConfigurationToCart,
+  ApiError,
+  fetchCatalog,
+  fetchTheme,
+  type CartResponse,
+} from "../integration/api";
+import { applyTheme } from "./theme";
 
 const STORAGE_KEY = "infiniti.configurator.state.v2";
 
@@ -15,6 +24,7 @@ export type LoadStatus = "idle" | "loading" | "ready" | "error";
 
 export interface ConfiguratorStore {
   catalog: Catalog | null;
+  theme: Theme | null;
   config: ConfiguratorState | null;
   loadStatus: LoadStatus;
   loadError: string | null;
@@ -72,6 +82,7 @@ function describeError(error: unknown): string {
 
 export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
   catalog: null,
+  theme: null,
   config: null,
   loadStatus: "idle",
   loadError: null,
@@ -84,13 +95,18 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
     if (get().loadStatus === "loading") return;
     set({ loadStatus: "loading", loadError: null });
     try {
-      const catalog = await fetchCatalog();
+      const [catalog, theme] = await Promise.all([
+        fetchCatalog(),
+        fetchTheme().catch(() => DEFAULT_THEME),
+      ]);
       const persisted = readPersisted();
       const usablePersisted =
         persisted && validateConfig(persisted, catalog).valid ? persisted : null;
       const config = usablePersisted ?? createDefaultState(catalog);
+      applyTheme(theme);
       set({
         catalog,
+        theme,
         config,
         loadStatus: "ready",
         loadError: null,

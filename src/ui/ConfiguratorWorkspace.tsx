@@ -18,6 +18,7 @@ const FurnitureScene = lazy(() =>
 
 export function ConfiguratorWorkspace() {
   const catalog = useConfiguratorStore((state) => state.catalog);
+  const theme = useConfiguratorStore((state) => state.theme);
   const config = useConfiguratorStore((state) => state.config);
   const update = useConfiguratorStore((state) => state.update);
   const setConfig = useConfiguratorStore((state) => state.setConfig);
@@ -77,6 +78,7 @@ export function ConfiguratorWorkspace() {
               catalog={catalog}
               units={units}
               viewport={config.viewport}
+              themeVersion={theme?.version ?? "fallback-odoo-19"}
             />
           </Suspense>
           <div className="stage-footer">

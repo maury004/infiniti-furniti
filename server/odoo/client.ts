@@ -24,6 +24,7 @@ export interface OdooCartResult {
 
 export interface OdooGateway {
   getCatalog(): Promise<unknown>;
+  getTheme(): Promise<unknown>;
   addToCart(payload: OdooCartPayload, ctx: CartForwardContext): Promise<OdooCartResult>;
 }
 
@@ -55,6 +56,10 @@ export class OdooAddonClient implements OdooGateway {
 
   async getCatalog(): Promise<unknown> {
     return this.request("/infiniti/api/v1/catalog", { method: "GET" });
+  }
+
+  async getTheme(): Promise<unknown> {
+    return this.request("/infiniti/api/v1/theme", { method: "GET" });
   }
 
   async addToCart(payload: OdooCartPayload, ctx: CartForwardContext): Promise<OdooCartResult> {

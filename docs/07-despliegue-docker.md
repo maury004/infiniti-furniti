@@ -38,6 +38,7 @@ docker compose up -d --build
 - Odoo Website / admin: <http://localhost:8080/> (admin por defecto del entorno de pruebas: `admin` / `admin`)
 - Health del BFF: <http://localhost:8080/api/health> → `{"ok":true}`
 - Catálogo desde Odoo: <http://localhost:8080/api/v1/catalog>
+- Tema visual desde Odoo: <http://localhost:8080/api/v1/theme>
 
 La primera vez Odoo tarda en inicializar; el arranque ejecuta:
 
@@ -106,6 +107,15 @@ Cada material define en Odoo su tipo (`material_type`), color PBR (`color_hex`, 
 - **Configurador → Cantos**: alta/edición de tipos de canto con código único, color `#RRGGBB`, espesor (mm) y precio por metro; el color inválido o un precio/espesor negativo se rechazan.
 - **Efecto en el configurador**: cada material usa su tamaño de tablero al optimizar el despiece y el BOM cobra los cantos de cada pieza al precio del metro de su tipo (con el canto del material como asignación por defecto y el precio global de Ajustes como último fallback). El visor 2D resume aprovechamiento/desperdicio, muestra el tamaño de cada hoja y lista componentes, medidas, cantidad, material, veta, canto y bordes canteados.
 
+### Tema del Website de Odoo
+
+El configurador adopta automáticamente la paleta y tipografía del **Website activo** de Odoo (addon `infiniti_configurator` v1.3.0):
+
+- **Cambiar el tema en Odoo:** edita los colores/fuentes del Website en Odoo (personalización del tema del sitio) o cambia la paleta activa; Odoo recompila `web.assets_frontend`. El addon lee las variables `--o-color-1..5`, `--body-color`, `--body-bg`, `--menu`, `--footer`, `--danger`, `--warning`, `--success`, `--info`, fuentes y `--headings-font` de ese bundle y expone `GET /infiniti/api/v1/theme` con `version: "odoo-theme-<sha1 12>"`.
+- **Recargar sin rebuild:** el BFF sirve `GET /api/v1/theme` (caché de `CATALOG_CACHE_TTL_MS`, 5 s por defecto) y la SPA aplica las variables CSS al cargar. No hace falta reconstruir ni redesplegar `web`/`server`; basta recargar `/configurador/` cuando expire la caché del BFF.
+- **Fallback seguro:** si Odoo no responde o devuelve un tema inválido, el BFF responde `DEFAULT_THEME` (Odoo 19 por defecto: `#714B67`, `#F0CDA8`, fondos `#F6F5F4`/`#FFFFFF`, `Inter`/`Inter Tight`) y el configurador sigue operativo. La UI deriva con `buildThemeTokens` todos los tokens con contraste WCAG AA.
+- **Nota de desarrollo:** si modificas la personalización SCSS de Odoo desde una shell externa (fuera del proceso servidor de Odoo), reinicia el contenedor `odoo` para que se invalide su caché de assets en memoria; hecho desde el editor/administración de Odoo el cambio se aplica en el propio proceso.
+
 ## 2. Producción self-hosted (Odoo existente)
 
 El configurador es una app independiente; en producción puedes mantener tu instancia Odoo y publicar la SPA + BFF en el mismo dominio para compartir cookies (`session_id`) y evitar CORS.
@@ -155,14 +165,14 @@ TLS, HSTS y rate limiting deben configurarse en el proxy de borde.
 | `ODOO_INTERNAL_URL` | `server` | URL interna de Odoo (por defecto `http://localhost:8069` en local; `http://odoo:8069` en Compose). |
 | `ODOO_ADDON_TOKEN` | `server` | Token que envía el BFF al addon (`X-Configurator-Token`). |
 | `ALLOWED_ORIGINS` | `server` | Orígenes del navegador permitidos en `POST /api/v1/cart`, separados por comas (esquema + host + puerto). |
-| `CATALOG_CACHE_TTL_MS` | `server` | Caché del catálogo en el BFF (por defecto `5000`). |
+| `CATALOG_CACHE_TTL_MS` | `server` | Caché del catálogo y del tema en el BFF (por defecto `5000`). |
 | `REQUEST_TIMEOUT_MS` | `server` | Timeout de llamadas del BFF a Odoo (por defecto `8000`). |
 | `VITE_API_BASE_URL` | build web | Base de la API en el navegador (por defecto `/api`). |
 
 ### 2.4. Flujo de compra en producción
 
-1. El navegador carga `/configurador/` y pide `GET /api/v1/catalog`.
-2. El BFF consulta el addon (`GET /infiniti/api/v1/catalog`) con el token y cachea el catálogo.
+1. El navegador carga `/configurador/` y pide `GET /api/v1/catalog` y `GET /api/v1/theme` en paralelo.
+2. El BFF consulta el addon (`GET /infiniti/api/v1/catalog` y `GET /infiniti/api/v1/theme`) con el token y cachea ambos con el TTL configurado; aplica fallback `DEFAULT_THEME` si el tema falla.
 3. Al pulsar **Añadir al carrito**, el navegador envía `POST /api/v1/cart` con el estado JSON (`schemaVersion: "2.0.0"`) y `Idempotency-Key`.
 4. El BFF revalida la configuración, recalcula geometría, BOM, peso y precio con `src/core`, y llama al addon reenviando cookie y cabeceras de host/proto.
 5. El addon prepara el contexto de sesión de `website_sale` (`request.website`, `request.pricelist`, `request.fiscal_position` con `_get_and_cache_current_*` y `request.cart or website._create_cart()`), crea `infiniti.configuration` (idempotente por `config_uuid`) y la línea de pedido con el precio autoritativo; sincroniza `website_sale_cart_quantity` en la sesión para que `/shop/cart` muestre la cantidad. Odoo aplica impuestos, pago y factura.
@@ -192,6 +202,14 @@ Integración ejecutada y verificada el 2026-12-21 con `docker compose up -d --bu
 - `/shop/cart` muestra “Mueble a medida (Configurador) $ 278.01 · Taxes $ 41.70 · Total $ 319.71”. Sin errores de consola en el navegador.
 - Idempotencia real: un segundo `POST /api/v1/cart` con la misma `Idempotency-Key` devuelve el mismo pedido `S00001`; la base sigue con 1 pedido, 1 línea y 1 configuración.
 - La base nueva trae moneda USD e impuesto del 15 %; ver la nota de moneda/impuestos en la sección 1.
+
+### Verificación FIX-004 (addon v1.3.0, 2026-12-21)
+
+- Addon actualizado con `-u infiniti_configurator` a `1.3.0`; `GET /api/v1/theme` devuelve `odoo-theme-1a80d3758f79` con los colores y fuentes por defecto de Odoo 19 (`#714B67`, `#F0CDA8`, `#F6F5F4`, `#FFFFFF`, `#212529`, `Inter`/`Inter Tight`/mono).
+- Cambio temporal de la paleta del Website en Odoo (`o-color-1=#0F6B5C`, `o-color-2=#E9A23B`): `/api/v1/theme` pasa a `odoo-theme-b318389d5318`; `/configurador/` recargado **sin rebuild** aplica `--accent #0F6B5C`, `--accent-hover #0D5A4D`, `--accent-soft #E2EDEB`, `--terracotta #885E23`, `--sheet-piece #0F6B5C`, botones/step dots/despiece en verde y sprites 3D actualizados; `/shop` y `/` muestran `--o-color-1 #0F6B5C` y `--o-color-2 #E9A23B` con las mismas fuentes.
+- Revertida la personalización SCSS (sin adjuntos `/_custom` ni `ir.asset` temporales), el tema vuelve a `odoo-theme-1a80d3758f79` y `#714B67` en `/configurador/`, `/shop` y `/`.
+- Fallback real: durante el arranque de Odoo, `GET /api/v1/theme` respondió `fallback-odoo-19` y luego el tema nuevo; tests del BFF cubren caída, payload inválido y caché por TTL.
+- Navegador: escritorio 1440×900 y móvil 390×844 con tema por defecto; hover/focus/disabled comprobados (`#5F3F57`, outline `#714B67`, disabled `#FAFAF9`/`#5D5F62`); consola sin errores (solo avisos de deprecación de Three.js). `npm run typecheck`, `npm test` 53/53, `npm run build`, `npm run server:build` y `docker compose up -d --build server web` en verde.
 
 ### Verificación FIX-003 (addon v1.2.0, 2026-12-21)
 

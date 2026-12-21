@@ -1,4 +1,11 @@
-import { CartRequestSchema, CatalogSchema, type Catalog, type ConfiguratorState } from "../core";
+import {
+  CartRequestSchema,
+  CatalogSchema,
+  ThemeSchema,
+  type Catalog,
+  type ConfiguratorState,
+  type Theme,
+} from "../core";
 
 const rawBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
 const API_BASE = rawBase.replace(/\/+$/, "");
@@ -90,6 +97,20 @@ export async function fetchCatalog(): Promise<Catalog> {
     throw new ApiError(
       "INVALID_CATALOG",
       "El catálogo recibido de Odoo no tiene el formato esperado.",
+      200,
+      parsed.error.issues
+    );
+  }
+  return parsed.data;
+}
+
+export async function fetchTheme(): Promise<Theme> {
+  const raw = await requestJson("/v1/theme", { method: "GET" });
+  const parsed = ThemeSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(
+      "INVALID_THEME",
+      "El tema recibido del servidor no tiene el formato esperado.",
       200,
       parsed.error.issues
     );

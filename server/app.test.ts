@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "./app";
 import type { ServerConfig } from "./config";
 import { OdooUnavailableError, type OdooCartPayload, type OdooGateway } from "./odoo/client";
-import { testCatalog, makeState } from "../src/core/__tests__/fixtures";
+import { testCatalog, testTheme, makeState } from "../src/core/__tests__/fixtures";
+import { DEFAULT_THEME } from "../src/core";
 
 const config: ServerConfig = {
   port: 3000,
@@ -18,6 +19,7 @@ function fakeOdoo(overrides: Partial<OdooGateway> = {}): OdooGateway & { calls: 
   return {
     calls,
     getCatalog: async () => testCatalog,
+    getTheme: async () => testTheme,
     addToCart: async (payload) => {
       calls.push(payload);
       return { cartUrl: "/shop/cart", orderId: 7, orderName: "S00007", lineId: 11, configurationId: 3 };
@@ -43,6 +45,74 @@ describe("BFF", () => {
     expect(body.materials[1].boardHeightMm).toBe(2440);
     expect(body.edgeBands).toHaveLength(2);
     expect(body.edgeBands[0].pricePerMeterCents).toBe(250);
+  });
+
+  it("sirve el tema validado desde Odoo", async () => {
+    const app = buildApp({ config, odoo: fakeOdoo() });
+    const res = await app.request("/api/v1/theme");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = await res.json();
+    expect(body.version).toBe("test-theme-1");
+    expect(body.colors.primary).toBe("#0F6B5C");
+    expect(body.fonts.headings).toBe('"Fraunces", Georgia, serif');
+  });
+
+  it("usa el tema por defecto si Odoo no está disponible", async () => {
+    const logs: string[] = [];
+    const app = buildApp({
+      config,
+      odoo: fakeOdoo({
+        getTheme: async () => {
+          throw new OdooUnavailableError("Odoo caído");
+        },
+      }),
+      logError: (message) => logs.push(message),
+    });
+    const res = await app.request("/api/v1/theme");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(DEFAULT_THEME);
+    expect(logs).toHaveLength(1);
+  });
+
+  it("usa el tema por defecto si el payload de Odoo no pasa Zod", async () => {
+    const logs: string[] = [];
+    const app = buildApp({
+      config,
+      odoo: fakeOdoo({
+        getTheme: async () => ({
+          version: "roto",
+          colors: { primary: "rojo" },
+          fonts: { sans: "Inter; } body{display:none" },
+        }),
+      }),
+      logError: (message) => logs.push(message),
+    });
+    const res = await app.request("/api/v1/theme");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(DEFAULT_THEME);
+    expect(logs).toHaveLength(1);
+  });
+
+  it("cachea el tema durante el TTL configurado", async () => {
+    let calls = 0;
+    let current = 1000;
+    const app = buildApp({
+      config: { ...config, catalogCacheTtlMs: 5000 },
+      now: () => current,
+      odoo: fakeOdoo({
+        getTheme: async () => {
+          calls += 1;
+          return { ...testTheme, version: `v${calls}` };
+        },
+      }),
+    });
+    expect((await (await app.request("/api/v1/theme")).json()).version).toBe("v1");
+    expect((await (await app.request("/api/v1/theme")).json()).version).toBe("v1");
+    expect(calls).toBe(1);
+    current += 5001;
+    expect((await (await app.request("/api/v1/theme")).json()).version).toBe("v2");
+    expect(calls).toBe(2);
   });
 
   it("rechaza add-to-cart sin Idempotency-Key", async () => {

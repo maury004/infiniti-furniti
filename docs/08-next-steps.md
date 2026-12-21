@@ -10,7 +10,7 @@
 | [FIX-001](#fix-001--instructivo-con-capturas-de-pantalla-de-la-parametrización) | Instructivo con capturas de pantalla de cada paso de parametrización | Docs / UI / E2E | Alta | Pendiente |
 | [FIX-002](#fix-002--colores-y-tipos-de-tablero-integrados-desde-odoo) | Colores y tipos de tablero integrados con Odoo | Odoo / Catálogo / UI / 3D | Alta | Hecho |
 | [FIX-003](#fix-003--optimización-de-cortes-y-tamaños-de-tablero-por-material-en-odoo) | Optimizar cortes y parametrizar tamaños de tablero por material en Odoo | Odoo / Core / UI | Alta | Hecho |
-| [FIX-004](#fix-004--tema-del-configurador-acorde-a-los-colores-de-odoo) | Tema del configurador acorde a los colores de Odoo | UI / Odoo / Nginx | Media | Pendiente |
+| [FIX-004](#fix-004--tema-del-configurador-acorde-a-los-colores-de-odoo) | Tema del configurador acorde a los colores de Odoo | UI / Odoo / Nginx | Media | Hecho |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
 
@@ -153,17 +153,26 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 **Criterios de aceptación:**
 
-- [ ] Cambiar los colores del tema en Odoo se refleja en `/configurador/` al recargar, sin recompilar.
-- [ ] Contraste WCAG AA en texto, botones y mensajes de error/warning.
-- [ ] Aspecto coherente con Odoo Website en escritorio y móvil.
-- [ ] Sin errores de consola ni regresiones en 3D/despiece.
+- [x] Cambiar los colores del tema en Odoo se refleja en `/configurador/` al recargar, sin recompilar.
+- [x] Contraste WCAG AA en texto, botones y mensajes de error/warning.
+- [x] Aspecto coherente con Odoo Website en escritorio y móvil.
+- [x] Sin errores de consola ni regresiones en 3D/despiece.
 
-**Archivos previstos:** `odoo/addons/infiniti_configurator/controllers/api.py`, `server/app.ts`, `server/odoo/client.ts`, `src/integration/api.ts`, `src/core/schema.ts`, `src/ui/styles.css`, `src/ui/App.tsx`, `src/ui/CutPlan2D.tsx`, `src/scene/FurnitureScene.tsx`, `docs/04-lookdev-spec.md`.
+**Implementado (v1.3.0 del addon, 2026-12-21):**
+
+- **Odoo (`infiniti_configurator`):** nueva ruta interna `GET /infiniti/api/v1/theme` (token `X-Configurator-Token`, `auth="public"`) que lee el Website activo y extrae del bundle compilado `web.assets_frontend` (SCSS + CSS con `website_id`, `unique=1` y `lang`) las variables `--o-color-1..5`, `--body-color`, `--body-bg`, `--menu`, `--footer`, `--danger`, `--warning`, `--success`, `--info`, `--font-sans-serif`, `--headings-font` y `--font-monospace`, con valores por defecto de Odoo 19 si faltan. Devuelve `{ version: "odoo-theme-<sha1 12>", colors, fonts }`; versión `1.3.0` del manifiesto, sin migración de datos.
+- **Core (`src/core`):** `schema.ts` añade `ThemeSchema`/`Theme` y `DEFAULT_THEME` (Odoo 19: primario `#714B67`, secundario `#F0CDA8`, fondos `#F6F5F4`/`#FFFFFF`, texto `#212529`, fuentes Inter/Inter Tight/mono); `theme.ts` (nuevo, exportado en `index.ts`) implementa utilidades deterministas de color (`normalizeHex`, `mixHex`, `withAlpha`, `relativeLuminance`, `contrastRatio`, `pickContrastText`, `ensureContrast`) y `buildThemeTokens(theme)`, que deriva todos los tokens visuales garantizando WCAG AA: `ink` ≥ 7:1 sobre todas las superficies, `inkSoft`/`muted` ≥ 4.5:1, `accentInk`/`accentHover` ≥ 4.5:1, `terracotta` derivado de `secondary`, estados `danger`/`warn`/`success`/`info` y etiquetas del despiece y de la escena. Tests en `src/core/__tests__/theme.test.ts` (8 tests) para tema por defecto, tema personalizado, primario oscuro/claro y determinismo (53 tests en total).
+- **BFF (`server`):** `OdooGateway.getTheme()` en `server/odoo/client.ts`; `ThemeService` en `server/app.ts` con caché TTL (`CATALOG_CACHE_TTL_MS`) y `GET /api/v1/theme` (`Cache-Control: no-store`) validado con Zod, con fallback a `DEFAULT_THEME` si Odoo falla o el payload es inválido (y log del error). Tests en `server/app.test.ts` (tema válido, fallback por caída, fallback por payload inválido y caché por TTL; 10 tests del BFF).
+- **Integración y UI:** `fetchTheme()` en `src/integration/api.ts` valida con `ThemeSchema`; `src/ui/theme.ts` (nuevo) traduce los tokens a variables CSS (`--bg`, `--surface`, `--ink`, `--accent`, `--accent-ink`, `--accent-hover`, `--sheet-piece`, `--scene-*`, `--font-*`, …) y `applyTheme()` las escribe en `<html>` junto con `data-theme-version`; el store carga catálogo y tema en paralelo (fallback `DEFAULT_THEME`) y aplica el tema antes de `ready`. `styles.css` usa como `:root` el fallback exacto de Odoo 19, sin colores fijos fuera de `:root`, radios de controles/botones/inputs `6.4px` y barra superior/inferior y paneles alineados con Odoo; `CutPlan2D` usa clases SVG (`sheet__board`, `sheet__remnant`, `sheet__piece`, `sheet__piece-label`) con variables CSS; `FurnitureScene` lee `--scene-*`, `--font-sans` y reconstruye etiquetas al cambiar `themeVersion`.
+- **Estados y contraste:** hover primario `#5F3F57` (o `--accent-hover`), disabled con `surface-2` + `ink-soft`, foco visible con `--accent-strong`; alertas de error/warning con `--danger-soft`/`--warn-soft` y sus tintas AA.
+- **Verificación real en Odoo 19 + navegador:** `GET /api/v1/theme` devuelve por defecto `odoo-theme-1a80d3758f79` (`#714B67`/`#F0CDA8`). Cambiando temporalmente la paleta del Website en Odoo (`o-color-1=#0F6B5C`, `o-color-2=#E9A23B`) y regenerando assets, `/api/v1/theme` pasa a `odoo-theme-b318389d5318`; al recargar `/configurador/` **sin rebuild** se aplican `--accent #0F6B5C`, `--accent-hover #0D5A4D`, `--accent-soft #E2EDEB`, `--sheet-piece #0F6B5C` y `--terracotta #885E23`, con el despiece y los botones en verde; `/shop` y `/` muestran `--o-color-1 #0F6B5C`, fuentes Inter/Inter Tight y fondos/texto coincidentes. Revertida la personalización (sin adjuntos `/_custom`), todo vuelve a `#714B67`. También se comprobó el fallback `fallback-odoo-19` durante el arranque de Odoo. Capturas en escritorio 1440×900 y móvil 390×844, estados hover/focus/disabled verificados por `getComputedStyle` y **sin errores de consola** (solo avisos de deprecación de Three.js).
+- **Calidad:** `npm run typecheck`, `npm test` (53/53), `npm run build`, `npm run server:build`, `python -m py_compile`, `-u infiniti_configurator` y `docker compose up -d --build server web` en verde.
+
+**Archivos previstos:** `odoo/addons/infiniti_configurator/controllers/api.py`, `__manifest__.py`, `src/core/schema.ts`, `src/core/theme.ts`, `src/core/index.ts`, `src/core/__tests__/theme.test.ts`, `server/app.ts`, `server/app.test.ts`, `server/odoo/client.ts`, `src/integration/api.ts`, `src/ui/theme.ts`, `src/ui/store.ts`, `src/ui/ConfiguratorWorkspace.tsx`, `src/ui/styles.css`, `src/ui/CutPlan2D.tsx`, `src/scene/FurnitureScene.tsx`, `docs/04-lookdev-spec.md`.
 
 ---
 
 ## Orden recomendado
 
-1. **FIX-002** y **FIX-003** primero: consolidan el catálogo de Odoo (materiales, colores, tableros) y el motor de corte.
-2. **FIX-004** después: cuando catálogo y tamaños estén estables, aplicar el tema de Odoo.
-3. **FIX-001** al final (o en paralelo tras FIX-002/004): las capturas deben reflejar la UI definitiva.
+1. **FIX-002**, **FIX-003** y **FIX-004** ya están completados: catálogo de Odoo (materiales, colores, tableros y cantos), motor de corte y tema visual alineado con el Website de Odoo.
+2. **FIX-001** es la siguiente tarea: generar el instructivo con capturas reales sobre la UI definitiva (escritorio ≥ 1440×900 y móvil 390×844), con dos ejemplos completos y flujo hasta `/shop/cart`.

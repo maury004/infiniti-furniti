@@ -14,6 +14,9 @@ export type MaterialType = (typeof MATERIAL_TYPES)[number];
 
 export type UnitSystem = "cm" | "mm";
 
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+const FONT_STACK_PATTERN = /^[A-Za-z0-9\s,"'_.-]{1,300}$/;
+
 export const EdgeBandSpecSchema = z.object({
   id: z.string().min(1),
   code: z.string().min(1),
@@ -125,6 +128,63 @@ export const ConfiguratorStateSchema = z.object({
   }),
 });
 export type ConfiguratorState = z.infer<typeof ConfiguratorStateSchema>;
+
+export const ThemeColorsSchema = z.object({
+  primary: z.string().regex(HEX_COLOR_PATTERN),
+  secondary: z.string().regex(HEX_COLOR_PATTERN),
+  light: z.string().regex(HEX_COLOR_PATTERN),
+  surface: z.string().regex(HEX_COLOR_PATTERN),
+  dark: z.string().regex(HEX_COLOR_PATTERN),
+  bodyColor: z.string().regex(HEX_COLOR_PATTERN),
+  bodyBg: z.string().regex(HEX_COLOR_PATTERN),
+  menu: z.string().regex(HEX_COLOR_PATTERN),
+  footer: z.string().regex(HEX_COLOR_PATTERN),
+  danger: z.string().regex(HEX_COLOR_PATTERN),
+  warning: z.string().regex(HEX_COLOR_PATTERN),
+  success: z.string().regex(HEX_COLOR_PATTERN),
+  info: z.string().regex(HEX_COLOR_PATTERN),
+});
+export type ThemeColors = z.infer<typeof ThemeColorsSchema>;
+
+export const ThemeFontsSchema = z.object({
+  sans: z.string().min(1).max(300).regex(FONT_STACK_PATTERN),
+  headings: z.string().min(1).max(300).regex(FONT_STACK_PATTERN),
+  monospace: z.string().min(1).max(300).regex(FONT_STACK_PATTERN),
+});
+export type ThemeFonts = z.infer<typeof ThemeFontsSchema>;
+
+export const ThemeSchema = z.object({
+  version: z.string().min(1).max(120),
+  colors: ThemeColorsSchema,
+  fonts: ThemeFontsSchema,
+});
+export type Theme = z.infer<typeof ThemeSchema>;
+
+/** Tema por defecto de Odoo 19 (Website "My Website" sin personalizar). */
+export const DEFAULT_THEME: Theme = {
+  version: "fallback-odoo-19",
+  colors: {
+    primary: "#714B67",
+    secondary: "#F0CDA8",
+    light: "#F6F5F4",
+    surface: "#FFFFFF",
+    dark: "#1B1319",
+    bodyColor: "#212529",
+    bodyBg: "#FFFFFF",
+    menu: "#FFFFFF",
+    footer: "#F6F5F4",
+    danger: "#DC3545",
+    warning: "#FFC107",
+    success: "#28A745",
+    info: "#17A2B8",
+  },
+  fonts: {
+    sans: '"Inter", "Odoo Unicode Support Noto", sans-serif',
+    headings: '"Inter Tight", "Odoo Unicode Support Noto", sans-serif',
+    monospace:
+      'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+  },
+};
 
 export const CartRequestSchema = z.object({
   state: ConfiguratorStateSchema,
