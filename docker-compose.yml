@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-odoo}
+      POSTGRES_USER: ${POSTGRES_USER:-odoo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-odoo}
+    volumes:
+      - odoo-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-odoo} -d ${POSTGRES_DB:-odoo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  odoo:
+    image: ${ODOO_IMAGE:-odoo:19.0}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HOST: db
+      USER: ${POSTGRES_USER:-odoo}
+      PASSWORD: ${POSTGRES_PASSWORD:-odoo}
+      INFINITI_API_TOKEN: ${INFINITI_API_TOKEN:-dev-token}
+    command:
+      - odoo
+      - -d
+      - ${ODOO_DB:-odoo}
+      - -i
+      - website_sale,infiniti_configurator
+      - --without-demo
+      - --proxy-mode
+    volumes:
+      - odoo-data:/var/lib/odoo
+      - ./odoo/addons/infiniti_configurator:/mnt/extra-addons/infiniti_configurator:ro
+    restart: unless-stopped
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      PORT: 3000
+      ODOO_INTERNAL_URL: http://odoo:8069
+      ODOO_ADDON_TOKEN: ${INFINITI_API_TOKEN:-dev-token}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+      CATALOG_CACHE_TTL_MS: 5000
+      REQUEST_TIMEOUT_MS: 8000
+    depends_on:
+      - odoo
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      - odoo
+      - server
+    restart: unless-stopped
+
+volumes:
+  odoo-db:
+  odoo-data:

@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { computeInteriorBounds, solveGeometry } from "../geometry";
+import { validateConfig } from "../validation";
+import { makeState, testCatalog } from "./fixtures";
+
+describe("geometría paramétrica", () => {
+  it("es determinista para el mismo estado", () => {
+    const state = makeState();
+    expect(JSON.stringify(solveGeometry(state, testCatalog))).toBe(
+      JSON.stringify(solveGeometry(state, testCatalog))
+    );
+  });
+
+  it("genera paneles de armario inclinado con cubierta rotada", () => {
+    const model = solveGeometry(makeState(), testCatalog);
+    const roles = model.panels.map((p) => p.role);
+    expect(roles.filter((r) => r === "side")).toHaveLength(2);
+    expect(roles.filter((r) => r === "shelf")).toHaveLength(2);
+    expect(roles.filter((r) => r === "drawer_front")).toHaveLength(2);
+    expect(model.panels).toHaveLength(8);
+    const top = model.panels.find((p) => p.role === "top");
+    expect(Math.abs(top?.rotationZRad ?? 0)).toBeGreaterThan(0);
+    expect(top?.flat.widthMm).toBeGreaterThan(1200);
+  });
+
+  it("añade la base del maletero superior cuando está activo", () => {
+    const base = solveGeometry(makeState(), testCatalog);
+    const withTop = solveGeometry(
+      makeState({ topCompartment: { enabled: true, heightCm: 30 } }),
+      testCatalog
+    );
+    expect(withTop.panels).toHaveLength(base.panels.length + 1);
+    expect(withTop.panels.some((p) => p.role === "top_compartment_base")).toBe(true);
+    const bounds = computeInteriorBounds(
+      makeState({ topCompartment: { enabled: true, heightCm: 30 } }),
+      testCatalog
+    );
+    expect(bounds.topCompartmentBaseTopYmm).not.toBeNull();
+    expect(bounds.availableHeightMm).toBeLessThan(
+      computeInteriorBounds(makeState(), testCatalog).availableHeightMm
+    );
+  });
+
+  it("banco: cubierta plana y sin rotación", () => {
+    const state = makeState({
+      archetype: "custom_bench",
+      dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
+      interior: { shelvesCount: 1, drawersCount: 0, drawerGapMm: 4 },
+    });
+    const model = solveGeometry(state, testCatalog);
+    const top = model.panels.find((p) => p.role === "top");
+    expect(top?.rotationZRad).toBe(0);
+    expect(top?.sizeMm.x).toBe(1400);
+  });
+
+  it("los frentes de cajón quedan dentro del gálibo inferior", () => {
+    const state = makeState();
+    const model = solveGeometry(state, testCatalog);
+    const bounds = computeInteriorBounds(state, testCatalog);
+    const fronts = model.panels.filter((p) => p.role === "drawer_front");
+    expect(fronts).toHaveLength(2);
+    for (const front of fronts) {
+      const topY = front.positionMm.y + front.sizeMm.y / 2;
+      expect(topY).toBeLessThanOrEqual(bounds.ceilingYmm + 0.001);
+    }
+  });
+});
+
+describe("validación", () => {
+  it("acepta el estado por defecto", () => {
+    expect(validateConfig(makeState(), testCatalog).valid).toBe(true);
+  });
+
+  it("bloquea holgura entre frentes menor de 3 mm", () => {
+    const result = validateConfig(
+      makeState({ interior: { shelvesCount: 2, drawersCount: 2, drawerGapMm: 2 } }),
+      testCatalog
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.field === "interior.drawerGapMm")).toBe(true);
+  });
+
+  it("bloquea materiales desconocidos", () => {
+    const state = makeState({
+      materials: { primaryId: "nope", secondaryId: "mel-oak-18", hardwareId: "kit-drawer" },
+    });
+    const result = validateConfig(state, testCatalog);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.code === "UNKNOWN_MATERIAL")).toBe(true);
+  });
+
+  it("detecta cajones que exceden la inclinación", () => {
+    const state = makeState({
+      dimensions: { widthCm: 80, depthCm: 40, heightLeftCm: 60, heightRightCm: 50 },
+      interior: { shelvesCount: 0, drawersCount: 6, drawerGapMm: 4 },
+    });
+    const result = validateConfig(state, testCatalog);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.code === "DRAWER_EXCEEDS_SLOPE")).toBe(true);
+  });
+
+  it("el banco exige alturas iguales", () => {
+    const state = makeState({
+      archetype: "custom_bench",
+      dimensions: { widthCm: 120, depthCm: 40, heightLeftCm: 50, heightRightCm: 60 },
+    });
+    const result = validateConfig(state, testCatalog);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.code === "BENCH_MUST_BE_FLAT")).toBe(true);
+  });
+});

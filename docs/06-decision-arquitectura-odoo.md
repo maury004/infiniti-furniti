@@ -1,0 +1,130 @@
+# 06 — ADR-001: Configurador independiente + BFF + Odoo
+
+- **Estado:** aceptada e implementada; integración Docker Compose verificada contra Odoo 19 real (2026-12-21).
+- **Fecha:** 2026-12-20.
+- **Alcance:** despliegue, contrato y seguridad entre el configurador paramétrico y el ecommerce Odoo self-hosted.
+
+## Decisión
+
+Construir el configurador como **aplicación web independiente** (React + Vite + TypeScript + Three.js/R3F + Zustand + Zod) con un **BFF propio** (Hono sobre Node >= 22) que valida y recalcula con `src/core/` y habla con **Odoo** mediante un addon propio (`infiniti_configurator`). Odoo sigue siendo la fuente de verdad comercial: catálogo, materiales, herrajes, precios, moneda, impuestos, producto configurable, carrito, pedidos y facturas.
+
+Decisiones confirmadas por el negocio:
+
+1. **Odoo self-hosted** como backend comercial; el entorno de pruebas/integración se levanta con **Docker Compose** (PostgreSQL + Odoo + BFF + Nginx/SPA).
+2. **Añadir al carrito directo** desde la primera versión (no solo solicitud de cotización).
+3. El configurador se publica en la ruta **`/configurador/`** del mismo origen que Odoo, para compartir la cookie de sesión y evitar CORS.
+4. **Todo el catálogo se centraliza en Odoo**: materiales, precios por m², herrajes, tableros/kerf, margen, moneda, impuestos y producto configurable. El BFF solo cachea el snapshot que sirve el addon.
+5. El navegador **nunca** conoce credenciales de Odoo ni fija precios: el BFF recalcula siempre.
+6. Referencia de versión: **Odoo 19** (`ODOO_IMAGE=odoo:19.0`, configurable). El addon se adapta a la versión self-hosted del cliente si difiere.
+
+## Topología
+
+```text
+Navegador
+  └─ https://www.<dominio>/configurador/        SPA estática (Vite base /configurador/)
+       ├─ /api/*            ──► BFF Hono (server:3000)
+       │                          ├─ valida + recalcula con src/core (Zod, geometría, BOM, nesting)
+       │                          └─ HTTP interno + X-Configurator-Token ──► Odoo /infiniti/api/v1/*
+       ├─ /infiniti/*       403 en Nginx público (solo red interna)
+       └─ /, /websocket     ──► Odoo Website / ecommerce / admin
+```
+
+- **Integración (Docker Compose):** `web` (Nginx con la SPA) → `server` (BFF) → `odoo` (19.0 + addon montado) → `db` (PostgreSQL 16).
+- **Producción self-hosted:** se instala el addon en el Odoo existente y se publican SPA + BFF detrás del mismo proxy/origen. Ver [`07-despliegue-docker.md`](./07-despliegue-docker.md).
+
+## Flujo “Añadir al carrito”
+
+1. La SPA pide `GET /api/v1/catalog` al BFF. El BFF consulta `GET /infiniti/api/v1/catalog` en Odoo (token interno), valida con Zod y cachea brevemente (`CATALOG_CACHE_TTL_MS`).
+2. El usuario configura; la UI calcula en local geometría, despiece, peso y precio orientativo con `src/core/` (determinista). El precio mostrado es orientativo sin impuestos.
+3. Al pulsar **Añadir al carrito**, la SPA genera/retiene una `Idempotency-Key` y hace `POST /api/v1/cart` con `{ state }` (`schemaVersion: "2.0.0"`).
+4. El BFF:
+   - comprueba `Origin` contra `ALLOWED_ORIGINS`,
+   - exige `Idempotency-Key` (8–128 caracteres),
+   - valida el estado con Zod + `validateConfig` y **recalcula** con `solveGeometry` + `buildBom` (ignora cualquier importe del cliente),
+   - llama a `POST http://odoo:8069/infiniti/api/v1/cart` con `X-Configurator-Token`, reenviando `Cookie`, `X-Forwarded-Host` y `X-Forwarded-Proto`.
+5. El addon:
+   - comprueba el token contra `ir.config_parameter` (`infiniti_configurator.api_token`),
+   - es idempotente por `configUuid`: si ya existe `infiniti.configuration` con pedido y línea, devuelve esa misma línea,
+   - inicializa el contexto de sesión de `website_sale` (Odoo 19) con `request.website`, `request.pricelist`, `request.fiscal_position` y `request.cart` (helpers `_get_and_cache_current_*`) y usa `request.cart or website._create_cart()`,
+   - crea `infiniti.configuration` y una `sale.order.line` del producto configurable (`product_uom_qty = 1`) con `price_unit = unitPriceCents / 100`, y sincroniza `request.session["website_sale_cart_quantity"]`; Odoo aplica impuestos, pricelist/checkout, pago y factura,
+   - devuelve `{ cartUrl: "/shop/cart", orderId, orderName, lineId, configurationId }`.
+6. El BFF devuelve el resultado y la UI muestra **Ver carrito →** (`/shop/cart`, mismo origen).
+
+## Contrato HTTP
+
+### Público (BFF, mismo origen que la SPA)
+
+| Método y ruta | Uso | Respuesta |
+| --- | --- | --- |
+| `GET /api/health` | Liveness | `{ ok: true }` |
+| `GET /api/v1/catalog` | Snapshot validado del catálogo de Odoo | `Catalog` (`version`, `currency`, `product`, `materials[]`, `hardware[]`, `pricing`, `offcuts[]`) |
+| `POST /api/v1/cart` | Recalcular y añadir la configuración al carrito Odoo | `{ cartUrl, orderId?, orderName?, lineId?, configurationId?, totals }` |
+
+- Cabeceras obligatorias en `POST /api/v1/cart`: `Content-Type: application/json`, `Idempotency-Key` (8–128 caracteres; se convierte en `config_uuid`).
+- Errores uniformes: `{ error: { code, message, details? } }` con códigos `VALIDATION_ERROR`, `INVALID_CONFIGURATION`, `MISSING_IDEMPOTENCY_KEY`, `ORIGIN_NOT_ALLOWED`, `ODOO_UNAVAILABLE`, `ODOO_INTEGRATION_ERROR`, `INTERNAL_ERROR`.
+- Importes siempre en **centavos enteros**; el BFF redondea y suma una sola vez. Odoo recibe el precio unitario sin impuestos y calcula los impuestos.
+
+### Interno (addon Odoo, no expuesto por Nginx)
+
+| Método y ruta | Autenticación | Uso |
+| --- | --- | --- |
+| `GET /infiniti/api/v1/health` | `X-Configurator-Token` | Salud del addon |
+| `GET /infiniti/api/v1/catalog` | `X-Configurator-Token` | Serializa materiales, herrajes, ajustes, retazos y producto |
+| `POST /infiniti/api/v1/cart` | `X-Configurator-Token` + cookie de sesión | Crea configuración + línea de carrito idempotente |
+
+## Modelo de datos en Odoo (addon `infiniti_configurator`)
+
+| Modelo | Uso |
+| --- | --- |
+| `infiniti.material` | Código, tipo, espesor (mm), precio/m², densidad, color/roughness/metalness y textura PBR opcional. |
+| `infiniti.hardware` | Kits de herraje: precio unitario y peso por kit. |
+| `infiniti.settings` | Singleton lógico: tablero por defecto `2400 × 3050 mm`, kerf, retazo mínimo, margen %, canto €/m, moneda, producto configurable y web del carrito. |
+| `infiniti.configuration` | Configuración enviada: `config_uuid` único, pedido/línea, `archetype`, `catalog_version`, `config_json`, `totals_json`, `unit_price`, estado y moneda. |
+| `infiniti.offcut` | Inventario de retazos reutilizables (material, espesor, medidas, disponibilidad, ubicación). |
+| `sale.order.line` (extensión) | Campo `infiniti_configuration_id` para trazar la línea del carrito a su configuración. |
+
+- `post_init_hook(env)` siembra materiales, herrajes, producto configurable (`INFINITI-CUSTOM-FURNITURE`), ajustes y token.
+- El catálogo expone `version` derivada de `write_date` de los registros, `currency`, `product.taxIds` y `pricing` en centavos.
+
+## Seguridad
+
+- Credenciales solo en el servidor: `INFINITI_API_TOKEN` (addon) = `ODOO_ADDON_TOKEN` (BFF). El bundle del navegador solo contiene la URL pública `/api`.
+- El BFF recalcula todo con `src/core/`; un estado manipulado en el cliente no altera el importe autoritativo.
+- El addon no es accesible desde el exterior (`/infiniti/` → 403 en Nginx); solo lo llama el BFF por la red interna.
+- Validación Zod + `validateConfig` antes de tocar Odoo; `Origin` restringido por `ALLOWED_ORIGINS`; límite de tamaño en Nginx; cookie de sesión reenviada solo al addon.
+- La UI no incluye credenciales ni llama directamente a Odoo; los logs del BFF no registran PII.
+- Endurecimiento recomendado en producción: TLS/HSTS, rate limit en `/api/v1/cart`, rotación del token, CSP en el proxy.
+
+## Consecuencias y riesgos
+
+- **A favor:** iteración independiente en 3D/UI, Odoo intacto, precio autoritativo en servidor, carrito directo desde el inicio y catálogo centralizado sin duplicar precios.
+- **Coste:** dos builds (SPA + BFF) y un contrato que mantener; la sincronización del catálogo depende de Odoo.
+- **Versión de Odoo:** el addon está escrito y verificado para Odoo 19 (`<list>`, `post_init_hook(env)`, `models.Constraint` con atributo `_nombre`, flag `--proxy-mode` sin valor y carrito web vía `request.cart`). Aislar diferencias en el addon si la instancia self-hosted es 16/17/18.
+- **Sesión/carrito:** el flujo depende de reenviar la cookie `session_id` de Odoo al addon; SPA y Odoo deben compartir origen.
+- **Moneda/impuestos:** `infiniti.settings.currency_id` toma la moneda de la empresa (`res.company.currency_id`). Una BD nueva de Odoo 19 trae USD e impuesto por defecto del 15 %; si el negocio usa EUR/IVA español hay que cambiar empresa, impuestos, `infiniti.settings.currency_id` y el impuesto del producto configurable.
+- **Verificación realizada (2026-12-21):** `docker compose up -d --build` con `odoo:19.0`, `postgres:16-alpine`, BFF y Nginx; addon instalado/actualizado con `-u`, catálogo 200, `/infiniti/*` 403 desde el exterior, pedido real `S00001` creado (`278.01` subtotal + `41.70` impuestos = `319.71`), `/shop/cart` correcto e idempotencia comprobada (misma `Idempotency-Key` → mismo pedido, 1 configuración, 1 línea).
+
+## Variables de entorno
+
+Servidor/BFF e integración (ver `.env.example` y [`07-despliegue-docker.md`](./07-despliegue-docker.md)):
+
+```env
+PORT=3000
+ODOO_INTERNAL_URL=http://odoo:8069
+ODOO_ADDON_TOKEN=<mismo valor que INFINITI_API_TOKEN>
+ALLOWED_ORIGINS=https://www.<dominio>
+CATALOG_CACHE_TTL_MS=5000
+REQUEST_TIMEOUT_MS=8000
+```
+
+Odoo (integración):
+
+```env
+INFINITI_API_TOKEN=<token largo y aleatorio>
+```
+
+Frontend (público, build):
+
+```env
+VITE_API_BASE_URL=/api
+```

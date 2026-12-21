@@ -1,0 +1,210 @@
+import { Hono } from "hono";
+import {
+  CartRequestSchema,
+  buildBom,
+  parseCatalog,
+  solveGeometry,
+  validateConfig,
+  type Catalog,
+  type ConfiguratorState,
+  type QuoteTotals,
+} from "../src/core";
+import type { ServerConfig } from "./config";
+import {
+  OdooHttpError,
+  OdooUnavailableError,
+  type OdooGateway,
+} from "./odoo/client";
+
+export interface AppDeps {
+  config: ServerConfig;
+  odoo: OdooGateway;
+  now?: () => number;
+}
+
+class CatalogService {
+  private cached: Catalog | null = null;
+  private expiresAt = 0;
+  private inFlight: Promise<Catalog> | null = null;
+
+  constructor(
+    private readonly odoo: OdooGateway,
+    private readonly ttlMs: number,
+    private readonly now: () => number
+  ) {}
+
+  async get(): Promise<Catalog> {
+    if (this.cached && this.now() < this.expiresAt) return this.cached;
+    if (this.inFlight) return this.inFlight;
+    this.inFlight = (async () => {
+      const raw = await this.odoo.getCatalog();
+      const catalog = parseCatalog(raw);
+      this.cached = catalog;
+      this.expiresAt = this.now() + this.ttlMs;
+      return catalog;
+    })();
+    try {
+      return await this.inFlight;
+    } finally {
+      this.inFlight = null;
+    }
+  }
+}
+
+type ErrorCode =
+  | "VALIDATION_ERROR"
+  | "INVALID_CONFIGURATION"
+  | "MISSING_IDEMPOTENCY_KEY"
+  | "ORIGIN_NOT_ALLOWED"
+  | "ODOO_UNAVAILABLE"
+  | "ODOO_INTEGRATION_ERROR"
+  | "INTERNAL_ERROR";
+
+function errorJson(
+  code: ErrorCode,
+  message: string,
+  details?: unknown
+): { error: { code: ErrorCode; message: string; details?: unknown } } {
+  return { error: details === undefined ? { code, message } : { code, message, details } };
+}
+
+function describeConfiguration(state: ConfiguratorState): string {
+  const { widthCm, depthCm, heightLeftCm, heightRightCm } = state.dimensions;
+  const name = state.archetype === "custom_bench" ? "Banco a medida" : "Armario bajo escalera";
+  const heights = heightLeftCm === heightRightCm ? `${heightLeftCm}` : `${heightLeftCm}/${heightRightCm}`;
+  return `${name} ${widthCm}×${depthCm}×${heights} cm`;
+}
+
+export function buildApp(deps: AppDeps): Hono {
+  const app = new Hono();
+  const catalogService = new CatalogService(
+    deps.odoo,
+    deps.config.catalogCacheTtlMs,
+    deps.now ?? Date.now
+  );
+
+  const mapOdooError = (error: unknown) => {
+    if (error instanceof OdooUnavailableError) {
+      return { status: 503 as const, body: errorJson("ODOO_UNAVAILABLE", "Odoo no está disponible; intenta de nuevo.") };
+    }
+    if (error instanceof OdooHttpError) {
+      if (error.status === 401 || error.status === 403) {
+        return {
+          status: 502 as const,
+          body: errorJson("ODOO_INTEGRATION_ERROR", "La integración con Odoo rechazó las credenciales."),
+        };
+      }
+      if (error.status === 404) {
+        return { status: 502 as const, body: errorJson("ODOO_INTEGRATION_ERROR", "Ruta de integración no encontrada en Odoo.") };
+      }
+      return {
+        status: 502 as const,
+        body: errorJson("ODOO_INTEGRATION_ERROR", "Odoo rechazó la operación.", error.body),
+      };
+    }
+    return { status: 500 as const, body: errorJson("INTERNAL_ERROR", "Error interno del servidor.") };
+  };
+
+  app.get("/api/health", (c) => c.json({ ok: true }));
+
+  app.get("/api/v1/catalog", async (c) => {
+    try {
+      const catalog = await catalogService.get();
+      c.header("Cache-Control", "no-store");
+      return c.json(catalog);
+    } catch (error) {
+      const mapped = mapOdooError(error);
+      if (mapped.status === 500) console.error("[catalog] error inesperado", error);
+      return c.json(mapped.body, mapped.status);
+    }
+  });
+
+  app.post("/api/v1/cart", async (c) => {
+    const origin = c.req.header("origin");
+    if (origin && deps.config.allowedOrigins.length > 0 && !deps.config.allowedOrigins.includes(origin)) {
+      return c.json(errorJson("ORIGIN_NOT_ALLOWED", "Origen no permitido."), 403);
+    }
+
+    const idempotencyKey = c.req.header("idempotency-key")?.trim();
+    if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+      return c.json(
+        errorJson("MISSING_IDEMPOTENCY_KEY", "Falta la cabecera Idempotency-Key (8-128 caracteres)."),
+        400
+      );
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json(errorJson("VALIDATION_ERROR", "El cuerpo debe ser JSON válido."), 400);
+    }
+    const parsed = CartRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        errorJson(
+          "VALIDATION_ERROR",
+          "El estado del configurador no es válido.",
+          parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }))
+        ),
+        400
+      );
+    }
+
+    try {
+      const catalog = await catalogService.get();
+      const state = parsed.data.state;
+      const validation = validateConfig(state, catalog);
+      if (!validation.valid) {
+        return c.json(
+          errorJson("INVALID_CONFIGURATION", "La configuración tiene errores bloqueantes.", validation.errors),
+          400
+        );
+      }
+
+      const model = solveGeometry(state, catalog);
+      const bom = buildBom(model, catalog, state);
+      const totals: QuoteTotals = bom.totals;
+
+      const forwardedHost = c.req.header("x-forwarded-host") ?? c.req.header("host");
+      const forwardedProto = c.req.header("x-forwarded-proto") ?? new URL(c.req.url).protocol.replace(":", "");
+      const cookie = c.req.header("cookie");
+
+      const result = await deps.odoo.addToCart(
+        {
+          configUuid: idempotencyKey,
+          config: state,
+          catalogVersion: catalog.version,
+          currency: catalog.currency,
+          unitPriceCents: totals.totalCents,
+          displayName: describeConfiguration(state),
+          totals: {
+            ...totals,
+            panelCount: bom.panelCount,
+            totalAreaM2: bom.totalAreaM2,
+          },
+        },
+        { cookie, forwardedHost, forwardedProto }
+      );
+
+      return c.json({
+        cartUrl: result.cartUrl,
+        orderId: result.orderId,
+        orderName: result.orderName,
+        lineId: result.lineId,
+        configurationId: result.configurationId,
+        totals: {
+          ...totals,
+          panelCount: bom.panelCount,
+          totalAreaM2: bom.totalAreaM2,
+        },
+      });
+    } catch (error) {
+      const mapped = mapOdooError(error);
+      if (mapped.status === 500) console.error("[cart] error inesperado", error);
+      return c.json(mapped.body, mapped.status);
+    }
+  });
+
+  return app;
+}

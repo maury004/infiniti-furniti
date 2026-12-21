@@ -1,0 +1,348 @@
+import { requireMaterial } from "./catalog";
+import type { Catalog, ConfiguratorState, ValidationIssue } from "./schema";
+import type { GrainAxis } from "./nesting";
+
+export interface Vec3Mm {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type PanelRole =
+  | "side"
+  | "bottom"
+  | "top"
+  | "shelf"
+  | "drawer_front"
+  | "top_compartment_base";
+
+export interface PanelBox {
+  id: string;
+  label: string;
+  role: PanelRole;
+  materialId: string;
+  thicknessMm: number;
+  grain: GrainAxis;
+  sizeMm: Vec3Mm;
+  positionMm: Vec3Mm;
+  rotationZRad: number;
+  flat: { widthMm: number; heightMm: number };
+  edgeBanding?: { top?: boolean; bottom?: boolean; left?: boolean; right?: boolean };
+}
+
+export interface Opening {
+  id: string;
+  type: "drawer";
+  panelId: string;
+  travelMm: number;
+}
+
+export interface FurnitureModel {
+  archetype: ConfiguratorState["archetype"];
+  boundsMm: {
+    widthMm: number;
+    depthMm: number;
+    heightLeftMm: number;
+    heightRightMm: number;
+    heightMaxMm: number;
+  };
+  panels: PanelBox[];
+  openings: Opening[];
+  warnings: ValidationIssue[];
+}
+
+export interface InteriorBounds {
+  flat: boolean;
+  slopeAngleRad: number;
+  innerWidthMm: number;
+  bottomYmm: number;
+  ceilingYmm: number;
+  availableHeightMm: number;
+  topCompartmentBaseTopYmm: number | null;
+  drawer: DrawerLayout;
+}
+
+export interface DrawerLayout {
+  count: number;
+  gapMm: number;
+  widthMm: number;
+  heightMm: number;
+  zoneHeightMm: number;
+  stackHeightMm: number;
+  startYmm: number;
+  lastTopYmm: number;
+  availableHeightMm: number;
+}
+
+const toMm = (cm: number): number => Math.round(cm * 10);
+const drawerMinHeightMm = 120;
+const drawerMinFrontWidthMm = 50;
+
+export function computeInteriorBounds(state: ConfiguratorState, catalog: Catalog): InteriorBounds {
+  const primary = requireMaterial(catalog, state.materials.primaryId);
+  const secondary = requireMaterial(catalog, state.materials.secondaryId);
+  const t = primary.thicknessMm;
+  const ts = secondary.thicknessMm;
+  const W = toMm(state.dimensions.widthCm);
+  const D = toMm(state.dimensions.depthCm);
+  const hL = toMm(state.dimensions.heightLeftCm);
+  const hR = toMm(state.dimensions.heightRightCm);
+  const minH = Math.min(hL, hR);
+  const flat = hL === hR;
+  const slopeAngleRad = Math.atan2(hR - hL, W);
+  const innerWidthMm = Math.max(100, W - 2 * t);
+  const bottomYmm = t;
+
+  const topPanelClearance = flat ? ts + 10 : Math.ceil(t / Math.max(0.2, Math.cos(slopeAngleRad))) + 10;
+  const compHeightMm = state.topCompartment.enabled ? toMm(state.topCompartment.heightCm) : 0;
+  const topCompartmentBaseTopYmm =
+    state.topCompartment.enabled ? minH - topPanelClearance - compHeightMm : null;
+
+  const ceilingYmm =
+    topCompartmentBaseTopYmm !== null
+      ? topCompartmentBaseTopYmm - t
+      : minH - topPanelClearance;
+
+  const availableHeightMm = Math.max(0, ceilingYmm - bottomYmm);
+  const n = state.interior.drawersCount;
+  const gapMm = state.interior.drawerGapMm;
+  const widthMm = innerWidthMm - 2 * gapMm;
+
+  if (n <= 0) {
+    return {
+      flat,
+      slopeAngleRad,
+      innerWidthMm,
+      bottomYmm,
+      ceilingYmm,
+      availableHeightMm,
+      topCompartmentBaseTopYmm,
+      drawer: {
+        count: 0,
+        gapMm,
+        widthMm,
+        heightMm: 0,
+        zoneHeightMm: 0,
+        stackHeightMm: 0,
+        startYmm: bottomYmm + gapMm,
+        lastTopYmm: bottomYmm + gapMm,
+        availableHeightMm: Math.max(0, availableHeightMm - 2 * gapMm),
+      },
+    };
+  }
+
+  const usableForDrawers = Math.max(0, availableHeightMm - 2 * gapMm);
+  const desiredZone = Math.max(
+    drawerMinHeightMm * n + gapMm * (n - 1),
+    Math.floor(minH * 0.25)
+  );
+  const zoneHeightMm = Math.min(desiredZone, usableForDrawers);
+  const heightMm = Math.max(1, Math.floor((zoneHeightMm - gapMm * (n - 1)) / n));
+  const stackHeightMm = n * heightMm + (n - 1) * gapMm;
+  const startYmm = bottomYmm + gapMm;
+
+  return {
+    flat,
+    slopeAngleRad,
+    innerWidthMm,
+    bottomYmm,
+    ceilingYmm,
+    availableHeightMm,
+    topCompartmentBaseTopYmm,
+    drawer: {
+      count: n,
+      gapMm,
+      widthMm,
+      heightMm,
+      zoneHeightMm,
+      stackHeightMm,
+      startYmm,
+      lastTopYmm: startYmm + stackHeightMm,
+      availableHeightMm: usableForDrawers,
+    },
+  };
+}
+
+export function drawerMinimumStackMm(count: number, gapMm: number): number {
+  if (count <= 0) return 0;
+  return drawerMinHeightMm * count + gapMm * (count - 1);
+}
+
+export function drawerMinWidthMm(): number {
+  return drawerMinFrontWidthMm;
+}
+
+export function solveGeometry(
+  state: ConfiguratorState,
+  catalog: Catalog,
+  options: { instanceId?: string } = {}
+): FurnitureModel {
+  const instanceId = options.instanceId ?? "m1";
+  const primary = requireMaterial(catalog, state.materials.primaryId);
+  const secondary = requireMaterial(catalog, state.materials.secondaryId);
+  const t = primary.thicknessMm;
+  const ts = secondary.thicknessMm;
+  const W = toMm(state.dimensions.widthCm);
+  const D = toMm(state.dimensions.depthCm);
+  const hL = toMm(state.dimensions.heightLeftCm);
+  const hR = toMm(state.dimensions.heightRightCm);
+  const bounds = computeInteriorBounds(state, catalog);
+  const panels: PanelBox[] = [];
+  const openings: Opening[] = [];
+  const warnings: ValidationIssue[] = [];
+
+  panels.push(
+    {
+      id: `${instanceId}-side-l`,
+      label: "Lateral izquierdo",
+      role: "side",
+      materialId: primary.id,
+      thicknessMm: t,
+      grain: "vertical",
+      sizeMm: { x: t, y: hL, z: D },
+      positionMm: { x: t / 2, y: hL / 2, z: D / 2 },
+      rotationZRad: 0,
+      flat: { widthMm: D, heightMm: hL },
+      edgeBanding: { top: true, bottom: true, left: true, right: true },
+    },
+    {
+      id: `${instanceId}-side-r`,
+      label: "Lateral derecho",
+      role: "side",
+      materialId: primary.id,
+      thicknessMm: t,
+      grain: "vertical",
+      sizeMm: { x: t, y: hR, z: D },
+      positionMm: { x: W - t / 2, y: hR / 2, z: D / 2 },
+      rotationZRad: 0,
+      flat: { widthMm: D, heightMm: hR },
+      edgeBanding: { top: true, bottom: true, left: true, right: true },
+    }
+  );
+
+  panels.push({
+    id: `${instanceId}-bottom`,
+    label: "Base inferior",
+    role: "bottom",
+    materialId: primary.id,
+    thicknessMm: t,
+    grain: "horizontal",
+    sizeMm: { x: bounds.innerWidthMm, y: t, z: D },
+    positionMm: { x: W / 2, y: t / 2, z: D / 2 },
+    rotationZRad: 0,
+    flat: { widthMm: bounds.innerWidthMm, heightMm: D },
+    edgeBanding: { top: true },
+  });
+
+  if (bounds.flat) {
+    panels.push({
+      id: `${instanceId}-top`,
+      label: "Cubierta superior",
+      role: "top",
+      materialId: secondary.id,
+      thicknessMm: ts,
+      grain: "horizontal",
+      sizeMm: { x: W, y: ts, z: D },
+      positionMm: { x: W / 2, y: hL + ts / 2, z: D / 2 },
+      rotationZRad: 0,
+      flat: { widthMm: W, heightMm: D },
+      edgeBanding: { top: true, bottom: true, left: true, right: true },
+    });
+  } else {
+    const span = Math.hypot(W, hR - hL);
+    const angle = bounds.slopeAngleRad;
+    panels.push({
+      id: `${instanceId}-top`,
+      label: "Cubierta superior inclinada",
+      role: "top",
+      materialId: secondary.id,
+      thicknessMm: ts,
+      grain: "horizontal",
+      sizeMm: { x: span, y: ts, z: D },
+      positionMm: {
+        x: W / 2,
+        y: (hL + hR) / 2 + (ts / 2) * Math.cos(angle),
+        z: D / 2,
+      },
+      rotationZRad: angle,
+      flat: { widthMm: Math.round(span), heightMm: D },
+      edgeBanding: { top: true, bottom: true, left: true, right: true },
+    });
+  }
+
+  if (bounds.topCompartmentBaseTopYmm !== null) {
+    const topY = bounds.topCompartmentBaseTopYmm;
+    panels.push({
+      id: `${instanceId}-top-compartment-base`,
+      label: "Base maletero superior",
+      role: "top_compartment_base",
+      materialId: primary.id,
+      thicknessMm: t,
+      grain: "horizontal",
+      sizeMm: { x: bounds.innerWidthMm, y: t, z: D },
+      positionMm: { x: W / 2, y: topY - t / 2, z: D / 2 },
+      rotationZRad: 0,
+      flat: { widthMm: bounds.innerWidthMm, heightMm: D },
+      edgeBanding: { top: true },
+    });
+  }
+
+  const shelfCount = state.interior.shelvesCount;
+  for (let i = 0; i < shelfCount; i++) {
+    const fraction = (i + 1) / (shelfCount + 1);
+    const shelfTopY = bounds.bottomYmm + bounds.availableHeightMm * fraction;
+    const depthMm = Math.max(80, D - 20);
+    panels.push({
+      id: `${instanceId}-shelf-${i + 1}`,
+      label: `Repisa ${i + 1}`,
+      role: "shelf",
+      materialId: primary.id,
+      thicknessMm: t,
+      grain: "horizontal",
+      sizeMm: { x: bounds.innerWidthMm, y: t, z: depthMm },
+      positionMm: { x: W / 2, y: shelfTopY - t / 2, z: D / 2 },
+      rotationZRad: 0,
+      flat: { widthMm: bounds.innerWidthMm, heightMm: depthMm },
+      edgeBanding: { top: true },
+    });
+  }
+
+  const drawer = bounds.drawer;
+  for (let i = 0; i < drawer.count; i++) {
+    const panelId = `${instanceId}-drawer-front-${i + 1}`;
+    const centerY = drawer.startYmm + i * (drawer.heightMm + drawer.gapMm) + drawer.heightMm / 2;
+    panels.push({
+      id: panelId,
+      label: `Frente cajón ${i + 1}`,
+      role: "drawer_front",
+      materialId: secondary.id,
+      thicknessMm: ts,
+      grain: "horizontal",
+      sizeMm: { x: Math.max(1, drawer.widthMm), y: drawer.heightMm, z: ts },
+      positionMm: { x: W / 2, y: centerY, z: D + ts / 2 + 2 },
+      rotationZRad: 0,
+      flat: { widthMm: Math.max(1, drawer.widthMm), heightMm: drawer.heightMm },
+      edgeBanding: { top: true, bottom: true, left: true, right: true },
+    });
+    openings.push({
+      id: `${instanceId}-drawer-opening-${i + 1}`,
+      type: "drawer",
+      panelId,
+      travelMm: Math.max(150, D - 50),
+    });
+  }
+
+  return {
+    archetype: state.archetype,
+    boundsMm: {
+      widthMm: W,
+      depthMm: D + (drawer.count > 0 ? ts + 2 : 0),
+      heightLeftMm: hL,
+      heightRightMm: hR,
+      heightMaxMm: Math.max(hL, hR) + ts,
+    },
+    panels,
+    openings,
+    warnings,
+  };
+}

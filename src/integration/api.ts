@@ -1,0 +1,118 @@
+import { CartRequestSchema, CatalogSchema, type Catalog, type ConfiguratorState } from "../core";
+
+const rawBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api";
+const API_BASE = rawBase.replace(/\/+$/, "");
+
+export class ApiError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly status: number,
+    public readonly details?: unknown
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export interface CartTotals {
+  currency: string;
+  materialCostCents: number;
+  edgeBandingCostCents: number;
+  hardwareCostCents: number;
+  marginCents: number;
+  subtotalCents: number;
+  totalCents: number;
+  weightKg: number;
+  panelCount: number;
+  totalAreaM2: number;
+}
+
+export interface CartResponse {
+  cartUrl: string;
+  orderId?: number;
+  orderName?: string;
+  lineId?: number;
+  configurationId?: number;
+  totals: CartTotals;
+}
+
+interface ErrorEnvelope {
+  error?: { code?: unknown; message?: unknown; details?: unknown };
+}
+
+async function requestJson(path: string, init: RequestInit): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      credentials: "same-origin",
+      headers: { Accept: "application/json", ...(init.headers ?? {}) },
+    });
+  } catch {
+    throw new ApiError(
+      "NETWORK_ERROR",
+      "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+      0
+    );
+  }
+
+  const text = await response.text();
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+  }
+
+  if (!response.ok) {
+    const envelope = (body ?? {}) as ErrorEnvelope;
+    const code = typeof envelope.error?.code === "string" ? envelope.error.code : "HTTP_ERROR";
+    const message =
+      typeof envelope.error?.message === "string"
+        ? envelope.error.message
+        : `El servidor respondió con un error (${response.status}).`;
+    throw new ApiError(code, message, response.status, envelope.error?.details);
+  }
+
+  if (body === null) {
+    throw new ApiError("INVALID_RESPONSE", "Respuesta vacía o no JSON del servidor.", response.status);
+  }
+  return body;
+}
+
+export async function fetchCatalog(): Promise<Catalog> {
+  const raw = await requestJson("/v1/catalog", { method: "GET" });
+  const parsed = CatalogSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(
+      "INVALID_CATALOG",
+      "El catálogo recibido de Odoo no tiene el formato esperado.",
+      200,
+      parsed.error.issues
+    );
+  }
+  return parsed.data;
+}
+
+export async function addConfigurationToCart(
+  state: ConfiguratorState,
+  idempotencyKey: string
+): Promise<CartResponse> {
+  const payload = CartRequestSchema.parse({ state });
+  const raw = (await requestJson("/v1/cart", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: JSON.stringify(payload),
+  })) as Partial<CartResponse> | null;
+
+  if (!raw || typeof raw.cartUrl !== "string" || !raw.totals) {
+    throw new ApiError("INVALID_RESPONSE", "El servidor devolvió una respuesta de carrito inválida.", 200);
+  }
+  return raw as CartResponse;
+}

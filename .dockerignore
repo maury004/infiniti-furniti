@@ -1,0 +1,12 @@
+node_modules
+dist
+server/dist
+coverage
+.git
+.gitignore
+.agents
+docs
+odoo
+*.log
+.env
+.env.*

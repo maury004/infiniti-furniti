@@ -1,28 +1,67 @@
 # Infiniti Furniti — Configurador Paramétrico de Muebles y Despiece
 
-Paquete base de documentación, esquema y motor de optimización de cortes (guillotina 2D + reutilización de retazos) listo para desarrollar con **Antigravity** y subir a `https://github.com/maury004/infiniti-furniti.git`.
+Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit), con precio y peso en tiempo real, despiece optimizado por tablero (guillotina 2D + retazos) y compra integrada con Odoo.
+
+## Stack
+
+- **Frontend:** TypeScript, React 19, Vite, Zustand, Zod, Three.js + React Three Fiber + drei.
+- **BFF:** Hono sobre Node >= 22; valida y recalcula con `src/core/` y habla con el addon de Odoo.
+- **Odoo:** ecommerce self-hosted; centraliza catálogo, materiales, precios, moneda, impuestos, producto configurable, carrito, pedidos, pagos y facturas. Addon propio `infiniti_configurator` (Odoo 19 como referencia).
+- **Despliegue:** Docker Compose para integración (PostgreSQL + Odoo + BFF + Nginx/SPA); SPA publicada en `/configurador/` en el mismo origen que Odoo.
+
+## Documentación
+
+- [`AGENTS.md`](./AGENTS.md) — reglas de arquitectura para agentes.
+- [`docs/01-prd.md`](./docs/01-prd.md) — PRD y arquetipos.
+- [`docs/02-domain-rules.md`](./docs/02-domain-rules.md) — reglas de geometría, peso, precio y despiece.
+- [`docs/03-architecture.md`](./docs/03-architecture.md) — arquitectura de capas, módulos, pruebas y estado.
+- [`docs/04-lookdev-spec.md`](./docs/04-lookdev-spec.md) — especificación visual PBR y 3D.
+- [`docs/05-acceptance-criteria.md`](./docs/05-acceptance-criteria.md) — criterios de aceptación.
+- [`docs/06-decision-arquitectura-odoo.md`](./docs/06-decision-arquitectura-odoo.md) — ADR-001: app independiente + BFF + Odoo.
+- [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
+- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-004`).
 
 ## Estructura
-- `AGENTS.md`
-- `docs/01-prd.md`
-- `docs/02-domain-rules.md`
-- `docs/03-architecture.md`
-- `docs/04-lookdev-spec.md`
-- `docs/05-acceptance-criteria.md`
-- `src/core/schema.ts`
-- `src/core/nesting.ts`
-- `src/core/bom.ts`
-- `src/scene/.gitkeep`
-- `src/ui/.gitkeep`
 
-## Publicación rápida en GitHub
-```bash
-unzip infiniti-furniti-pack.zip -d .
-cd infiniti-furniti
-git init
-git add .
-git commit -m "chore: add specs, schema, bom and guillotine nesting engine"
-git branch -M main
-git remote add origin https://github.com/maury004/infiniti-furniti.git
-git push -u origin main
+```text
+src/core/          Motor determinista TS puro: schema, catalog, geometry, validation, bom, nesting + tests
+src/scene/         Escena R3F (PBR, cotas, silueta humana, apertura de cajones, liberación de recursos)
+src/ui/            Store Zustand, wizard/experto, inspector, visor de despiece 2D y barra de carrito
+src/integration/   Cliente HTTP tipado del BFF
+server/            BFF Hono: /api/health, /api/v1/catalog, /api/v1/cart + cliente del addon + tests
+odoo/addons/infiniti_configurator/  Addon Odoo: modelos, API interna con token, vistas y seed
+docker/            Configuración de Nginx (SPA + /api + Odoo)
+Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
 ```
+
+## Puesta en marcha (desarrollo local)
+
+```bash
+npm install
+npm run test          # 28 tests (core + BFF)
+npm run typecheck
+npm run build         # SPA en dist/web (base /configurador/)
+
+# En dos terminales:
+npm run server:dev    # BFF en http://localhost:3000 (necesita Odoo en ODOO_INTERNAL_URL)
+npm run dev           # SPA en http://localhost:5173/configurador/ con proxy /api → :3000
+```
+
+Variables del BFF: `ODOO_INTERNAL_URL` (por defecto `http://localhost:8069`), `ODOO_ADDON_TOKEN` (por defecto `dev-token`), `ALLOWED_ORIGINS`, `CATALOG_CACHE_TTL_MS`, `REQUEST_TIMEOUT_MS`. Ver `.env.example`.
+
+## Puesta en marcha con Docker (integración)
+
+```bash
+cp .env.example .env   # ajusta POSTGRES_PASSWORD, INFINITI_API_TOKEN y ALLOWED_ORIGINS
+docker compose up -d --build
+```
+
+- Configurador: <http://localhost:8080/configurador/>
+- Odoo: <http://localhost:8080/>
+- Health del BFF: <http://localhost:8080/api/health>
+
+> **Estado de verificación:** typecheck, tests, build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real (catálogo, carrito, impuestos, `/shop/cart` e idempotencia; pedido `S00001`). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
+
+## Publicación en GitHub
+
+El remoto apunta a `https://github.com/maury004/infiniti-furniti.git` (rama `main`).

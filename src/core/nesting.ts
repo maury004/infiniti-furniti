@@ -127,12 +127,13 @@ export function optimizeCutList(
     const sorted = [...groupPieces].sort(
       (a, b) =>
         Math.max(b.widthMm, b.heightMm) - Math.max(a.widthMm, a.heightMm) ||
-        b.widthMm * b.heightMm - a.widthMm * a.heightMm
+        b.widthMm * b.heightMm - a.widthMm * a.heightMm ||
+        a.id.localeCompare(b.id)
     );
 
     const matchingRemnants = remnantPool
       .filter((r) => r.materialId === materialId && r.thicknessMm === thicknessMm)
-      .sort((a, b) => a.widthMm * a.heightMm - b.widthMm * b.heightMm);
+      .sort((a, b) => a.widthMm * a.heightMm - b.widthMm * b.heightMm || a.id.localeCompare(b.id));
 
     for (const r of matchingRemnants) {
       const idx = remnantPool.indexOf(r);
@@ -273,4 +274,22 @@ export function optimizeCutList(
   }
 
   return { sheets, unusedRemnants: remnantPool, unplaced };
+}
+
+export function optimizeFurnitureCuts(
+  pieces: CutPiece[],
+  catalog: { pricing: { kerfMm: number; minRemnantWidthMm: number; minRemnantHeightMm: number; defaultBoardWidthMm: number; defaultBoardHeightMm: number }; offcuts?: BoardStock[] }
+): ReturnType<typeof optimizeCutList> {
+  const opts: NestingOptions = {
+    kerfMm: catalog.pricing.kerfMm,
+    minRemnantWidthMm: catalog.pricing.minRemnantWidthMm,
+    minRemnantHeightMm: catalog.pricing.minRemnantHeightMm,
+    defaultBoardWidthMm: catalog.pricing.defaultBoardWidthMm,
+    defaultBoardHeightMm: catalog.pricing.defaultBoardHeightMm,
+  };
+  const remnants: BoardStock[] = (catalog.offcuts ?? []).map((o) => ({
+    ...o,
+    isRemnant: o.isRemnant ?? true,
+  }));
+  return optimizeCutList(pieces, remnants, opts);
 }

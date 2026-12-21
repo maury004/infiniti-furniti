@@ -1,0 +1,188 @@
+# 07 — Despliegue e integración con Docker
+
+Esta guía cubre dos escenarios:
+
+1. **Integración local completa con Docker Compose** (PostgreSQL + Odoo 19 + BFF + Nginx/SPA) para pruebas.
+2. **Producción self-hosted**: publicar el configurador junto a tu Odoo existente en el mismo origen (`https://www.<dominio>/configurador/`).
+
+## Arquitectura de contenedores (integración)
+
+```text
+Navegador :8080
+  └─ web (Nginx, Dockerfile.web)
+       ├─ /configurador/      SPA estática (Vite build, base /configurador/)
+       ├─ /api/*              ──► server:3000 (BFF Hono)
+       ├─ /infiniti/*         403 (bloqueado desde el exterior)
+       └─ /, /websocket      ──► odoo:8069
+                                   ├─ website_sale (carrito, checkout, impuestos)
+                                   └─ addon infiniti_configurator (montado en /mnt/extra-addons)
+ server (Dockerfile.server) ──► http://odoo:8069/infiniti/api/v1/* con X-Configurator-Token
+                                   └─ db (PostgreSQL 16)
+```
+
+- El **token del addon** (`INFINITI_API_TOKEN` = `ODOO_ADDON_TOKEN`) solo vive en el servidor.
+- El **navegador** nunca llama a Odoo: la cookie `session_id` viaja al BFF en `/api/v1/cart` y este la reenvía al addon para usar el mismo carrito de la sesión web.
+- El addon guarda el token en `ir.config_parameter` (`infiniti_configurator.api_token`) durante la instalación (`post_init_hook`).
+
+## 1. Integración local con Docker Compose
+
+Requisitos: Docker Engine/Desktop con Compose v2 y el daemon en ejecución.
+
+```bash
+cp .env.example .env
+# Edita .env: POSTGRES_PASSWORD, INFINITI_API_TOKEN (>= 32 caracteres) y ALLOWED_ORIGINS
+docker compose up -d --build
+```
+
+- Configurador: <http://localhost:8080/configurador/>
+- Odoo Website / admin: <http://localhost:8080/> (admin por defecto del entorno de pruebas: `admin` / `admin`)
+- Health del BFF: <http://localhost:8080/api/health> → `{"ok":true}`
+- Catálogo desde Odoo: <http://localhost:8080/api/v1/catalog>
+
+La primera vez Odoo tarda en inicializar; el arranque ejecuta:
+
+```bash
+odoo -d odoo -i website_sale,infiniti_configurator --without-demo --proxy-mode
+```
+
+El hook de instalación siembra:
+
+- 3 materiales: `mel-white-18` (28,00/m²), `mel-oak-18` (39,00/m²), `lac-grey-19` (54,00/m²)
+- 2 herrajes: `kit-drawer-premium` (25,00, 1,2 kg), `kit-drawer-basic` (12,50, 0,9 kg)
+- Producto configurable `INFINITI-CUSTOM-FURNITURE` (servicio, vendible online)
+- Ajustes `infiniti.settings`: tablero 2400×3050 mm, kerf 4 mm, retazo mínimo 150×150 mm, margen 30 %, canto 2,5/m, **moneda de la empresa**
+- Token de API del addon
+
+> **Moneda e impuestos:** los importes de la semilla se interpretan en la moneda de la empresa (`res.company.currency_id`). Una base de datos nueva de Odoo 19 usa **USD** y el impuesto de venta por defecto (**15 %**). Para facturar en otra moneda (p. ej. EUR) o con otro tipo de IVA, cámbialo antes de vender en **Ajustes → Empresa / Contabilidad → Monedas** e **Impuestos**, y sincroniza `infiniti.settings.currency_id` y el impuesto del producto configurable en **Configurador → Ajustes**. El navegador no fija la moneda: siempre muestra la que devuelve `/api/v1/catalog` desde Odoo.
+
+### Verificación rápida
+
+```bash
+docker compose ps
+curl http://localhost:8080/api/health
+curl http://localhost:8080/api/v1/catalog
+docker compose logs -f odoo server web
+```
+
+Prueba de compra: abre `/configurador/`, pulsa **Añadir al carrito** y comprueba que se crea una línea en el pedido del carrito y que el enlace **Ver carrito →** lleva a `/shop/cart`. En Odoo, el menú **Configurador → Configuraciones** muestra la configuración con su `config_uuid` (igual a la `Idempotency-Key`).
+
+### Cambiar el token después de la instalación
+
+El token queda persistido en `ir.config_parameter`. Si cambias `INFINITI_API_TOKEN` en `.env`:
+
+```bash
+docker compose exec odoo odoo shell -d odoo --no-http <<'PY'
+env["ir.config_parameter"].sudo().set_param("infiniti_configurator.api_token", "NUEVO_TOKEN")
+env.cr.commit()
+PY
+docker compose up -d server
+```
+
+La imagen de Odoo se ha verificado contra `odoo:19.0` real. Notas de compatibilidad con Odoo 19:
+
+- `--proxy-mode` es un flag sin valor (no `--proxy-mode=True`); `--without-demo` tampoco admite `=all`.
+- El manifiesto del addon usa booleanos Python (`True`/`False`) e incluye `author`.
+- `_sql_constraints` ya no se soporta: las restricciones se declaran con atributos `models.Constraint(...)` cuyo nombre empieza por `_` (`_code_uniq`, `_config_uuid_uniq`).
+
+### Actualizar el addon tras un cambio de código
+
+```bash
+docker compose stop odoo
+docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator --stop-after-init
+docker compose up -d odoo
+```
+
+El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon.
+
+## 2. Producción self-hosted (Odoo existente)
+
+El configurador es una app independiente; en producción puedes mantener tu instancia Odoo y publicar la SPA + BFF en el mismo dominio para compartir cookies (`session_id`) y evitar CORS.
+
+### 2.1. Instalar el addon en tu Odoo
+
+1. Copia `odoo/addons/infiniti_configurator` a una carpeta incluida en `addons_path` de tu Odoo (o móntala como volumen).
+2. Define `INFINITI_API_TOKEN` en el entorno de Odoo **antes** de instalar el módulo (el hook lo lee de `os.environ`; si no existe, usa `dev-token`, que no debe usarse en producción).
+3. Instala el módulo: Ajustes → Aplicaciones → actualizar lista → **Infiniti Configurator**, o `odoo -d <db> -i infiniti_configurator --stop-after-init`.
+4. Revisa en **Configurador → Ajustes** la moneda, el producto configurable, la web del carrito y los precios/márgenes.
+
+> **Versión de Odoo:** el addon está escrito y verificado para Odoo 19 (`<list>` en vistas, `post_init_hook(env)`, `models.Constraint`, carrito web vía `request.cart` / `request.website._create_cart()`). Si tu instancia es 16/17/18, revisa vistas (`<tree>`), constraints, firma de `post_init_hook` y la API del carrito antes de instalar. La imagen Docker de integración se fija con `ODOO_IMAGE` (por defecto `odoo:19.0`).
+
+### 2.2. Publicar BFF + SPA en el mismo origen que Odoo
+
+Opción A — construir las imágenes propias y reutilizar `docker/nginx.conf` como proxy delante de tu Odoo:
+
+```bash
+cp .env.example .env
+# En .env:
+#   HTTP_PORT=8080 (o el que uses delante de TLS)
+#   INFINITI_API_TOKEN=<mismo token que en Odoo>
+#   ALLOWED_ORIGINS=https://www.<dominio>
+docker compose up -d --build server web
+```
+
+Ajusta en el servicio `server` la variable `ODOO_INTERNAL_URL` para apuntar a tu Odoo real (por ejemplo `http://odoo:8069` si comparte red Docker, o `http://host.docker.internal:8069`). El servicio `web` de `docker-compose.yml` usa `docker/nginx.conf`, que asume los hosts `odoo` y `server`; si tu Odoo no se llama `odoo` en la red, cambia el `proxy_pass` o añade un alias de red.
+
+Opción B — integrar `docker/nginx.conf` en tu proxy Nginx/Traefik existente:
+
+- `/configurador/` → estáticos de `dist/web` con fallback a `index.html`
+- `/api/` → BFF (`server:3000`)
+- `/infiniti/` → **403** (el addon solo debe ser accesible desde el BFF por la red interna)
+- `/websocket` y `/` → Odoo
+
+TLS, HSTS y rate limiting deben configurarse en el proxy de borde.
+
+### 2.3. Variables de entorno
+
+| Variable | Servicio | Descripción |
+| --- | --- | --- |
+| `HTTP_PORT` | `web` | Puerto público del proxy en integración (por defecto `8080`). |
+| `ODOO_IMAGE` | `odoo` | Imagen de Odoo (por defecto `odoo:19.0`). |
+| `ODOO_DB` | `odoo` | Nombre de la base de datos (por defecto `odoo`). |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `db`, `odoo` | Credenciales de PostgreSQL del entorno de integración. |
+| `INFINITI_API_TOKEN` | `odoo`, `server` | Token compartido del addon y del BFF. Largo y aleatorio en producción. |
+| `ODOO_INTERNAL_URL` | `server` | URL interna de Odoo (por defecto `http://localhost:8069` en local; `http://odoo:8069` en Compose). |
+| `ODOO_ADDON_TOKEN` | `server` | Token que envía el BFF al addon (`X-Configurator-Token`). |
+| `ALLOWED_ORIGINS` | `server` | Orígenes del navegador permitidos en `POST /api/v1/cart`, separados por comas (esquema + host + puerto). |
+| `CATALOG_CACHE_TTL_MS` | `server` | Caché del catálogo en el BFF (por defecto `5000`). |
+| `REQUEST_TIMEOUT_MS` | `server` | Timeout de llamadas del BFF a Odoo (por defecto `8000`). |
+| `VITE_API_BASE_URL` | build web | Base de la API en el navegador (por defecto `/api`). |
+
+### 2.4. Flujo de compra en producción
+
+1. El navegador carga `/configurador/` y pide `GET /api/v1/catalog`.
+2. El BFF consulta el addon (`GET /infiniti/api/v1/catalog`) con el token y cachea el catálogo.
+3. Al pulsar **Añadir al carrito**, el navegador envía `POST /api/v1/cart` con el estado JSON (`schemaVersion: "2.0.0"`) y `Idempotency-Key`.
+4. El BFF revalida la configuración, recalcula geometría, BOM, peso y precio con `src/core`, y llama al addon reenviando cookie y cabeceras de host/proto.
+5. El addon prepara el contexto de sesión de `website_sale` (`request.website`, `request.pricelist`, `request.fiscal_position` con `_get_and_cache_current_*` y `request.cart or website._create_cart()`), crea `infiniti.configuration` (idempotente por `config_uuid`) y la línea de pedido con el precio autoritativo; sincroniza `website_sale_cart_quantity` en la sesión para que `/shop/cart` muestre la cantidad. Odoo aplica impuestos, pago y factura.
+6. El BFF devuelve `cartUrl` (`/shop/cart`) y la UI muestra el enlace **Ver carrito →**.
+
+### 2.5. Checklist de producción
+
+- [ ] `INFINITI_API_TOKEN` largo, aleatorio, fuera del repositorio y rotado si se filtra.
+- [ ] `/infiniti/` bloqueado en el proxy público (solo accesible desde el BFF).
+- [ ] `ALLOWED_ORIGINS` con el dominio real (`https://www.<dominio>`), TLS activo.
+- [ ] `ODOO_INTERNAL_URL` apunta a Odoo por red privada (no expuesto directamente si no hace falta).
+- [ ] Copias de seguridad de PostgreSQL y filestore de Odoo (`/var/lib/odoo`).
+- [ ] Revisar `infiniti.settings` (moneda, producto, web del carrito, precios) tras instalar.
+- [ ] Añadir rate limiting al proxy para `/api/v1/cart`.
+
+## 3. Estado de verificación en este entorno
+
+Integración ejecutada y verificada el 2026-12-21 con `docker compose up -d --build` (imágenes `odoo:19.0`, `postgres:16-alpine`, BFF y Nginx construidos):
+
+- Contenedores activos: `db` (healthy), `odoo`, `server`, `web` (`0.0.0.0:8080->80`). El addon `infiniti_configurator` quedó instalado en Odoo 19 y se actualizó con `-u` tras los ajustes de compatibilidad.
+- Endpoints comprobados en `http://localhost:8080`:
+  - `GET /configurador/` → 200 (SPA con escena 3D, 2 tableros en despiece y precio `278,01 US$`).
+  - `GET /api/health` → `{"ok":true}`; `GET /api/v1/catalog` → 200 con catálogo procedente de Odoo (moneda USD, producto `[INFINITI-CUSTOM-FURNITURE] Mueble a medida (Configurador)`, `taxIds:[1]`).
+  - `GET /web/login` → 200 (login `admin`/`admin` correcto); `GET /shop/cart` → 200.
+  - `GET /infiniti/api/v1/health` desde el exterior → **403** (bloqueado por Nginx).
+- Flujo real **Añadir al carrito**: la UI mostró “Añadido al carrito · Pedido S00001 · Ver carrito →”. En PostgreSQL: `sale_order` `id=1`, `name=S00001`, `state=draft`; `amount_untaxed=278.01`, `amount_tax=41.70`, `amount_total=319.71`; `sale_order_line` `id=1` con `infiniti_configuration_id=1`, `price_unit=278.01`, `price_tax=41.70`, `price_total=319.71`; `infiniti_configuration` `id=1` estado `cart`.
+- `/shop/cart` muestra “Mueble a medida (Configurador) $ 278.01 · Taxes $ 41.70 · Total $ 319.71”. Sin errores de consola en el navegador.
+- Idempotencia real: un segundo `POST /api/v1/cart` con la misma `Idempotency-Key` devuelve el mismo pedido `S00001`; la base sigue con 1 pedido, 1 línea y 1 configuración.
+- La base nueva trae moneda USD e impuesto del 15 %; ver la nota de moneda/impuestos en la sección 1.
+
+Verificación previa sin Docker (sigue vigente):
+
+- `npm run typecheck`, `npm test` (28 tests), `npm run build` (SPA + chunk 3D diferido con `React.lazy`) y `npm run server:build` (bundle ESM autocontenido con hono/node-server/zod; `GET /api/v1/catalog` sin Odoo → 503 `ODOO_UNAVAILABLE`).
+- `python -m py_compile` sobre los archivos Python del addon, XML de vistas válido y CSV de accesos correcto.
+- Smoke test en navegador con mock del BFF: cotas 3D, cambio Asistente/Experto y cm/mm, despiece 2D y carrito con idempotencia.

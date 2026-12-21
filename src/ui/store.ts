@@ -1,0 +1,199 @@
+import { create } from "zustand";
+import {
+  ConfiguratorStateSchema,
+  createDefaultState,
+  validateConfig,
+  type Catalog,
+  type ConfiguratorState,
+} from "../core";
+import { addConfigurationToCart, ApiError, fetchCatalog, type CartResponse } from "../integration/api";
+
+const STORAGE_KEY = "infiniti.configurator.state.v2";
+
+export type CartStatus = "idle" | "submitting" | "success" | "error";
+export type LoadStatus = "idle" | "loading" | "ready" | "error";
+
+export interface ConfiguratorStore {
+  catalog: Catalog | null;
+  config: ConfiguratorState | null;
+  loadStatus: LoadStatus;
+  loadError: string | null;
+  cartStatus: CartStatus;
+  cartError: string | null;
+  cartResult: CartResponse | null;
+  pendingKey: string | null;
+  initialize: () => Promise<void>;
+  resetConfiguration: () => void;
+  update: (updater: (draft: ConfiguratorState) => ConfiguratorState) => void;
+  setConfig: (next: ConfiguratorState) => boolean;
+  addToCart: () => Promise<void>;
+  dismissCartFeedback: () => void;
+}
+
+function readPersisted(): ConfiguratorState | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = ConfiguratorStateSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function persist(config: ConfiguratorState): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // Almacenamiento no disponible (modo privado/cuota): continuar sin persistencia.
+  }
+}
+
+function newIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error && error.message) return error.message;
+  return "Ha ocurrido un error inesperado. Inténtalo de nuevo.";
+}
+
+export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
+  catalog: null,
+  config: null,
+  loadStatus: "idle",
+  loadError: null,
+  cartStatus: "idle",
+  cartError: null,
+  cartResult: null,
+  pendingKey: null,
+
+  initialize: async () => {
+    if (get().loadStatus === "loading") return;
+    set({ loadStatus: "loading", loadError: null });
+    try {
+      const catalog = await fetchCatalog();
+      const persisted = readPersisted();
+      const usablePersisted =
+        persisted && validateConfig(persisted, catalog).valid ? persisted : null;
+      const config = usablePersisted ?? createDefaultState(catalog);
+      set({
+        catalog,
+        config,
+        loadStatus: "ready",
+        loadError: null,
+        cartStatus: "idle",
+        cartError: null,
+        cartResult: null,
+        pendingKey: null,
+      });
+    } catch (error) {
+      set({
+        loadStatus: "error",
+        loadError: describeError(error),
+      });
+    }
+  },
+
+  resetConfiguration: () => {
+    const catalog = get().catalog;
+    if (!catalog) return;
+    const next = createDefaultState(catalog);
+    persist(next);
+    set({
+      config: next,
+      cartStatus: "idle",
+      cartError: null,
+      cartResult: null,
+      pendingKey: null,
+    });
+  },
+
+  update: (updater) => {
+    const current = get().config;
+    if (!current) return;
+    const next = updater(current);
+    if (next === current) return;
+    persist(next);
+    set((state) => ({
+      config: next,
+      pendingKey: state.cartStatus === "submitting" ? state.pendingKey : null,
+      cartStatus: state.cartStatus === "submitting" ? state.cartStatus : "idle",
+      cartError: state.cartStatus === "submitting" ? state.cartError : null,
+      cartResult: state.cartStatus === "submitting" ? state.cartResult : null,
+    }));
+  },
+
+  setConfig: (next) => {
+    const parsed = ConfiguratorStateSchema.safeParse(next);
+    if (!parsed.success) return false;
+    const catalog = get().catalog;
+    if (catalog) {
+      const validation = validateConfig(parsed.data, catalog);
+      if (!validation.valid) return false;
+    }
+    persist(parsed.data);
+    set({
+      config: parsed.data,
+      cartStatus: "idle",
+      cartError: null,
+      cartResult: null,
+      pendingKey: null,
+    });
+    return true;
+  },
+
+  addToCart: async () => {
+    const { config, pendingKey, cartStatus, catalog } = get();
+    if (!config || !catalog || cartStatus === "submitting") return;
+
+    const validation = validateConfig(config, catalog);
+    if (!validation.valid) {
+      set({
+        cartStatus: "error",
+        cartError: validation.errors[0]?.message ?? "La configuración tiene errores bloqueantes.",
+      });
+      return;
+    }
+
+    const key = pendingKey ?? newIdempotencyKey();
+    set({ cartStatus: "submitting", cartError: null, cartResult: null, pendingKey: key });
+    try {
+      const result = await addConfigurationToCart(config, key);
+      set((state) => {
+        if (state.config !== config) {
+          return { cartStatus: "idle", cartResult: null, pendingKey: null };
+        }
+        return { cartStatus: "success", cartResult: result, cartError: null };
+      });
+    } catch (error) {
+      set((state) => {
+        if (state.config !== config || state.pendingKey !== key) {
+          return { cartStatus: "idle", cartError: null };
+        }
+        // Conservamos la misma Idempotency-Key para que el reintento no duplique la línea.
+        return { cartStatus: "error", cartError: describeError(error) };
+      });
+    }
+  },
+
+  dismissCartFeedback: () => {
+    set((state) => ({
+      cartStatus: state.cartStatus === "submitting" ? "submitting" : "idle",
+      cartError: null,
+      cartResult: null,
+    }));
+  },
+}));
