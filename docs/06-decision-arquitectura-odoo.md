@@ -57,7 +57,7 @@ Navegador
 | Método y ruta | Uso | Respuesta |
 | --- | --- | --- |
 | `GET /api/health` | Liveness | `{ ok: true }` |
-| `GET /api/v1/catalog` | Snapshot validado del catálogo de Odoo | `Catalog` (`version`, `currency`, `product`, `materials[]`, `hardware[]`, `pricing`, `offcuts[]`) |
+| `GET /api/v1/catalog` | Snapshot validado del catálogo de Odoo | `Catalog` (`version`, `currency`, `product`, `materials[]`, `hardware[]`, `edgeBands[]`, `pricing`, `offcuts[]`) |
 | `POST /api/v1/cart` | Recalcular y añadir la configuración al carrito Odoo | `{ cartUrl, orderId?, orderName?, lineId?, configurationId?, totals }` |
 
 - Cabeceras obligatorias en `POST /api/v1/cart`: `Content-Type: application/json`, `Idempotency-Key` (8–128 caracteres; se convierte en `config_uuid`).
@@ -69,22 +69,23 @@ Navegador
 | Método y ruta | Autenticación | Uso |
 | --- | --- | --- |
 | `GET /infiniti/api/v1/health` | `X-Configurator-Token` | Salud del addon |
-| `GET /infiniti/api/v1/catalog` | `X-Configurator-Token` | Serializa materiales, herrajes, ajustes, retazos y producto |
+| `GET /infiniti/api/v1/catalog` | `X-Configurator-Token` | Serializa materiales (con tablero efectivo y canto), herrajes, cantos, ajustes, retazos y producto |
 | `POST /infiniti/api/v1/cart` | `X-Configurator-Token` + cookie de sesión | Crea configuración + línea de carrito idempotente |
 
 ## Modelo de datos en Odoo (addon `infiniti_configurator`)
 
 | Modelo | Uso |
 | --- | --- |
-| `infiniti.material` | Código, tipo, espesor (mm), precio/m², densidad, color PBR validado (`#RRGGBB`), roughness/metalness y textura PBR opcional; el catálogo expone `typeLabel`/`hasTexture`/`textureUrl`. |
+| `infiniti.material` | Código, tipo, espesor (mm), precio/m², densidad, color PBR validado (`#RRGGBB`), roughness/metalness, textura PBR opcional, `board_width_mm`/`board_height_mm` (0 = tablero por defecto, mínimo 100 mm) y `default_edge_band_id`; el catálogo expone `typeLabel`/`hasTexture`/`textureUrl`, `boardWidthMm`/`boardHeightMm` efectivos y `defaultEdgeBandId`. |
+| `infiniti.edgeband` | Tipo de canto: código único, nombre, color `#RRGGBB` validado, espesor (mm), precio por metro, activo. El catálogo lo expone como `edgeBands[]` (`id`, `label`, `colorHex`, `thicknessMm`, `pricePerMeterCents`). |
 | `infiniti.hardware` | Kits de herraje: precio unitario y peso por kit. |
-| `infiniti.settings` | Singleton lógico: tablero por defecto `2400 × 3050 mm`, kerf, retazo mínimo, margen %, canto €/m, moneda, producto configurable y web del carrito. |
+| `infiniti.settings` | Singleton lógico: tablero por defecto `2400 × 3050 mm` (fallback de materiales con tablero 0), kerf, retazo mínimo, margen %, canto por metro global (fallback si el material no tiene canto), moneda, producto configurable y web del carrito. |
 | `infiniti.configuration` | Configuración enviada: `config_uuid` único, pedido/línea, `archetype`, `catalog_version`, `config_json`, `totals_json`, `unit_price`, estado y moneda. |
 | `infiniti.offcut` | Inventario de retazos reutilizables (material, espesor, medidas, disponibilidad, ubicación). |
 | `sale.order.line` (extensión) | Campo `infiniti_configuration_id` para trazar la línea del carrito a su configuración. |
 
-- `post_init_hook(env)` siembra materiales, herrajes, producto configurable (`INFINITI-CUSTOM-FURNITURE`), ajustes y token.
-- El catálogo expone `version` derivada de `write_date` de los registros, `currency`, `product.taxIds` y `pricing` en centavos.
+- `post_init_hook(env)` siembra cantos, materiales (con tablero y canto por defecto), herrajes, producto configurable (`INFINITI-CUSTOM-FURNITURE`), ajustes y token; las migraciones `19.0.1.1.0` y `19.0.1.2.0` completan bases existentes de forma idempotente.
+- El catálogo expone `version` derivada de `write_date` de materiales, herrajes, cantos, ajustes y retazos, `currency`, `product.taxIds`, `edgeBands[]` y `pricing` en centavos (con `defaultBoardWidthMm/HeightMm` y `edgeBandingPricePerMeterCents` como fallback). El BFF recalcula el BOM con el precio del canto de cada tipo y la optimización con el tablero de cada material; el navegador nunca fija importes.
 
 ## Seguridad
 
@@ -103,6 +104,7 @@ Navegador
 - **Sesión/carrito:** el flujo depende de reenviar la cookie `session_id` de Odoo al addon; SPA y Odoo deben compartir origen.
 - **Moneda/impuestos:** `infiniti.settings.currency_id` toma la moneda de la empresa (`res.company.currency_id`). Una BD nueva de Odoo 19 trae USD e impuesto por defecto del 15 %; si el negocio usa EUR/IVA español hay que cambiar empresa, impuestos, `infiniti.settings.currency_id` y el impuesto del producto configurable.
 - **Verificación realizada (2026-12-21):** `docker compose up -d --build` con `odoo:19.0`, `postgres:16-alpine`, BFF y Nginx; addon instalado/actualizado con `-u`, catálogo 200, `/infiniti/*` 403 desde el exterior, pedido real `S00001` creado (`278.01` subtotal + `41.70` impuestos = `319.71`), `/shop/cart` correcto e idempotencia comprobada (misma `Idempotency-Key` → mismo pedido, 1 configuración, 1 línea).
+- **Verificación FIX-003 (addon v1.2.0):** migración `19.0.1.2.0` aplicada, 7 materiales y 3 cantos en catálogo; edición RPC de tablero/canto reflejada sin rebuild y valores inválidos rechazados; segunda línea real en `S00001` por `286.99` + `43.05` impuestos = `330.04` (pedido acumulado `565.00` + `84.75` = `649.75`); smoke de despiece con dos tamaños de hoja, componentes/cantos/bordes y sin errores de consola; `npm test` 41/41.
 
 ## Variables de entorno
 

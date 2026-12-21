@@ -18,6 +18,8 @@ export const testCatalog: Catalog = {
       roughness: 0.55,
       metalness: 0,
       hasTexture: false,
+      boardWidthMm: 2400,
+      boardHeightMm: 3050,
     },
     {
       id: "mel-oak-18",
@@ -30,6 +32,8 @@ export const testCatalog: Catalog = {
       colorHex: "#B88A5A",
       roughness: 0.62,
       metalness: 0,
+      boardWidthMm: 1220,
+      boardHeightMm: 2440,
     },
   ],
   hardware: [
@@ -39,6 +43,24 @@ export const testCatalog: Catalog = {
       colorHex: "#2B2B2B",
       unitPriceCents: 2500,
       weightKg: 1.2,
+    },
+  ],
+  edgeBands: [
+    {
+      id: "pvc-white-22",
+      code: "pvc-white-22",
+      label: "Canto PVC blanco 22 mm",
+      colorHex: "#F2EFE8",
+      thicknessMm: 0.4,
+      pricePerMeterCents: 250,
+    },
+    {
+      id: "abs-graphite-22",
+      code: "abs-graphite-22",
+      label: "Canto ABS grafito 22 mm",
+      colorHex: "#3A3D42",
+      thicknessMm: 1,
+      pricePerMeterCents: 500,
     },
   ],
   pricing: {

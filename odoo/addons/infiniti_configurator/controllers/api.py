@@ -79,10 +79,13 @@ class InfinitiConfiguratorController(http.Controller):
         offcuts = env["infiniti.offcut"].sudo().search(
             [("available", "=", True)], order="id"
         )
+        edgebands = env["infiniti.edgeband"].sudo().search(
+            [("active", "=", True)], order="sequence, id"
+        )
 
         stamps = [
             r.write_date
-            for r in list(materials) + list(hardware) + [settings] + list(offcuts)
+            for r in list(materials) + list(hardware) + list(edgebands) + [settings] + list(offcuts)
             if r.write_date
         ]
         version = "odoo-" + max(stamps).strftime("%Y%m%d%H%M%S%f") if stamps else "odoo-0"
@@ -106,9 +109,13 @@ class InfinitiConfiguratorController(http.Controller):
                 "roughness": m.roughness,
                 "metalness": m.metalness,
                 "hasTexture": bool(m.texture_url),
+                "boardWidthMm": m.board_width_mm or settings.default_board_width_mm,
+                "boardHeightMm": m.board_height_mm or settings.default_board_height_mm,
             }
             if m.texture_url:
                 row["textureUrl"] = m.texture_url
+            if m.default_edge_band_id:
+                row["defaultEdgeBandId"] = m.default_edge_band_id.code
             material_rows.append(row)
 
         hardware_rows = [
@@ -120,6 +127,18 @@ class InfinitiConfiguratorController(http.Controller):
                 "weightKg": h.weight_kg,
             }
             for h in hardware
+        ]
+
+        edgeband_rows = [
+            {
+                "id": band.code,
+                "code": band.code,
+                "label": band.name,
+                "colorHex": band.color_hex,
+                "thicknessMm": band.thickness_mm,
+                "pricePerMeterCents": int(round(band.price_per_meter * 100)),
+            }
+            for band in edgebands
         ]
 
         offcut_rows = [
@@ -145,6 +164,7 @@ class InfinitiConfiguratorController(http.Controller):
             },
             "materials": material_rows,
             "hardware": hardware_rows,
+            "edgeBands": edgeband_rows,
             "pricing": {
                 "marginPct": settings.margin_pct,
                 "edgeBandingPricePerMeterCents": int(

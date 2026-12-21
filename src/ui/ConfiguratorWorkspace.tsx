@@ -35,6 +35,7 @@ export function ConfiguratorWorkspace() {
     const cutPlan = optimizeFurnitureCuts(bom.pieces, {
       pricing: catalog.pricing,
       offcuts: catalog.offcuts,
+      materials: catalog.materials,
     });
     return { validation, model, bom, cutPlan };
   }, [catalog, config]);

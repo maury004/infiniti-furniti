@@ -5,8 +5,14 @@ import { testCatalog } from "./fixtures";
 
 describe("catálogo y estado por defecto", () => {
   it("parsea un catálogo válido y aplica defaults", () => {
-    const parsed = parseCatalog({ ...testCatalog, offcuts: undefined, product: { id: 1 } });
+    const parsed = parseCatalog({
+      ...testCatalog,
+      offcuts: undefined,
+      edgeBands: undefined,
+      product: { id: 1 },
+    });
     expect(parsed.offcuts).toEqual([]);
+    expect(parsed.edgeBands).toEqual([]);
     expect(parsed.product.taxIds).toEqual([]);
   });
 
@@ -53,6 +59,75 @@ describe("catálogo y estado por defecto", () => {
         })
       ).toThrow();
     }
+  });
+
+  it("propaga tablero por material, cantos y canto por defecto", () => {
+    const parsed = parseCatalog({
+      ...testCatalog,
+      materials: [
+        { ...testCatalog.materials[0]!, defaultEdgeBandId: "pvc-white-22" },
+        testCatalog.materials[1]!,
+      ],
+    });
+    expect(parsed.materials[0]!.boardWidthMm).toBe(2400);
+    expect(parsed.materials[0]!.boardHeightMm).toBe(3050);
+    expect(parsed.materials[1]!.boardWidthMm).toBe(1220);
+    expect(parsed.materials[1]!.boardHeightMm).toBe(2440);
+    expect(parsed.materials[0]!.defaultEdgeBandId).toBe("pvc-white-22");
+    expect(parsed.edgeBands).toHaveLength(2);
+    expect(parsed.edgeBands[1]!.pricePerMeterCents).toBe(500);
+  });
+
+  it("acepta catálogos antiguos sin cantos ni tamaño de tablero por material", () => {
+    const {
+      boardWidthMm: _w,
+      boardHeightMm: _h,
+      defaultEdgeBandId: _e,
+      ...legacyMaterial
+    } = testCatalog.materials[0]!;
+    const parsed = parseCatalog({
+      ...testCatalog,
+      materials: [legacyMaterial],
+      edgeBands: undefined,
+    });
+    expect(parsed.edgeBands).toEqual([]);
+    expect(parsed.materials[0]!.boardWidthMm).toBeUndefined();
+    expect(parsed.materials[0]!.boardHeightMm).toBeUndefined();
+  });
+
+  it("rechaza tamaños de tablero y cantos inválidos", () => {
+    for (const badSize of [99, 0, -10, 1200.5]) {
+      expect(() =>
+        parseCatalog({
+          ...testCatalog,
+          materials: [{ ...testCatalog.materials[0]!, boardWidthMm: badSize }],
+        })
+      ).toThrow();
+      expect(() =>
+        parseCatalog({
+          ...testCatalog,
+          materials: [{ ...testCatalog.materials[0]!, boardHeightMm: badSize }],
+        })
+      ).toThrow();
+    }
+    expect(() =>
+      parseCatalog({
+        ...testCatalog,
+        edgeBands: [{ ...testCatalog.edgeBands[0]!, colorHex: "rojo" }],
+      })
+    ).toThrow();
+    expect(() =>
+      parseCatalog({
+        ...testCatalog,
+        edgeBands: [{ ...testCatalog.edgeBands[0]!, pricePerMeterCents: -1 }],
+      })
+    ).toThrow();
+    expect(() =>
+      parseCatalog({
+        ...testCatalog,
+        edgeBands: [{ ...testCatalog.edgeBands[0]!, thicknessMm: 0 }],
+      })
+    ).toThrow();
   });
 
   it("crea un estado inicial válido con materiales del catálogo", () => {

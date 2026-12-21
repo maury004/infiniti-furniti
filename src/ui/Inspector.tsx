@@ -152,10 +152,15 @@ export function Inspector({
         <header className="card-head">
           <h2 id="cutplan-title">Despiece y cortes</h2>
           <span className="pill pill--soft">
-            {catalog.pricing.defaultBoardWidthMm}×{catalog.pricing.defaultBoardHeightMm} mm
+            {cutPlan.summary.sheetCount} {cutPlan.summary.sheetCount === 1 ? "tablero" : "tableros"}
           </span>
         </header>
-        <CutPlan2D cutPlan={cutPlan} catalog={catalog} units={config.units as Units} />
+        <CutPlan2D
+          cutPlan={cutPlan}
+          catalog={catalog}
+          units={config.units as Units}
+          pieces={bom.pieces}
+        />
         {validation.warnings.length > 0 && (
           <p className="fineprint">
             {validation.warnings.length} aviso(s) de configuración; revisa el panel de controles.

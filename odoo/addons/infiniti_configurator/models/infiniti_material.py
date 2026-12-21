@@ -41,6 +41,22 @@ class InfinitiMaterial(models.Model):
         "URL de textura",
         help="Imagen PBR opcional; si se informa, sustituye al color plano en el visor 3D y en el swatch.",
     )
+    board_width_mm = fields.Integer(
+        "Ancho de tablero (mm)",
+        default=0,
+        help="Ancho de tablero de este material en mm; 0 usa el valor por defecto de Ajustes.",
+    )
+    board_height_mm = fields.Integer(
+        "Alto de tablero (mm)",
+        default=0,
+        help="Alto de tablero de este material en mm; 0 usa el valor por defecto de Ajustes.",
+    )
+    default_edge_band_id = fields.Many2one(
+        "infiniti.edgeband",
+        string="Canto por defecto",
+        ondelete="set null",
+        help="Tipo de canto aplicado a los bordes canteados de este material; vacío usa el precio global de Ajustes.",
+    )
     active = fields.Boolean(default=True)
 
     _code_uniq = models.Constraint(
@@ -51,9 +67,29 @@ class InfinitiMaterial(models.Model):
         "CHECK (color_hex ~ '^#[0-9a-fA-F]{6}$')",
         "El color PBR debe tener el formato hexadecimal #RRGGBB.",
     )
+    _board_width_nonneg = models.Constraint(
+        "CHECK (board_width_mm >= 0)",
+        "El ancho de tablero no puede ser negativo.",
+    )
+    _board_height_nonneg = models.Constraint(
+        "CHECK (board_height_mm >= 0)",
+        "El alto de tablero no puede ser negativo.",
+    )
 
     @api.constrains("color_hex")
     def _check_color_hex(self):
         for record in self:
             if not record.color_hex or not COLOR_HEX_RE.match(record.color_hex):
                 raise ValidationError("El color PBR debe tener el formato hexadecimal #RRGGBB.")
+
+    @api.constrains("board_width_mm", "board_height_mm")
+    def _check_board_dimensions(self):
+        for record in self:
+            if record.board_width_mm and record.board_width_mm < 100:
+                raise ValidationError(
+                    "El ancho de tablero debe ser 0 (usar el valor por defecto) o al menos 100 mm."
+                )
+            if record.board_height_mm and record.board_height_mm < 100:
+                raise ValidationError(
+                    "El alto de tablero debe ser 0 (usar el valor por defecto) o al menos 100 mm."
+                )

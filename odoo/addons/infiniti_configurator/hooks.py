@@ -12,6 +12,8 @@ MATERIAL_SEED = [
         "color_hex": "#F2EFE8",
         "roughness": 0.55,
         "metalness": 0.0,
+        "board_width_mm": 2400,
+        "board_height_mm": 3050,
     },
     {
         "name": "Roble natural 18 mm",
@@ -24,6 +26,8 @@ MATERIAL_SEED = [
         "color_hex": "#B88A5A",
         "roughness": 0.62,
         "metalness": 0.0,
+        "board_width_mm": 2400,
+        "board_height_mm": 3050,
     },
     {
         "name": "Melamina grafito 18 mm",
@@ -36,6 +40,8 @@ MATERIAL_SEED = [
         "color_hex": "#5B5F66",
         "roughness": 0.58,
         "metalness": 0.0,
+        "board_width_mm": 2070,
+        "board_height_mm": 2800,
     },
     {
         "name": "Lacado gris perla 19 mm",
@@ -48,6 +54,8 @@ MATERIAL_SEED = [
         "color_hex": "#C9C7C1",
         "roughness": 0.35,
         "metalness": 0.0,
+        "board_width_mm": 2070,
+        "board_height_mm": 2800,
     },
     {
         "name": "Melamina texturizada antracita 18 mm",
@@ -60,6 +68,8 @@ MATERIAL_SEED = [
         "color_hex": "#3A3D42",
         "roughness": 0.72,
         "metalness": 0.0,
+        "board_width_mm": 2070,
+        "board_height_mm": 2800,
     },
     {
         "name": "Contrachapado de abedul 18 mm",
@@ -72,6 +82,8 @@ MATERIAL_SEED = [
         "color_hex": "#D9B77C",
         "roughness": 0.6,
         "metalness": 0.0,
+        "board_width_mm": 1220,
+        "board_height_mm": 2440,
     },
     {
         "name": "Roble macizo 20 mm",
@@ -84,8 +96,47 @@ MATERIAL_SEED = [
         "color_hex": "#9C6B3F",
         "roughness": 0.58,
         "metalness": 0.0,
+        "board_width_mm": 1220,
+        "board_height_mm": 2440,
     },
 ]
+
+EDGEBAND_SEED = [
+    {
+        "name": "Canto PVC blanco 22 mm",
+        "code": "pvc-white-22",
+        "sequence": 10,
+        "color_hex": "#F2EFE8",
+        "thickness_mm": 0.4,
+        "price_per_meter": 2.5,
+    },
+    {
+        "name": "Canto PVC roble 22 mm",
+        "code": "pvc-oak-22",
+        "sequence": 20,
+        "color_hex": "#B88A5A",
+        "thickness_mm": 0.4,
+        "price_per_meter": 3.2,
+    },
+    {
+        "name": "Canto ABS grafito 22 mm",
+        "code": "abs-graphite-22",
+        "sequence": 30,
+        "color_hex": "#3A3D42",
+        "thickness_mm": 1.0,
+        "price_per_meter": 3.8,
+    },
+]
+
+MATERIAL_EDGEBAND_SEED = {
+    "mel-white-18": "pvc-white-22",
+    "mel-oak-18": "pvc-oak-22",
+    "mel-graphite-18": "abs-graphite-22",
+    "lac-grey-19": "pvc-white-22",
+    "tex-antracite-18": "abs-graphite-22",
+    "ply-birch-18": "pvc-oak-22",
+    "solid-oak-20": "pvc-oak-22",
+}
 
 HARDWARE_SEED = [
     {
@@ -107,14 +158,68 @@ HARDWARE_SEED = [
 ]
 
 
+def ensure_edgebands(env):
+    """Crea los tipos de canto de la semilla que falten (idempotente)."""
+    EdgeBand = env["infiniti.edgeband"].sudo()
+    existing = set(EdgeBand.search([]).mapped("code"))
+    missing = [row for row in EDGEBAND_SEED if row["code"] not in existing]
+    if missing:
+        EdgeBand.create(missing)
+    return len(missing)
+
+
 def ensure_materials(env):
     """Crea los materiales de la semilla que falten (idempotente, no pisa ediciones)."""
     Material = env["infiniti.material"].sudo()
+    band_ids = {
+        band.code: band.id for band in env["infiniti.edgeband"].sudo().search([])
+    }
     existing = set(Material.search([]).mapped("code"))
-    missing = [row for row in MATERIAL_SEED if row["code"] not in existing]
+    missing = []
+    for row in MATERIAL_SEED:
+        if row["code"] in existing:
+            continue
+        vals = dict(row)
+        band_code = MATERIAL_EDGEBAND_SEED.get(row["code"])
+        if band_code and band_code in band_ids:
+            vals["default_edge_band_id"] = band_ids[band_code]
+        missing.append(vals)
     if missing:
         Material.create(missing)
     return len(missing)
+
+
+def ensure_material_boards(env):
+    """Completa los tamaños de tablero de la semilla en materiales existentes sin configurar."""
+    Material = env["infiniti.material"].sudo()
+    updated = 0
+    for row in MATERIAL_SEED:
+        record = Material.search([("code", "=", row["code"])], limit=1)
+        if not record:
+            continue
+        if not record.board_width_mm and not record.board_height_mm:
+            record.write(
+                {
+                    "board_width_mm": row["board_width_mm"],
+                    "board_height_mm": row["board_height_mm"],
+                }
+            )
+            updated += 1
+    return updated
+
+
+def ensure_material_edgebands(env):
+    """Asigna el canto por defecto de la semilla a materiales existentes sin canto configurado."""
+    Material = env["infiniti.material"].sudo()
+    EdgeBand = env["infiniti.edgeband"].sudo()
+    updated = 0
+    for code, band_code in MATERIAL_EDGEBAND_SEED.items():
+        record = Material.search([("code", "=", code)], limit=1)
+        band = EdgeBand.search([("code", "=", band_code)], limit=1)
+        if record and band and not record.default_edge_band_id:
+            record.default_edge_band_id = band
+            updated += 1
+    return updated
 
 
 def post_init_hook(env):
@@ -127,7 +232,10 @@ def post_init_hook(env):
     )
     params.set_param("infiniti_configurator.api_token", token)
 
+    ensure_edgebands(env)
     ensure_materials(env)
+    ensure_material_boards(env)
+    ensure_material_edgebands(env)
 
     Hardware = env["infiniti.hardware"].sudo()
     if not Hardware.search_count([]):

@@ -594,6 +594,11 @@ function MaterialsSection({
                   </span>
                   {hasTexture && <span className="material-badge">Textura</span>}
                 </span>
+                {material.boardWidthMm && material.boardHeightMm && (
+                  <span className="material-option__board">
+                    Tablero {material.boardWidthMm} × {material.boardHeightMm} mm
+                  </span>
+                )}
               </span>
             </label>
           );

@@ -1,6 +1,6 @@
 import { requireHardware, requireMaterial } from "./catalog";
 import { solveGeometry, type FurnitureModel } from "./geometry";
-import type { Catalog, ConfiguratorState, HardwareSpec, MaterialSpec } from "./schema";
+import type { Catalog, ConfiguratorState, EdgeBandSpec, HardwareSpec, MaterialSpec } from "./schema";
 import type { CutPiece, GrainAxis } from "./nesting";
 
 export interface HardwareLine {
@@ -43,6 +43,20 @@ function edgeLengthMm(piece: CutPiece): number {
   return length;
 }
 
+function resolveEdgeBandPrice(
+  piece: CutPiece,
+  material: MaterialSpec,
+  catalog: Catalog,
+  edgeBandById: Map<string, EdgeBandSpec>
+): number {
+  const bandId = piece.edgeBandId ?? material.defaultEdgeBandId;
+  if (bandId) {
+    const band = edgeBandById.get(bandId);
+    if (band) return band.pricePerMeterCents;
+  }
+  return catalog.pricing.edgeBandingPricePerMeterCents;
+}
+
 function computeTotals(
   pieces: CutPiece[],
   catalog: Catalog,
@@ -50,11 +64,13 @@ function computeTotals(
   hardware: HardwareSpec,
   materialByBomId: Map<string, MaterialSpec>
 ): BomResult {
+  const edgeBandById = new Map<string, EdgeBandSpec>(
+    (catalog.edgeBands ?? []).map((band) => [band.id, band])
+  );
   let materialAccum = 0;
   let edgeAccum = 0;
   let panelWeight = 0;
   let totalAreaM2 = 0;
-  let totalEdgeLengthMm = 0;
 
   for (const piece of pieces) {
     const material = materialByBomId.get(piece.materialId);
@@ -64,10 +80,12 @@ function computeTotals(
     materialAccum += areaM2 * material.pricePerM2Cents;
     const volumeM3 = areaM2 * (piece.thicknessMm / 1000);
     panelWeight += volumeM3 * material.densityKgM3;
-    totalEdgeLengthMm += edgeLengthMm(piece);
+    const edgeMm = edgeLengthMm(piece);
+    if (edgeMm > 0) {
+      const pricePerMeterCents = resolveEdgeBandPrice(piece, material, catalog, edgeBandById);
+      edgeAccum += (edgeMm / 1000) * pricePerMeterCents;
+    }
   }
-
-  edgeAccum = (totalEdgeLengthMm / 1000) * catalog.pricing.edgeBandingPricePerMeterCents;
 
   const hardwareCostCents = hardwareQty * hardware.unitPriceCents;
   const hardwareWeightKg = hardwareQty * hardware.weightKg;
@@ -124,17 +142,24 @@ export function buildBom(
   }
   const hardware = requireHardware(catalog, state.materials.hardwareId);
 
-  const pieces: CutPiece[] = model.panels.map((panel) => ({
-    id: panel.id,
-    label: panel.label,
-    materialId: panel.materialId,
-    thicknessMm: panel.thicknessMm,
-    widthMm: panel.flat.widthMm,
-    heightMm: panel.flat.heightMm,
-    grain: panel.grain as GrainAxis,
-    allowGrainRotation: false,
-    edgeBanding: panel.edgeBanding,
-  }));
+  const pieces: CutPiece[] = model.panels.map((panel) => {
+    const material = requireMaterial(catalog, panel.materialId);
+    const piece: CutPiece = {
+      id: panel.id,
+      label: panel.label,
+      materialId: panel.materialId,
+      thicknessMm: panel.thicknessMm,
+      widthMm: panel.flat.widthMm,
+      heightMm: panel.flat.heightMm,
+      grain: panel.grain as GrainAxis,
+      allowGrainRotation: false,
+      edgeBanding: panel.edgeBanding,
+    };
+    if (material.defaultEdgeBandId) {
+      piece.edgeBandId = material.defaultEdgeBandId;
+    }
+    return piece;
+  });
 
   const hardwareQty = state.interior.drawersCount;
   return computeTotals(pieces, catalog, hardwareQty, hardware, materialByBomId);

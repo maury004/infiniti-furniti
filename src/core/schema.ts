@@ -14,6 +14,16 @@ export type MaterialType = (typeof MATERIAL_TYPES)[number];
 
 export type UnitSystem = "cm" | "mm";
 
+export const EdgeBandSpecSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1),
+  label: z.string().min(1),
+  colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  thicknessMm: z.number().positive(),
+  pricePerMeterCents: z.number().int().nonnegative(),
+});
+export type EdgeBandSpec = z.infer<typeof EdgeBandSpecSchema>;
+
 export const MaterialSpecSchema = z.object({
   id: z.string().min(1),
   code: z.string().min(1),
@@ -28,6 +38,9 @@ export const MaterialSpecSchema = z.object({
   metalness: z.number().min(0).max(1).default(0),
   textureUrl: z.string().min(1).optional(),
   hasTexture: z.boolean().optional(),
+  boardWidthMm: z.number().int().min(100).optional(),
+  boardHeightMm: z.number().int().min(100).optional(),
+  defaultEdgeBandId: z.string().min(1).optional(),
 });
 export type MaterialSpec = z.infer<typeof MaterialSpecSchema>;
 
@@ -43,8 +56,8 @@ export type HardwareSpec = z.infer<typeof HardwareSpecSchema>;
 export const PricingConfigSchema = z.object({
   marginPct: z.number().min(0).max(500),
   edgeBandingPricePerMeterCents: z.number().int().nonnegative(),
-  defaultBoardWidthMm: z.number().int().positive(),
-  defaultBoardHeightMm: z.number().int().positive(),
+  defaultBoardWidthMm: z.number().int().min(100),
+  defaultBoardHeightMm: z.number().int().min(100),
   kerfMm: z.number().nonnegative(),
   minRemnantWidthMm: z.number().int().nonnegative(),
   minRemnantHeightMm: z.number().int().nonnegative(),
@@ -72,6 +85,7 @@ export const CatalogSchema = z.object({
   }),
   materials: z.array(MaterialSpecSchema).min(1),
   hardware: z.array(HardwareSpecSchema).min(1),
+  edgeBands: z.array(EdgeBandSpecSchema).default([]),
   pricing: PricingConfigSchema,
   offcuts: z.array(OffcutSchema).default([]),
 });

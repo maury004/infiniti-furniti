@@ -41,4 +41,29 @@ describe("BOM, peso y precio", () => {
     const b = buildBom(solveGeometry(state, testCatalog), testCatalog, state);
     expect(a).toEqual(b);
   });
+
+  it("aplica el precio del canto por tipo y propaga el canto por defecto a las piezas", () => {
+    const state = flatState();
+    const model = solveGeometry(state, testCatalog);
+    const catalog = {
+      ...testCatalog,
+      materials: [
+        { ...testCatalog.materials[0]!, defaultEdgeBandId: "pvc-white-22" },
+        { ...testCatalog.materials[1]!, defaultEdgeBandId: "abs-graphite-22" },
+      ],
+    };
+    const bom = buildBom(model, catalog, state);
+    // Primario: 6,564 m a 250 ¢/m = 1641; secundario (cubierta): 2,800 m a 500 ¢/m = 1400.
+    expect(bom.totals.edgeBandingCostCents).toBe(1641 + 1400);
+    expect(bom.pieces.find((p) => p.id.endsWith("-side-l"))?.edgeBandId).toBe("pvc-white-22");
+    expect(bom.pieces.find((p) => p.id.endsWith("-top"))?.edgeBandId).toBe("abs-graphite-22");
+  });
+
+  it("usa el precio global de canto si el material no tiene tipo asignado", () => {
+    const state = flatState();
+    const model = solveGeometry(state, testCatalog);
+    const catalog = { ...testCatalog, edgeBands: [] };
+    const bom = buildBom(model, catalog, state);
+    expect(bom.totals.edgeBandingCostCents).toBe(2341);
+  });
 });

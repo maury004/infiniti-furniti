@@ -152,11 +152,11 @@ Hono sobre Node >= 22, con la misma origen pública que la SPA:
 
 ## Estado actual del repositorio
 
-- `src/core/`: esquemas Zod, catálogo, geometría, validación, BOM/costes, nesting y tests (22).
+- `src/core/`: esquemas Zod, catálogo, geometría, validación, BOM/costes con cantos por tipo, nesting con estrategias deterministas y tests.
 - `src/scene/FurnitureScene.tsx`: render R3F con paneles PBR, cotas, silueta humana y liberación de recursos.
 - `src/ui/`: store Zustand, App, workspace, controles wizard/experto, inspector, visor 2D de despiece y barra de carrito.
 - `src/integration/api.ts`: cliente HTTP tipado del BFF con validación Zod y errores uniformes.
 - `server/`: BFF Hono (`config.ts`, `app.ts`, `index.ts`, `odoo/client.ts`) con 6 tests; `server:build` genera un bundle ESM autocontenido.
 - `odoo/addons/infiniti_configurator/`: addon Odoo 19 (modelos, hook de semilla, API interna con token, vistas, accesos).
 - Docker: `Dockerfile.web`, `Dockerfile.server`, `docker/nginx.conf`, `docker-compose.yml`, `.env.example` y `docs/07-despliegue-docker.md`.
-- **Integración verificada:** despliegue local activo en `http://localhost:8080/configurador/` con Odoo 19 real; catálogo 200, carrito con pedido `S00001` (`278.01` + `41.70` = `319.71`) e idempotencia comprobada. La BD nueva usa USD e impuesto del 15 % por defecto (configurable en Odoo).
+- **Integración verificada:** despliegue local activo en `http://localhost:8080/configurador/` con Odoo 19 real; catálogo 200 con tableros por material y cantos, carrito con pedido `S00001` (`278.01` + `41.70` = `319.71` y línea posterior `286.99` + `43.05` = `330.04` con cantos por tipo) e idempotencia comprobada. La BD nueva usa USD e impuesto del 15 % por defecto (configurable en Odoo).

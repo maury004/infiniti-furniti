@@ -38,6 +38,11 @@ describe("BFF", () => {
     expect(body.materials).toHaveLength(2);
     expect(body.materials[0].typeLabel).toBe("Melamina");
     expect(body.materials[0].hasTexture).toBe(false);
+    expect(body.materials[0].boardWidthMm).toBe(2400);
+    expect(body.materials[1].boardWidthMm).toBe(1220);
+    expect(body.materials[1].boardHeightMm).toBe(2440);
+    expect(body.edgeBands).toHaveLength(2);
+    expect(body.edgeBands[0].pricePerMeterCents).toBe(250);
   });
 
   it("rechaza add-to-cart sin Idempotency-Key", async () => {

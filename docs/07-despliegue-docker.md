@@ -47,10 +47,14 @@ odoo -d odoo -i website_sale,infiniti_configurator --without-demo --proxy-mode
 
 El hook de instalación siembra:
 
-- 7 materiales: `mel-white-18` (28,00/m²), `mel-oak-18` (39,00/m²), `mel-graphite-18` (34,00/m²), `lac-grey-19` (54,00/m², MDF lacado), `tex-antracite-18` (33,00/m², melamina texturizada), `ply-birch-18` (52,00/m², contrachapado) y `solid-oak-20` (96,00/m², madera maciza)
+- 7 materiales (precio/m² · tablero · canto por defecto):
+  - `mel-white-18` (28,00 · 2400×3050 mm · `pvc-white-22`), `mel-oak-18` (39,00 · 2400×3050 mm · `pvc-oak-22`), `mel-graphite-18` (34,00 · 2070×2800 mm · `abs-graphite-22`)
+  - `lac-grey-19` (54,00, MDF lacado · 2070×2800 mm · `pvc-white-22`), `tex-antracite-18` (33,00, melamina texturizada · 2070×2800 mm · `abs-graphite-22`)
+  - `ply-birch-18` (52,00, contrachapado · 1220×2440 mm · `pvc-oak-22`), `solid-oak-20` (96,00, madera maciza · 1220×2440 mm · `pvc-oak-22`)
+- 3 tipos de canto: `pvc-white-22` (PVC blanco 22 mm, 2,50/m), `pvc-oak-22` (PVC roble 22 mm, 3,20/m) y `abs-graphite-22` (ABS grafito 22 mm, 3,80/m)
 - 2 herrajes: `kit-drawer-premium` (25,00, 1,2 kg), `kit-drawer-basic` (12,50, 0,9 kg)
 - Producto configurable `INFINITI-CUSTOM-FURNITURE` (servicio, vendible online)
-- Ajustes `infiniti.settings`: tablero 2400×3050 mm, kerf 4 mm, retazo mínimo 150×150 mm, margen 30 %, canto 2,5/m, **moneda de la empresa**
+- Ajustes `infiniti.settings`: tablero por defecto 2400×3050 mm (fallback si un material tiene `board_width_mm`/`board_height_mm` a 0), kerf 4 mm, retazo mínimo 150×150 mm, margen 30 %, canto global 2,5/m (fallback si el material no tiene canto), **moneda de la empresa**
 - Token de API del addon
 
 > **Moneda e impuestos:** los importes de la semilla se interpretan en la moneda de la empresa (`res.company.currency_id`). Una base de datos nueva de Odoo 19 usa **USD** y el impuesto de venta por defecto (**15 %**). Para facturar en otra moneda (p. ej. EUR) o con otro tipo de IVA, cámbialo antes de vender en **Ajustes → Empresa / Contabilidad → Monedas** e **Impuestos**, y sincroniza `infiniti.settings.currency_id` y el impuesto del producto configurable en **Configurador → Ajustes**. El navegador no fija la moneda: siempre muestra la que devuelve `/api/v1/catalog` desde Odoo.
@@ -92,9 +96,15 @@ docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator --stop-a
 docker compose up -d odoo
 ```
 
-El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon. Las migraciones versionadas (p. ej. `migrations/19.0.1.1.0/post-migrate.py` que añade los materiales nuevos de la semilla sin pisar ediciones) se ejecutan automáticamente al subir la versión del manifiesto.
+El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon. Las migraciones versionadas (p. ej. `migrations/19.0.1.1.0/post-migrate.py` para los materiales nuevos y `migrations/19.0.1.2.0/post-migrate.py` para cantos y tamaños de tablero de la semilla) se ejecutan automáticamente al subir la versión del manifiesto y no pisan ediciones existentes.
 
-Cada material define en Odoo su tipo (`material_type`), color PBR (`color_hex`, validado como `#RRGGBB`), rugosidad/metalizado y, opcionalmente, `texture_url`. El catálogo expone `typeLabel` y `hasTexture`; cambiar estos valores en Odoo se refleja en el configurador al recargar, sin recompilar la SPA.
+Cada material define en Odoo su tipo (`material_type`), color PBR (`color_hex`, validado como `#RRGGBB`), rugosidad/metalizado, `texture_url` opcional, tamaño de tablero (`board_width_mm`/`board_height_mm`) y canto por defecto (`default_edge_band_id`). El catálogo expone `typeLabel`, `hasTexture`, `boardWidthMm`/`boardHeightMm` efectivos y `defaultEdgeBandId`; cambiar estos valores en Odoo se refleja en el configurador al recargar, sin recompilar la SPA.
+
+### Tamaños de tablero y tipos de canto en Odoo
+
+- **Configurador → Materiales**: en el listado se editan directamente `board_width_mm` y `board_height_mm` (mm; `0` usa el tablero por defecto de Ajustes; si se informa, mínimo 100 mm) y se asigna `default_edge_band_id`. El formulario agrupa estos campos en **Tablero y canto**.
+- **Configurador → Cantos**: alta/edición de tipos de canto con código único, color `#RRGGBB`, espesor (mm) y precio por metro; el color inválido o un precio/espesor negativo se rechazan.
+- **Efecto en el configurador**: cada material usa su tamaño de tablero al optimizar el despiece y el BOM cobra los cantos de cada pieza al precio del metro de su tipo (con el canto del material como asignación por defecto y el precio global de Ajustes como último fallback). El visor 2D resume aprovechamiento/desperdicio, muestra el tamaño de cada hoja y lista componentes, medidas, cantidad, material, veta, canto y bordes canteados.
 
 ## 2. Producción self-hosted (Odoo existente)
 
@@ -182,6 +192,15 @@ Integración ejecutada y verificada el 2026-12-21 con `docker compose up -d --bu
 - `/shop/cart` muestra “Mueble a medida (Configurador) $ 278.01 · Taxes $ 41.70 · Total $ 319.71”. Sin errores de consola en el navegador.
 - Idempotencia real: un segundo `POST /api/v1/cart` con la misma `Idempotency-Key` devuelve el mismo pedido `S00001`; la base sigue con 1 pedido, 1 línea y 1 configuración.
 - La base nueva trae moneda USD e impuesto del 15 %; ver la nota de moneda/impuestos en la sección 1.
+
+### Verificación FIX-003 (addon v1.2.0, 2026-12-21)
+
+- Addon actualizado con `-u infiniti_configurator`: migración `19.0.1.2.0` aplicada (`ir_module_module.latest_version=19.0.1.2.0`), 7 materiales con tablero y canto asignados en PostgreSQL y 3 registros en `infiniti_edgeband`.
+- `GET /api/v1/catalog` devuelve 7 materiales y 3 cantos (`250`, `320`, `380` c/m) con tableros efectivos 2400×3050, 2070×2800 y 1220×2440; `pricing` conserva el fallback 2400×3050 y 250 c/m.
+- Por RPC contra Odoo real: `lac-grey-19` pasa temporalmente a 1800×2600 mm → el catálogo (TTL 5 s) refleja `1800`/`2600` y se revierte a `2070`/`2800`; `board_width_mm=50`, `99` y `-5` se rechazan con `El ancho de tablero debe ser 0 (usar el valor por defecto) o al menos 100 mm.`; `pvc-oak-22` a 3,55/m → catálogo `355` c/m, revertido a `3,20/m`; `color_hex=rojo` rechazado con el mensaje de formato `#RRGGBB`.
+- Smoke en navegador real (`/configurador/`): el Paso 5 muestra tablero por material; con material secundario `mel-graphite-18` el despiece muestra hojas de **2070×2800** y **2400×3050 mm** con 28,4 % de aprovechamiento, la tabla **Componentes y cantos** muestra `Canto ABS grafito 22 mm` y `Canto PVC blanco 22 mm` con bordes `Sup · Inf · Izq · Der` y sin errores de consola.
+- **Añadir al carrito** con esa configuración mixta: nueva línea en el pedido `S00001` con `price_unit=286.99`, `price_tax=43.05`, `price_total=330.04`; el pedido acumula `amount_untaxed=565.00`, `amount_tax=84.75`, `amount_total=649.75` (la línea anterior de `278.01` sigue en el carrito). El BFF devolvió `edgeBandingCostCents=6105`, `materialCostCents=10971`, `hardwareCostCents=5000`, `subtotalCents=22076`, `marginCents=6623` y `totalCents=28699`.
+- `npm run typecheck`, `npm test` (41/41), `npm run build`, `npm run server:build`, `python -m py_compile` y validación XML de vistas en verde.
 
 Verificación previa sin Docker (sigue vigente):
 

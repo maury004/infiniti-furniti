@@ -1,5 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_infiniti_material_system,infiniti.material.system,model_infiniti_material,base.group_system,1,1,1,1
+access_infiniti_edgeband_system,infiniti.edgeband.system,model_infiniti_edgeband,base.group_system,1,1,1,1
+access_infiniti_edgeband_sales,infiniti.edgeband.sales,model_infiniti_edgeband,sales_team.group_sale_salesman,1,0,0,0
 access_infiniti_hardware_system,infiniti.hardware.system,model_infiniti_hardware,base.group_system,1,1,1,1
 access_infiniti_settings_system,infiniti.settings.system,model_infiniti_settings,base.group_system,1,1,1,1
 access_infiniti_configuration_system,infiniti.configuration.system,model_infiniti_configuration,base.group_system,1,1,1,1

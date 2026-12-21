@@ -9,7 +9,7 @@
 | --- | --- | --- | --- | --- |
 | [FIX-001](#fix-001--instructivo-con-capturas-de-pantalla-de-la-parametrización) | Instructivo con capturas de pantalla de cada paso de parametrización | Docs / UI / E2E | Alta | Pendiente |
 | [FIX-002](#fix-002--colores-y-tipos-de-tablero-integrados-desde-odoo) | Colores y tipos de tablero integrados con Odoo | Odoo / Catálogo / UI / 3D | Alta | Hecho |
-| [FIX-003](#fix-003--optimización-de-cortes-y-tamaños-de-tablero-por-material-en-odoo) | Optimizar cortes y parametrizar tamaños de tablero por material en Odoo | Odoo / Core / UI | Alta | Pendiente |
+| [FIX-003](#fix-003--optimización-de-cortes-y-tamaños-de-tablero-por-material-en-odoo) | Optimizar cortes y parametrizar tamaños de tablero por material en Odoo | Odoo / Core / UI | Alta | Hecho |
 | [FIX-004](#fix-004--tema-del-configurador-acorde-a-los-colores-de-odoo) | Tema del configurador acorde a los colores de Odoo | UI / Odoo / Nginx | Media | Pendiente |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
@@ -108,13 +108,29 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 **Criterios de aceptación:**
 
-- [ ] Se puede editar el tamaño de tablero por material desde el listado de materiales de Odoo y el catálogo lo devuelve.
-- [ ] Dos materiales con tamaños distintos generan planos de corte acordes a su tablero.
-- [ ] La nueva heurística iguala o mejora (menos tableros o menos desperdicio) el fixture de referencia, con tests verdes.
-- [ ] El mismo estado JSON produce siempre el mismo plan de corte.
-- [ ] Documentado en `docs/02-domain-rules.md` / `docs/07-despliegue-docker.md`.
+- [x] Se puede editar el tamaño de tablero por material desde el listado de materiales de Odoo y el catálogo lo devuelve.
+- [x] Dos materiales con tamaños distintos generan planos de corte acordes a su tablero.
+- [x] La nueva heurística iguala o mejora (menos tableros o menos desperdicio) el fixture de referencia, con tests verdes.
+- [x] El mismo estado JSON produce siempre el mismo plan de corte.
+- [x] Documentado en `docs/02-domain-rules.md` / `docs/07-despliegue-docker.md`.
 
-**Archivos previstos:** `odoo/addons/infiniti_configurator/models/infiniti_material.py`, `infiniti_settings.py`, `controllers/api.py`, `hooks.py`, `views/views.xml`, `src/core/schema.ts`, `src/core/nesting.ts`, `src/core/bom.ts`, `src/core/__tests__/nesting.test.ts`, `src/ui/CutPlan2D.tsx`.
+**Implementado (v1.2.0 del addon, 2026-12-21):**
+
+- **Odoo (`infiniti_configurator`):**
+  - `infiniti.material`: campos `board_width_mm` y `board_height_mm` (0 = usar el tablero por defecto de `infiniti.settings`), expuestos y editables en el listado y en el formulario; `models.Constraint` (`>= 0`) y `@api.constrains` rechazan valores 1–99 y negativos (válidos: `0` o `>= 100`). Nuevo campo `default_edge_band_id`.
+  - Nuevo modelo `infiniti.edgeband` (código único, nombre, color `#RRGGBB` validado, espesor, precio por metro, activo), con vista de listado/formulario, acción y menú **Configurador → Cantos**; permisos de sistema y lectura para ventas.
+  - Semilla: los 7 materiales tienen tamaño de tablero (2400×3050, 2070×2800 o 1220×2440) y canto por defecto; 3 tipos de canto (`pvc-white-22` 2,50/m, `pvc-oak-22` 3,20/m, `abs-graphite-22` 3,80/m). Migración idempotente `migrations/19.0.1.2.0/post-migrate.py` para bases existentes (crea cantos y completa tableros/cantos sin pisar ediciones).
+  - `/infiniti/api/v1/catalog`: `edgeBands[]`, `boardWidthMm`/`boardHeightMm` efectivos por material (resueltos con fallback a `pricing.defaultBoard*`), `defaultEdgeBandId`; `version` incluye también los cantos.
+- **Core (`src/core`):**
+  - `schema.ts`: `EdgeBandSpecSchema`, `Catalog.edgeBands`, `MaterialSpec.boardWidthMm/boardHeightMm` (entero `>= 100` opcional) y `defaultEdgeBandId`.
+  - `bom.ts`: coste de canto por longitud canteada × precio del metro del tipo de canto de la pieza (o `defaultEdgeBandId` del material, o precio global como fallback); la pieza conserva `edgeBandId`.
+  - `nesting.ts`: tamaño de tablero por material (`boardSizeByMaterial` desde `catalog.materials`), evaluación determinista de 36 estrategias por grupo (6 ordenaciones × 3 heurísticas de colocación × 2 modos de guillotina) y selección lexicográfica por menos piezas sin colocar, menos tableros nuevos, menor área de tablero y menos hojas; grupos ordenados por clave para independencia del orden de entrada. Nuevo resumen global `summary` (tableros nuevos/retazos, área usada/tablero/desperdicio, % aprovechamiento, piezas sin colocar).
+- **UI:**
+  - `CutPlan2D`: resumen global de aprovechamiento/desperdicio, tamaño de tablero en cada hoja, y tabla **Componentes y cantos** con componente, medidas, cantidad, material, veta, tipo de canto (muestra de color) y bordes canteados (Sup/Inf/Izq/Der).
+  - `Controls`: cada material del catálogo muestra su tamaño de tablero; `Inspector` y `ConfiguratorWorkspace` conectan el resumen y el catálogo con el despiece.
+- **Verificación real:** `npm run typecheck`, `npm test` (41/41), `npm run build` y `npm run server:build` en verde. En Odoo 19 real (migración `19.0.1.2.0` aplicada): 7 materiales y 3 cantos en `/api/v1/catalog`; escritura temporal `lac-grey-19` 1800×2600 → catálogo y UI actualizados y revertidos a 2070×2800; `board_width_mm=50`/`99`/`-5` rechazados por el addon; `pvc-oak-22` a 3,55/m → catálogo 355 c/m y revertido a 3,20/m; `color_hex=rojo` rechazado. Smoke en navegador: tableros 2400×3050 y 2070×2800 en el mismo plano, tabla de componentes con canto ABS grafito/PVC blanco y bordes, sin errores de consola. **Añadir al carrito** con la configuración mixta: línea `286.99 US$` sin impuestos, `43.05` de impuesto, `330.04` total; pedido `S00001` acumulado `565.00` + `84.75` = `649.75`.
+
+**Archivos previstos:** `odoo/addons/infiniti_configurator/models/infiniti_material.py`, `infiniti_edgeband.py`, `infiniti_settings.py`, `controllers/api.py`, `hooks.py`, `views/views.xml`, `security/ir.model.access.csv`, `migrations/19.0.1.2.0/post-migrate.py`, `src/core/schema.ts`, `src/core/nesting.ts`, `src/core/bom.ts`, `src/core/__tests__/`, `src/ui/CutPlan2D.tsx`, `Controls.tsx`, `Inspector.tsx`, `ConfiguratorWorkspace.tsx`, `styles.css`.
 
 ---
 
