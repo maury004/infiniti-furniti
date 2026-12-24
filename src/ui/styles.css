@@ -635,6 +635,17 @@ input {
   margin-top: 1px;
 }
 
+.choice-card__image {
+  flex: 0 0 auto;
+  width: 78px;
+  height: 56px;
+  margin-top: 1px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  object-fit: cover;
+  background: var(--surface);
+}
+
 .choice-card__body {
   display: flex;
   flex-direction: column;

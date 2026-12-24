@@ -30,6 +30,13 @@ class InfinitiArchetype(models.Model):
         default="flat_bench",
     )
     active = fields.Boolean(default=True)
+    reference_image = fields.Image(
+        "Imagen de referencia",
+        max_width=960,
+        max_height=720,
+        attachment=True,
+        help="Imagen opcional del arquetipo (render o foto de referencia) que se muestra al cliente en el configurador.",
+    )
 
     default_width_cm = fields.Float("Ancho recomendado (cm)", required=True, default=120.0)
     default_depth_cm = fields.Float("Fondo recomendado (cm)", required=True, default=45.0)

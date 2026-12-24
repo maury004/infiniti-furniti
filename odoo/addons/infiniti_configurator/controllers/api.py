@@ -1,8 +1,10 @@
+import base64
 import hashlib
 import hmac
 import json
 import logging
 import re
+from io import BytesIO
 
 from odoo import http
 from odoo.exceptions import UserError, ValidationError
@@ -104,6 +106,33 @@ def _check_token():
     ):
         return _json({"error": "No autorizado"}, 401)
     return None
+
+
+def _image_data_url(raw):
+    """Convierte un campo Binary/Image de Odoo en data URL para el catálogo del cliente."""
+    if not raw:
+        return None
+    try:
+        encoded = raw.encode("ascii") if isinstance(raw, str) else raw
+        decoded = base64.b64decode(encoded, validate=True)
+        mime = "image/png"
+        try:
+            from PIL import Image
+
+            with Image.open(BytesIO(decoded)) as image:
+                fmt = (image.format or "").upper()
+            mime = {
+                "PNG": "image/png",
+                "JPEG": "image/jpeg",
+                "JPG": "image/jpeg",
+                "WEBP": "image/webp",
+            }.get(fmt, "image/png")
+        except Exception:
+            pass
+        return "data:%s;base64,%s" % (mime, encoded.decode("ascii"))
+    except Exception:
+        _logger.warning("No se pudo convertir la imagen de referencia del arquetipo")
+        return None
 
 
 class InfinitiConfiguratorController(http.Controller):
@@ -400,6 +429,10 @@ class InfinitiConfiguratorController(http.Controller):
                 row["defaultSecondaryMaterialId"] = archetype.default_secondary_material_id.code
             if archetype.default_hardware_id:
                 row["defaultHardwareId"] = archetype.default_hardware_id.code
+            if archetype.reference_image:
+                image_data_url = _image_data_url(archetype.reference_image)
+                if image_data_url:
+                    row["referenceImageDataUrl"] = image_data_url
             archetype_rows.append(row)
 
         hardware_rows = [

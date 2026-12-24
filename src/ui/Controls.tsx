@@ -319,9 +319,17 @@ function ArchetypeSection({
                   onChange((draft) => switchArchetype(draft, catalog, item.id))
                 }
               />
-              <span className="choice-card__icon" aria-hidden="true">
-                {item.icon}
-              </span>
+              {item.referenceImageDataUrl ? (
+                <img
+                  className="choice-card__image"
+                  src={item.referenceImageDataUrl}
+                  alt={`Referencia visual de ${item.label}`}
+                />
+              ) : (
+                <span className="choice-card__icon" aria-hidden="true">
+                  {item.icon}
+                </span>
+              )}
               <span className="choice-card__body">
                 <strong>{item.label}</strong>
                 <span>

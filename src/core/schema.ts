@@ -106,6 +106,11 @@ export const ArchetypeSpecSchema = z
     defaultPrimaryMaterialId: z.string().min(1).optional(),
     defaultSecondaryMaterialId: z.string().min(1).optional(),
     defaultHardwareId: z.string().min(1).optional(),
+    referenceImageDataUrl: z
+      .string()
+      .max(1_400_000)
+      .regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/)
+      .optional(),
     active: z.boolean().default(true),
   })
   .superRefine((archetype, ctx) => {

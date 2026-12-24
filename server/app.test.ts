@@ -76,6 +76,28 @@ describe("BFF", () => {
     expect(body.materials[0].colorLabel).toBe("Blanco");
   });
 
+  it("propaga la imagen de referencia del arquetipo en el catálogo", async () => {
+    const imageDataUrl =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z2b8AAAAASUVORK5CYII=";
+    const catalogWithImage = {
+      ...testCatalog,
+      archetypes: [
+        {
+          ...testCatalog.archetypes[0]!,
+          referenceImageDataUrl: imageDataUrl,
+        },
+      ],
+    };
+    const app = buildApp({
+      config,
+      odoo: fakeOdoo({ getCatalog: async () => catalogWithImage }),
+    });
+    const res = await app.request("/api/v1/catalog");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.archetypes[0]?.referenceImageDataUrl).toBe(imageDataUrl);
+  });
+
   it("sirve catálogos antiguos con arquetipos, tipos y colores vacíos", async () => {
     const {
       materialTypes: _materialTypes,
