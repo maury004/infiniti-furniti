@@ -23,7 +23,7 @@ src/integration/  Cliente HTTP del BFF (fetch tipado, validación Zod, sin secre
 src/workers/      Pendiente: glue de Web Worker para despiece en lotes grandes
 server/           BFF Hono: catálogo validado/cacheado y add-to-cart recalibrado; cliente del addon Odoo
 odoo/             Addon propio `infiniti_configurator` (modelos, API interna, vistas y seed)
-docs/             Especificaciones, ADR y guía de despliegue
+docs/             Especificaciones, ADR, guías, manual técnico, costos, contenido web y backlog
 ```
 
 Mapa del flujo de datos:
@@ -32,7 +32,7 @@ Mapa del flujo de datos:
 UI (Zustand) ──estado JSON──► core/validation ─► core/geometry ─► core/bom + core/pricing
                                       │                                   │
                                       ▼                                   ▼
-                               scene/FurnitureScene                 core/nesting ─► ui/CutPlan2D
+                               scene/FurnitureScene                 core/nesting ─► BFF/snapshot de fabricación (no visible al cliente)
                                                                           │
                                        (solo al cotizar)                  ▼
 UI ─► integration/api ─► server/ (valida + recalcula con core) ─► addon Odoo /infiniti/api/v1/cart ─► sale.order (carrito/pedido)
@@ -110,7 +110,7 @@ El mismo estado JSON + misma `catalogVersion` debe producir siempre el mismo mod
 - Selectores de material con muestra de color PBR, código, tipo y color dinámicos desde Odoo (`materialTypeLabel`/`materialColorLabel`), espesor, precio/m², tamaños/lotes disponibles (`listBoardSizes`) y filtrado por tipos/colores permitidos por el arquetipo (`listMaterialsForArchetype`).
 - Tema visual (`src/ui/theme.ts`): `applyTheme` escribe las variables CSS derivadas del tema de Odoo en `<html>` antes de renderizar; `styles.css` solo contiene el fallback de Odoo 19 en `:root` y usa variables para superficies, texto, acento, estados, despiece y barra de carrito.
 - Barra inferior fija con precio orientativo sin impuestos y peso, y botón **Añadir al carrito** con `Idempotency-Key`, estados de carga/error/reintento y enlace `cartUrl`. Al añadir al carrito se captura la imagen de referencia del mueble (`src/ui/referenceImage.ts`): render 3D del canvas (WebGL) normalizado a JPEG o, como fallback, dibujo 2D axonométrico con los paneles de `solveGeometry`; se envía como `referenceImage` al BFF.
-- Visor 2D de despiece (`CutPlan2D`) con tableros, variante/lote elegido, retazos, aprovechamiento y piezas no colocadas.
+- El despiece 2D (piezas, cortes y componentes) ya **no se muestra al cliente** (FIX-019); el cálculo sigue en core/BFF para costos y el fabricante lo consulta en Odoo (`infiniti.despiece.document`/PDF y MO). El código de `CutPlan2D` permanece en el repositorio como base para futuras vistas internas de fabricante, fuera del bundle público.
 - Escena 3D cargada de forma diferida (`React.lazy`): paneles PBR, cotas 3D, silueta humana, apertura de cajones, cámara que encuadra el mueble y liberación de materiales/texturas/geometrías.
 - Accesibilidad: controles etiquetados, foco visible, contraste, `aria-live` en errores y navegación por teclado.
 
@@ -141,13 +141,15 @@ Addon Odoo 19 Community v1.0.0 dependiente de `infiniti_configurator`, `sale_man
 - **Despiece histórico:** `infiniti.despiece.document` (snapshot JSON, SHA-256, versión, PDF QWeb, unicidad configuración+versión) es inmutable; `ir.attachment` con `infiniti_despiece_locked` no permite modificar contenido/identidad (solo actualizaciones técnicas como la miniatura). Incluye imagen de referencia (`reference_image`, MIME, origen `scene`/`fallback`/`placeholder`, hash y nombre) embebida en el PDF y adjuntada a la MO (`Referencia - <MO>.<ext>`, botón **Referencia** y vista previa).
 - **Orden de fabricación:** ruta estándar MTO + Manufactura al confirmar el pedido; `mrp.production` enlaza `infiniti_configuration_id`, `infiniti_despiece_document_id`, `infiniti_despiece_attachment_id`, hash/versión, estado de negocio (`infiniti_business_state`) y avance (`infiniti_progress_pct`). El cierre exige workorders finalizadas y consume el BOM; al cerrar crea retazos en `infiniti.offcut` (`production_id`).
 - **Centros y empleados:** 6 centros semilla (`WC-MELAMINA`, `WC-MDF`, `WC-MADERA`, `WC-METAL`, `WC-ENSAMBLAJE`, `WC-ACABADOS`); mapeo en `infiniti.material.type` (`workcenter_id`, `operation_name`, `operation_duration_minutes`); `mrp.workorder.infiniti_employee_id` persistente, fecha/usuario de asignación, estados de negocio y filtros/menús **Mis órdenes de trabajo** y **Trabajos por centro**.
+- **Despiece exclusivo del fabricante (FIX-019):** el configurador del cliente no muestra piezas, cortes ni componentes; el despiece sigue calculándose en core/BFF para costos/snapshot y se consulta en Odoo (`infiniti.despiece.document`, PDF histórico y componentes de la MO).
+- **Arquitectura visual de arquetipos (FIX-018):** el formulario de `infiniti.archetype` permite subir `reference_image`; el catálogo expone `referenceImageDataUrl` y la tarjeta del cliente lo muestra (icono como fallback).
 - **Seguridad:** catálogo/configuración siguen solo `base.group_system`; grupos `Responsable de producción` y `Operario de taller`; ACL de lectura sobre despiece/configuración/empleados; una sola empresa/almacén.
 - **BFF/core:** `src/core/manufacturing.ts` construye el snapshot determinista; `server/app.ts` añade `manufacturingSnapshot: { json, hash }` al payload del carrito y rechaza configuraciones sin encaje de corte (`ManufacturingSnapshotError`).
 - **Guía:** [`docs/guias/guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md) y 9 capturas reales regenerables con `npm run docs:screenshots:fabricacion`.
 
 ## Pruebas y calidad
 
-- Vitest en `src/core/__tests__/` (80 tests) y `server/app.test.ts` (16 tests; 96 en total, 8 archivos):
+- Vitest en `src/core/__tests__/` (80 tests) y `server/app.test.ts` (17 tests; 97 en total, 8 archivos):
   - catálogo/estado por defecto y rechazo de catálogos inválidos, incluida la validación de `boardSizes` y `listBoardSizes`; arquetipos incoherentes, etiquetas dinámicas de tipo/color con respaldo, derivación de colores en catálogos antiguos, filtrado por tipo/color, arquetipos inactivos, estados por arquetipo con restricciones y fallbacks sin arquetipos/tipos/colores;
   - validación de rangos dinámicos del arquetipo, holguras (`>= 3 mm`), materiales desconocidos o no permitidos por tipo/color, arquetipo desconocido, cajones bajo la inclinación y banco plano;
   - geometría inclinada, maletero, gálibo de frentes, arquetipos dinámicos rectos y determinismo;
@@ -155,7 +157,7 @@ Addon Odoo 19 Community v1.0.0 dependiente de `infiniti_configurator`, `sale_man
   - peso/precio con casos conocidos y redondeo en centavos;
   - nesting: agrupación, kerf, veta bloqueada vs `allowGrainRotation`, retazos, piezas demasiado grandes, orden estable, elección/combinación de variantes de tablero por coste y desperdicio, coste explícito/derivado, búsqueda local que reduce tableros y ausencia de solapes/piezas duplicadas;
   - tema: normalización/mezcla de color, luminancia y ratio de contraste WCAG, `ensureContrast`, validación Zod de hex y pilas de fuentes, tokens AA para Odoo por defecto, tema personalizado, primario oscuro y primario claro, y determinismo;
-  - BFF: catálogo validado (incluidos `materialTypes`, `colors`, `archetypes` y catálogos legados vacíos), `Idempotency-Key`, `Origin`, recálculo servidor + reenvío de cookie, configuración inválida sin llamar a Odoo, rechazo de materiales no permitidos por arquetipo, etiqueta de arquetipo del catálogo/dinámico en el nombre del pedido y Odoo caído → 503; tema validado, fallback por caída y por payload inválido, y caché por TTL; snapshot de fabricación determinista, componentes por UoM, tipos de material, piezas y rechazo de piezas que no caben (`manufacturing.test.ts`), reenvío de `manufacturingSnapshot.json/hash` y de `referenceImage` en el carrito, y rechazo de imágenes con formato inválido.
+  - BFF: catálogo validado (incluidos `materialTypes`, `colors`, `archetypes` y catálogos legados vacíos), `Idempotency-Key`, `Origin`, recálculo servidor + reenvío de cookie, configuración inválida sin llamar a Odoo, rechazo de materiales no permitidos por arquetipo, etiqueta de arquetipo del catálogo/dinámico en el nombre del pedido y Odoo caído → 503; tema validado, fallback por caída y por payload inválido, y caché por TTL; snapshot de fabricación determinista, componentes por UoM, tipos de material, piezas y rechazo de piezas que no caben (`manufacturing.test.ts`), reenvío de `manufacturingSnapshot.json/hash` y de `referenceImage` en el carrito, rechazo de imágenes con formato inválido, y propagación de `referenceImageDataUrl` del arquetipo en el catálogo.
 - Criterios funcionales en [`05-acceptance-criteria.md`](./05-acceptance-criteria.md).
 - Puerta de CI: `npm run typecheck && npm run test && npm run build && npm run server:build`.
 - Verificación de integración real (Docker Compose + Odoo 19): **completada y verificada** (catálogo, carrito, impuestos, `/shop/cart`, idempotencia y fabricación bajo demanda FIX-008 a FIX-016); evidencia en [`07-despliegue-docker.md`](./07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno) y [`guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md).
@@ -171,12 +173,16 @@ Addon Odoo 19 Community v1.0.0 dependiente de `infiniti_configurator`, `sale_man
 - [ ] **6. Fase 2:** inventario de retazos en UI, GLB/USDZ, comparativa de dos muebles, rate limit/CSP de producción.
 - [x] **7. Fabricación bajo demanda (FIX-008 a FIX-016):** variantes/BOM, productos de inventario, despiece histórico en PDF, centros/operaciones por material, empleados, estados, consumos, retazos y entrega en Odoo 19 Community; verificado con Docker, E2E y guía con capturas. Listado en [`08-next-steps.md`](./08-next-steps.md) y decisiones aplicadas en [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md).
 - [x] **8. FIX-017 (imagen de referencia del mueble):** captura del render 3D/fallback 2D en el configurador, almacenamiento inmutable en documento/MO, PDF con imagen y verificación E2E (ver [`08-next-steps.md`](./08-next-steps.md#fix-017--imagen-de-referencia-del-mueble-a-fabricar) y [`manual-tecnico.md`](./manual-tecnico.md)).
+- [x] **9. FIX-018 (imagen de referencia en arquetipos):** `infiniti.archetype.reference_image`, `referenceImageDataUrl` en catálogo y tarjeta del cliente; verificado con alta visual de arquetipo temporal y limpieza.
+- [x] **10. FIX-019 (despiece exclusivo del fabricante):** despiece oculto en el configurador del cliente; sigue calculándose para costos y consultándose en Odoo.
+- [ ] **11. FIX-020 (costos con fee de fabricación):** flujo y ejemplos definidos en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md); pendiente implementar.
+- [ ] **12. FIX-021 (contenido sitio web Odoo):** contenido generado en [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md); pendiente publicar en Odoo.
 
 ## Estado actual del repositorio
 
-- `src/core/`: esquemas Zod (arquetipos, tipos/colores de material y variantes de tablero), catálogo dinámico con fallbacks, geometría, validación por límites/restricciones del arquetipo, asistente (`wizard.ts`), BOM/costes con cantos por tipo, nesting guillotina con cartera de 112 estrategias + búsqueda local determinista y selección por coste/desperdicio entre variantes/lotes de tablero, snapshot de fabricación (`manufacturing.ts`) y tests (80 core + 16 BFF = 96).
+- `src/core/`: esquemas Zod (arquetipos, tipos/colores de material y variantes de tablero), catálogo dinámico con fallbacks, geometría, validación por límites/restricciones del arquetipo, asistente (`wizard.ts`), BOM/costes con cantos por tipo, nesting guillotina con cartera de 112 estrategias + búsqueda local determinista y selección por coste/desperdicio entre variantes/lotes de tablero, snapshot de fabricación (`manufacturing.ts`) y tests (80 core + 17 BFF = 97).
 - `src/scene/FurnitureScene.tsx`: render R3F con paneles PBR, cotas, silueta humana y liberación de recursos.
-- `src/ui/`: store Zustand con normalización frente al catálogo, App, workspace, controles wizard/experto mejorados, inspector, visor 2D de despiece, barra de carrito y `theme.ts` (variables CSS del tema Odoo).
+- `src/ui/`: store Zustand con normalización frente al catálogo, App, workspace, controles wizard/experto mejorados con imagen de referencia de arquetipo, inspector (sin despiece visible al cliente), barra de carrito y `theme.ts` (variables CSS del tema Odoo).
 - `src/integration/api.ts`: cliente HTTP tipado del BFF con validación Zod y errores uniformes (catálogo, tema y carrito).
 - `server/`: BFF Hono (`config.ts`, `app.ts`, `index.ts`, `odoo/client.ts`) con 14 tests; `server:build` genera un bundle ESM autocontenido.
 - `odoo/addons/infiniti_configurator/` (v1.5.0): addon Odoo 19 con modelos `infiniti.material`, `infiniti.material.type`, `infiniti.material.color`, `infiniti.archetype`, `infiniti.board.size` (varios tamaños/lotes por material), `infiniti.edgeband`, `infiniti.hardware`, `infiniti.settings`, `infiniti.offcut`, `infiniti.configuration`; hook de semilla, migración `19.0.1.5.0`, API interna con token que expone tipos/colores/arquetipos, vistas lista/formulario, accesos y menús **Configurador** solo para `base.group_system`.

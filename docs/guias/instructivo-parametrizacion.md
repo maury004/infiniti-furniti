@@ -1,6 +1,6 @@
 # Instructivo de parametrización — Configurador Infiniti Furniti
 
-Guía paso a paso para configurar un mueble a medida en el configurador 3D, revisar su despiece y añadirlo al carrito de Odoo. Las capturas se generan automáticamente contra el despliegue Docker real (`Odoo 19 + BFF + Nginx/SPA`) con `npm run docs:screenshots`; por eso reflejan el **catálogo, moneda, tema visual y precios vigentes en Odoo** en el momento de generarlas.
+Guía paso a paso para configurar un mueble a medida en el configurador 3D y añadirlo al carrito de Odoo. El **despiece y los cortes son facultad interna del fabricante**: el cliente solo ve precio, peso y resumen del mueble; el fabricante consulta el despiece histórico en Odoo. Las capturas se generan automáticamente contra el despliegue Docker real (`Odoo 19 + BFF + Nginx/SPA`) con `npm run docs:screenshots`; por eso reflejan el **catálogo, moneda, tema visual y precios vigentes en Odoo** en el momento de generarlas.
 
 - **URL local de integración:** <http://localhost:8080/configurador/>
 - **Producción self-hosted:** `https://www.<dominio>/configurador/` (mismo origen que Odoo; ver [`docs/07-despliegue-docker.md`](../07-despliegue-docker.md)).
@@ -19,7 +19,7 @@ Guía paso a paso para configurar un mueble a medida en el configurador 3D, revi
 8. [Modo Asistente / Experto](#8-modo-asistente--experto)
 9. [Unidades cm / mm](#9-unidades-cm--mm)
 10. [Visor 3D, cotas y escala humana](#10-visor-3d-cotas-y-escala-humana)
-11. [Despiece 2D, componentes y cantos](#11-despiece-2d-componentes-y-cantos)
+11. [Despiece: facultad del fabricante (no visible al cliente)](#11-despiece-facultad-del-fabricante-no-visible-al-cliente)
 12. [Precio, peso, añadir al carrito y verificación en Odoo](#12-precio-peso-añadir-al-carrito-y-verificación-en-odoo)
 13. [Uso en móvil](#13-uso-en-móvil)
 14. [Ejemplo completo 1 — Armario bajo escalera (`under_stairs_cabinet`)](#14-ejemplo-completo-1--armario-bajo-escalera-under_stairs_cabinet)
@@ -38,8 +38,8 @@ La pantalla se organiza en cinco zonas:
 - **Barra superior:** marca, versión del catálogo y moneda servidos por el BFF desde Odoo (`Catálogo odoo-… · USD`), selector de modo **Asistente / Experto**, selector de unidades **cm / mm** y botón **Restablecer** (vuelve a la configuración por defecto).
 - **Panel izquierdo de controles:** en modo Asistente muestra los pasos 1–6 con botones `← Anterior` / `Siguiente →` y los puntos numerados de navegación directa; cada punto indica el estado del paso (correcto, aviso o error) y los problemas del paso actual aparecen inline. **Siguiente →** se deshabilita si el paso actual tiene errores bloqueantes (los avisos no bloquean). En modo Experto muestra todos los bloques en una sola columna con sus problemas inline.
 - **Visor 3D central:** vista previa del mueble con materiales y colores del catálogo de Odoo, cotas y escala humana. Se puede orbitar arrastrando y ampliar con rueda o pinza.
-- **Inspector derecho:** resumen de fabricación (precio orientativo sin impuestos, piezas, superficie, peso, desglose), herrajes, **despiece y cortes** (visor 2D + tabla de componentes y cantos) y **Proyecto** (exportar/importar JSON).
-- **Barra inferior fija:** precio orientativo sin impuestos, peso, número de piezas y cajones, y botón **Añadir al carrito**.
+- **Inspector derecho:** resumen del mueble (precio orientativo sin impuestos, peso, cajones y desglose de costes), herrajes y **Proyecto** (exportar/importar JSON). El despiece no se expone al cliente.
+- **Barra inferior fija:** precio orientativo sin impuestos, peso y cajones, y botón **Añadir al carrito**.
 
 > El tema visual (colores, tipografía, botones y barras) se toma del Website activo de Odoo mediante `GET /api/v1/theme`. Si cambias la paleta en Odoo, basta recargar el configurador para verla aplicada, sin recompilar la SPA. Los arquetipos, tipos de material y colores también se parametrizan en Odoo (menú **Configurador**, visible solo para administradores); el procedimiento paso a paso con capturas está en la [`guía de administración del catálogo`](./guia-administracion-catalogo-odoo.md).
 
@@ -189,7 +189,8 @@ Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrado
 
 - El selector **cm / mm** de la barra superior cambia solo la presentación: la geometría, el precio, el peso y el despiece se calculan en **milímetros internos** y no cambian al alternar unidades.
 - En `cm` los campos admiten decimales y paso de 1 cm; en `mm` el paso es de 10 mm y los valores se redondean a milímetros.
-- La cabecera de la vista 3D, las etiquetas de cotas, los campos del asistente y la tabla de componentes usan la unidad activa. Los tamaños de tablero y espesores se muestran siempre en mm.
+- La cabecera de la vista 3D, las etiquetas de cotas y los campos del asistente usan la unidad activa. Los tamaños de tablero y espesores se muestran siempre en mm.
+- El despiece interno (piezas, tableros y cortes) se calcula siempre en milímetros para costes y fabricación, aunque no se muestra al cliente.
 
 ---
 
@@ -204,35 +205,21 @@ Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrado
 
 ---
 
-## 11. Despiece 2D, componentes y cantos
+## 11. Despiece: facultad del fabricante (no visible al cliente)
 
-El inspector derecho calcula el plan de corte con el motor determinista de `src/core` y los datos del catálogo de Odoo.
+El configurador del cliente **no muestra el despiece, las piezas, los tableros ni los cortes**. El motor determinista de `src/core` sigue calculando internamente el BOM y el plan de corte para:
 
-![Despiece 2D en milímetros con el resumen de aprovechamiento y dos tableros](./img/09-despiece.png)
+- calcular costes (tableros, canto, herrajes), peso y el snapshot de fabricación que viaja al BFF/Odoo;
+- generar el **documento histórico de despiece** (`infiniti.despiece.document`) con snapshot JSON, hash, imagen de referencia y PDF en Odoo;
+- alimentar la orden de fabricación, las operaciones por centro y el consumo de materiales.
 
-- **Resumen global:** número de tableros (nuevos y retazos), % de aprovechamiento y área de desperdicio.
-- **Tamaños y variantes de tablero por material:** cada material puede tener varias variantes/lotes en Odoo (por ejemplo, melamina blanca `2400 × 3050`, `2070 × 2800` y `1220 × 2440 mm`); la cabecera de cada hoja muestra las dimensiones y la variante/lote elegidos (p. ej. `2400 × 3050 mm · Estándar · Habitual`). El plano muestra las piezas colocadas, las piezas giradas y los retazos reutilizables (recuadros discontinuos).
-- **Kerf y retazos:** se descuenta el espesor de corte (`kerfMm`, 4 mm por defecto), se respeta la dirección de veta cuando la pieza la tiene bloqueada, se reutilizan retazos/sobrantes si los hay y se marcan las piezas que no caben.
-- **Optimización del tablero:** el motor guillotina determinista evalúa 112 combinaciones de orden de piezas, heurística de colocación y regla de corte por cada variante de tablero y por un modo dinámico que combina la variante más económica que quepa en cada pieza, y después refina el orden con búsqueda local para minimizar coste de tableros nuevos, desperdicio y número de tableros (kerf, veta y retazos incluidos), con el mismo objetivo que programas de optimización de corte como Cutting Optimization Pro. El coste de cada tablero puede fijarse en Odoo (`cost_per_board`) o derivarse del precio por m² del material.
-- Las piezas se pintan con el color de acento del tema de Odoo y las etiquetas con su tinta de contraste.
+El fabricante consulta el despiece desde Odoo:
 
-![Tabla de componentes y cantos del despiece](./img/10-componentes-cantos.png)
+- **Configurador → Despieces históricos** o **Fabricación → Operaciones → Despieces históricos**;
+- botón **Despiece** en la orden de fabricación (PDF con piezas, componentes, tableros y referencia visual);
+- componentes y operaciones en la ficha de la orden de fabricación.
 
-La tabla **Componentes y cantos** lista la demanda de fabricación:
-
-| Columna | Contenido |
-| --- | --- |
-| **Componente** | Nombre de la pieza (Lateral izquierdo, Base inferior, Cubierta superior, Repisa, Frente cajón…). |
-| **Medidas (L × A)** | Largo × ancho en la unidad activa (`cm` o `mm`). |
-| **Cant.** | Unidades del componente (y aviso si alguna no cabe en el tablero). |
-| **Material** | Material del catálogo con su espesor. |
-| **Veta** | Dirección de fibra: horizontal, vertical o sin veta. |
-| **Canto** | Tipo de canto del material (muestra de color y nombre; p. ej. Canto PVC blanco/roble o ABS grafito). |
-| **Bordes** | En qué bordes va el canto: **Sup**, **Inf**, **Izq**, **Der** (o «—» si no lleva). |
-
-![Tabla de componentes desplazada a la derecha, con las columnas Veta, Canto y Bordes canteados](./img/10b-componentes-cantos-bordes.png)
-
-Esta demanda (medidas, cantidad, material, fibra, etiqueta/componente, tipo de canto y bordes canteados) es equivalente a la que usan programas de optimización de corte como **Cutting Optimization Pro**, pero calculada y mostrada directamente desde la configuración del mueble y el catálogo de Odoo.
+El script de capturas verifica que el inspector del cliente no contiene `Despiece y cortes`, `Componentes y cantos` ni el visor de corte. El diseño del despiece (guillotina 2D, kerf, veta, variantes/lotes de tablero y retazos) se documenta en [`docs/02-domain-rules.md`](../../02-domain-rules.md) y [`docs/guias/guia-fabricacion-odoo.md`](./guia-fabricacion-odoo.md).
 
 ---
 
@@ -240,8 +227,8 @@ Esta demanda (medidas, cantidad, material, fibra, etiqueta/componente, tipo de c
 
 ![Barra inferior de carrito con la confirmación Añadido al carrito y el número de pedido de Odoo](./img/11-carrito.png)
 
-- La **barra inferior fija** muestra el **precio orientativo sin impuestos**, el peso estimado, el número de piezas y de cajones, y el botón **Añadir al carrito**.
-- El desglose del inspector separa tableros, canto, herrajes, subtotal, margen y total sin impuestos.
+- La **barra inferior fija** muestra el **precio orientativo sin impuestos**, el peso estimado, los cajones y el botón **Añadir al carrito**.
+- El desglose del inspector separa tableros, canto, herrajes, subtotal, margen y total sin impuestos; no muestra piezas ni cortes.
 - Si la configuración tiene errores, el botón se deshabilita y muestra el primer error; si todo es válido, al pulsar **Añadir al carrito** la SPA envía el estado JSON al BFF con una cabecera `Idempotency-Key`.
 - **El navegador nunca fija precios:** el BFF valida y recalcula el despiece, peso y precio con el catálogo de Odoo, crea o actualiza la línea del pedido en Odoo y devuelve `orderName`, `lineId` y `cartUrl`. Reintentar un envío fallido reutiliza la misma clave para no duplicar líneas.
 - Al completarse se muestra **«Añadido al carrito»** con el **Pedido** (`S0000x`) y los botones **Ver carrito →** y **Seguir configurando**.
@@ -287,7 +274,7 @@ Recorrido de las capturas 01–12. Todos los valores son válidos con el catálo
 | Cotas 3D | Activadas |
 | Silueta humana | Desactivada (estatura de referencia 175 cm) |
 
-**Resultado:** configuración válida sin errores ni avisos. El despiece muestra dos tableros de 2400 × 3050 mm, variante Estándar · Habitual (piezas de melamina blanca y de roble natural), y la tabla de componentes incluye cantos PVC blanco y PVC roble con sus bordes. Al añadir al carrito se creó un pedido borrador nuevo (`S0000x`) y `/shop/cart` mostró el producto configurado.
+**Resultado:** configuración válida sin errores ni avisos. El configurador muestra el resumen del mueble (precio, peso, cajones y desglose) sin exponer el despiece. Al añadir al carrito se creó un pedido borrador nuevo (`S0000x`) y `/shop/cart` mostró el producto configurado; el fabricante recibe el despiece histórico y el PDF en Odoo.
 
 Configuración lista para pegar en **Importar JSON**:
 
@@ -342,9 +329,7 @@ Ejemplo recto con una sola altura, un cajón y materiales con tableros de distin
 | Tablero secundario | **Roble natural 18 mm** (`mel-oak-18`, variante Estándar 2400 × 3050 mm) |
 | Herraje de cajones | **Kit de cajón básico** (`kit-drawer-basic`) |
 
-**Resultado:** configuración válida. El cajón mide 120 mm de alto (mínimo permitido) y cabe de sobra en los 404 mm de altura interior. El despiece agrupa las piezas por material y elige la variante/lote de tablero configurado en Odoo para cada uno (`Estándar · Habitual` en ambos casos, 2070 × 2800 mm para grafito y 2400 × 3050 mm para roble).
-
-![Despiece del banco con tableros por material: melamina grafito y roble natural](./img/16-banco-despiece.png)
+**Resultado:** configuración válida. El cajón mide 120 mm de alto (mínimo permitido) y cabe de sobra en los 404 mm de altura interior. El despiece interno conserva las variantes/lotes de tablero configurados en Odoo (`Estándar · Habitual` en ambos casos) para el fabricante, pero no se muestra al cliente.
 
 Configuración lista para pegar en **Importar JSON**:
 
@@ -405,7 +390,7 @@ Configuración lista para pegar en **Importar JSON**:
 
 ## 17. Regenerar las capturas y el catálogo de ejemplo
 
-Las 18 capturas de este instructivo en `docs/guias/img/` se regeneran con un solo comando, con el stack Docker levantado:
+Las 14 capturas de este instructivo en `docs/guias/img/` se regeneran con un solo comando, con el stack Docker levantado:
 
 ```bash
 docker compose up -d
@@ -413,10 +398,10 @@ npm run docs:screenshots
 ```
 
 - El script `scripts/capturas-instructivo.mjs` usa `playwright-core` con **Microsoft Edge, Google Chrome o Chromium** instalado en el sistema (no descarga navegadores). Si el navegador está en una ruta no estándar, define `PLAYWRIGHT_CHROMIUM_EXECUTABLE`; si el stack no está en `http://localhost:8080`, define `INSTRUCTIVO_BASE_URL`.
-- Abre un contexto limpio (sin `localStorage` ni cookies previas), espera el `canvas` 3D y los estados reales del configurador, rellena los controles reales de los pasos 1–6 (incluidos tarjetas de arquetipo, límites dinámicos y selectores de material/herraje), cambia a modo Experto y unidades `mm`, revisa el despiece, pulsa **Añadir al carrito** y verifica `/shop/cart` en Odoo.
+- Abre un contexto limpio (sin `localStorage` ni cookies previas), espera el `canvas` 3D y los estados reales del configurador, rellena los controles reales de los pasos 1–6 (incluidos tarjetas de arquetipo, límites dinámicos y selectores de material/herraje), cambia a modo Experto y unidades `mm`, comprueba que el despiece **no** se muestra al cliente, pulsa **Añadir al carrito** y verifica `/shop/cart` en Odoo.
 - También recorre el ejemplo `custom_bench` y toma capturas móviles a `390 × 844`; las de escritorio son `1440 × 900`.
-- **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes (última verificación: catálogo `odoo-20261224204210425648`, pedido `S00007`). No se usan credenciales, tokens ni datos personales en las capturas.
-- El script falla con código de salida ≠ 0 si algún ejemplo no es válido, si el despiece no muestra ninguna de las variantes de tablero disponibles del material principal, si falla `/shop/cart` o si aparece algún error de consola/JavaScript.
+- **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes (última verificación: catálogo `odoo-20261224221918692817`, pedido `S00020`). No se usan credenciales, tokens ni datos personales en las capturas.
+- El script falla con código de salida ≠ 0 si algún ejemplo no es válido, si el despiece aparece en el inspector del cliente, si falla `/shop/cart` o si aparece algún error de consola/JavaScript.
 - Las capturas reflejan el asistente mejorado: estado por pasos, tarjetas de arquetipo con dimensiones recomendadas, botón **Cargar valores recomendados**, límites dinámicos, filtro de materiales y resumen con materiales y accesos **Ir al paso**.
 - Las 8 capturas de la guía de administración del catálogo (`docs/guias/img/odoo/`) se regeneran aparte con `npm run docs:screenshots:odoo` (solo lectura en Odoo, requiere administrador; ver [`guia-administracion-catalogo-odoo.md`](./guia-administracion-catalogo-odoo.md#10-regenerar-las-capturas-de-esta-guía)).
 
@@ -433,12 +418,8 @@ Capturas generadas:
 | `06-resumen.png` | Paso 6 con comprobaciones correctas. |
 | `07-experto.png` | Modo Experto. |
 | `08-unidades-mm.png` | Paso 2 en milímetros. |
-| `09-despiece.png` | Despiece 2D y resumen de aprovechamiento (mm). |
-| `10-componentes-cantos.png` | Tabla de componentes, medidas, material y canto. |
-| `10b-componentes-cantos-bordes.png` | Tabla desplazada a las columnas Veta, Canto y Bordes. |
 | `11-carrito.png` | Confirmación de añadido al carrito con número de pedido. |
 | `12-shop-cart.png` | Verificación en `/shop/cart` de Odoo. |
 | `13-movil.png` | Vista móvil 390 × 844 (cabecera y paso 1). |
 | `14-movil-parametros.png` | Vista móvil con los controles de parametrización apilados. |
 | `15-banco-resumen.png` | Ejemplo `custom_bench` en el paso Resumen. |
-| `16-banco-despiece.png` | Despiece del banco con tableros por material. |

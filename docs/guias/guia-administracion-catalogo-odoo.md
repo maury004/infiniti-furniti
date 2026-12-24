@@ -185,6 +185,7 @@ Ruta: **Configurador → Arquetipos**.
 | **Código** | Obligatorio, único, `^[a-z0-9][a-z0-9_]*$` (p. ej. `under_stairs_cabinet`, `custom_bench`). |
 | **Icono** | Símbolo corto para la tarjeta (semilla: `◺` y `▭`). |
 | **Geometría** | `sloped_cabinet` (**Armario inclinado**, admite alturas distintas) o `flat_bench` (**Mueble recto / banco**, altura uniforme). |
+| **Imagen de referencia** | Opcional (PNG/JPEG/WebP, redimensionada por Odoo a 960×720 máx.). Se guarda en `infiniti.archetype.reference_image` y se publica como `referenceImageDataUrl` en el catálogo; el configurador muestra la imagen en la tarjeta del arquetipo en lugar del icono. Si se deja vacía se usa el icono. |
 | **Activo** | Los inactivos no se listan en el asistente; los estados existentes se normalizan al arquetipo activo. |
 | **Secuencia** y **Descripción** | Orden y texto de ayuda en la tarjeta del asistente. |
 | **Material principal/secundario recomendado** y **Herraje recomendado** | Valores que carga **Cargar valores recomendados**; deben cumplir las restricciones del arquetipo. |
@@ -218,10 +219,11 @@ Ancho, fondo, alto, alto de maletero, repisas, cajones y holgura tienen mínimo 
 
 1. En **Arquetipos**, pulsa **Nuevo**.
 2. Rellena nombre, código, icono, geometría y descripción; elige los materiales/herraje recomendados.
-3. Define **Valores recomendados** dentro de los **Límites** que vas a permitir.
-4. Opcionalmente, restringe tipos y/o colores permitidos.
-5. Guarda, espera a que expire la caché del BFF (5 s) y recarga el configurador: la nueva tarjeta aparece en el paso 1 sin recompilar la SPA.
-6. Si desactivas o eliminas un arquetipo, deja de listarse; los estados guardados en el navegador o importados se normalizan al primer arquetipo activo antes de validarse.
+3. Opcionalmente sube una **Imagen de referencia** (render o foto del mueble): se guarda con el arquetipo y el cliente la verá en la tarjeta del paso 1 tras expirar la caché del BFF. Si no hay imagen, se muestra el icono.
+4. Define **Valores recomendados** dentro de los **Límites** que vas a permitir.
+5. Opcionalmente, restringe tipos y/o colores permitidos.
+6. Guarda, espera a que expire la caché del BFF (5 s) y recarga el configurador: la nueva tarjeta aparece en el paso 1 sin recompilar la SPA.
+7. Si desactivas o eliminas un arquetipo, deja de listarse; los estados guardados en el navegador o importados se normalizan al primer arquetipo activo antes de validarse.
 
 ---
 
@@ -230,7 +232,7 @@ Ancho, fondo, alto, alto de maletero, repisas, cajones y holgura tienen mínimo 
 1. Guarda el cambio en Odoo.
 2. Espera unos segundos (TTL de catálogo del BFF, `CATALOG_CACHE_TTL_MS = 5000` por defecto) y recarga <http://localhost:8080/configurador/>. La versión mostrada en la cabecera cambia cuando lo hace algún registro del catálogo.
 3. Comprueba el efecto según el caso:
-   - **Arquetipo nuevo o editado:** aparece en el paso 1 con su icono, descripción, medidas recomendadas y límites; si restringe tipos/colores, el paso 5 filtra los materiales.
+   - **Arquetipo nuevo o editado:** aparece en el paso 1 con su icono o imagen de referencia, descripción, medidas recomendadas y límites; si restringe tipos/colores, el paso 5 filtra los materiales. La imagen se publica en `referenceImageDataUrl` del catálogo y se muestra en la tarjeta del cliente.
    - **Tipo o color:** cambian las etiquetas de tipo/color en el paso 5, las muestras de color PBR y las validaciones de restricciones.
    - **Material, tablero o canto:** cambian precios, peso, opciones del paso 5 y variantes del despiece.
 4. Prueba el flujo completo del asistente: **Cargar valores recomendados**, cambio de arquetipo (conserva medidas e interior) y comprobaciones del paso 6.
@@ -273,6 +275,7 @@ Checklist rápida antes de dar un cambio por bueno:
 - [ ] El registro está **activo** y en la secuencia deseada.
 - [ ] El material tiene tipo, color, espesor, precio, densidad, tablero y canto correctos.
 - [ ] El arquetipo tiene recomendados dentro de límites y restricciones coherentes con sus recomendados.
+- [ ] El arquetipo tiene imagen de referencia (si aplica) y el configurador la muestra en la tarjeta del cliente.
 - [ ] El configurador muestra la tarjeta, las etiquetas, el filtrado y los límites esperados tras refrescar.
 - [ ] Una configuración de prueba valida y añade al carrito correctamente.
 

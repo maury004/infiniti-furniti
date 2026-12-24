@@ -50,3 +50,28 @@
 - [x] El expediente de fabricación incluye una imagen de referencia del mueble configurado (render 3D/2D) adjunta a la configuración, al PDF histórico y a la orden de fabricación.
 - [x] La imagen es inmutable en documentos/MOs existentes, no incluye precios/datos personales y tiene fallback documentado si WebGL no está disponible (referencia 2D en cliente y respaldo PNG en Odoo).
 - [x] Pruebas core/BFF/Odoo (96/96), PDF con imagen embebida, adjunto bloqueado en MO y capturas/documentación actualizados (`S00017` / `WH/MO/00008`).
+
+## FIX-018 - Imagen de referencia en el alta visual de arquetipos (Hecho)
+
+- [x] El formulario visual de arquetipos en Odoo incluye `reference_image` (imagen de referencia) y la lista/vista de administración puede mostrar la miniatura.
+- [x] Al guardar un arquetipo nuevo con imagen, `/api/v1/catalog` propaga `referenceImageDataUrl` y el cliente muestra la imagen en la tarjeta del arquetipo (icono como fallback si no hay imagen).
+- [x] Verificación real: creación por formulario visual del arquetipo temporal `demo_imagen` con imagen, catálogo con `referenceImageDataUrl`, tarjeta renderizada con imagen cargada y eliminación posterior del temporal; sin errores de consola.
+- [x] Guía de administración del catálogo actualizada con campo, procedimiento y verificación.
+
+## FIX-019 - Despiece exclusivo del fabricante (Hecho)
+
+- [x] El configurador del cliente no muestra piezas, planos de corte ni tabla de componentes/cantos; el inspector solo muestra precio, peso, cajones y desglose de costes.
+- [x] El despiece sigue calculándose en core/BFF para costos, snapshot y fabricación; el fabricante lo consulta en Odoo (`infiniti.despiece.document`, PDF histórico, botón **Despiece** y componentes de la MO).
+- [x] El script de capturas del instructivo verifica que el despiece no aparece en el cliente; guía del usuario actualizada (14 capturas, sin capturas de despiece al cliente).
+- [x] Pruebas y flujo de carrito/fabricación verificados tras ocultar el despiece.
+
+## FIX-020 - Flujo de estimación de costos con fee de fabricación y ejemplos (Propuesto)
+
+- [ ] Flujo definido en [`docs/10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md): arquetipo base → ingeniería/despiece → materiales/canto/herrajes → fee de fabricación (centros/operaciones + fee fijo) → margen → precio sin impuestos.
+- [ ] Ejemplos de costos generados con el catálogo semilla (4 configuraciones) y decisiones abiertas documentadas.
+- [ ] Pendiente implementar fee configurable en core/BFF/Odoo, desglose para fabricante y tests.
+
+## FIX-021 - Contenido del sitio web Odoo (Propuesto)
+
+- [ ] Contenido generado en [`docs/11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md): mapa del sitio, textos de Inicio/Fábrica/Muebles a medida/Contacto, categorías, 8 productos de ejemplo (cajas/cestos plegables e insumos) con ficha/SEO y notas de implementación.
+- [ ] Pendiente publicar páginas, menús, categorías y productos en Odoo Website/eCommerce y validar con el negocio.
