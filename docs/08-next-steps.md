@@ -183,4 +183,4 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 ## Orden recomendado
 
 1. **FIX-001**, **FIX-002**, **FIX-003** y **FIX-004** están completados: instructivo con capturas reales, catálogo de Odoo (materiales, colores, tableros y cantos), motor de corte y tema visual alineado con el Website de Odoo.
-2. **Siguiente iteración sugerida:** evaluar con el negocio la interoperabilidad con **Cutting Optimization Pro** a partir de la tabla «Componentes y cantos» (p. ej. exportación CSV/TXT de demanda con Longitud/Ancho/Cantidad/Material/Fibra/Etiqueta e indicación de canto por borde) u otras mejoras pendientes del PRD.
+2. **No hay tareas pendientes del backlog FIX-001–FIX-004.** La tabla «Componentes y cantos» ya cubre la demanda que muestra Cutting Optimization Pro (medidas, cantidad, material, fibra, etiqueta, tipo de canto y bordes); no se requiere integración adicional.
