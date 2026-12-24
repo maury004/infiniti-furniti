@@ -15,7 +15,9 @@ Navegador :8080
        ├─ /infiniti/*         403 (bloqueado desde el exterior)
        └─ /, /websocket      ──► odoo:8069
                                    ├─ website_sale (carrito, checkout, impuestos)
-                                   └─ addon infiniti_configurator (montado en /mnt/extra-addons)
+                                   ├─ stock + mrp + hr + sale_management (fabricación)
+                                   ├─ addon infiniti_configurator (catálogo y carrito)
+                                   └─ addon infiniti_manufacturing (variantes/BOM, despiece, centros, workorders)
  server (Dockerfile.server) ──► http://odoo:8069/infiniti/api/v1/* con X-Configurator-Token
                                    └─ db (PostgreSQL 16)
 ```
@@ -43,7 +45,7 @@ docker compose up -d --build
 La primera vez Odoo tarda en inicializar; el arranque ejecuta:
 
 ```bash
-odoo -d odoo -i website_sale,infiniti_configurator --without-demo --proxy-mode
+odoo -d odoo -i website_sale,infiniti_configurator,infiniti_manufacturing --without-demo --proxy-mode
 ```
 
 El hook de instalación siembra:
@@ -61,6 +63,7 @@ El hook de instalación siembra:
 - Producto configurable `INFINITI-CUSTOM-FURNITURE` (servicio, vendible online)
 - Ajustes `infiniti.settings`: tablero por defecto 2400×3050 mm (fallback si un material no tiene variantes de tablero ni `board_width_mm`/`board_height_mm`), kerf 4 mm, retazo mínimo 150×150 mm, margen 30 %, canto global 2,5/m (fallback si el material no tiene canto), **moneda de la empresa**
 - Token de API del addon
+- **Fabricación (`infiniti_manufacturing`):** productos de inventario `INF-MAT-*` (m²), `INF-EDGE-*` (m) e `INF-HW-*` (ud) vinculados a los materiales/cantos/herrajes; 6 centros de trabajo (`WC-MELAMINA`, `WC-MDF`, `WC-MADERA`, `WC-METAL`, `WC-ENSAMBLAJE`, `WC-ACABADOS`); mapeo inicial tipo de material → centro/operación; ruta MTO activada; plantilla **Mueble configurado (fabricación)** + atributo **Configuración**; grupos **Responsable de producción** y **Operario de taller**.
 
 > **Moneda e impuestos:** los importes de la semilla se interpretan en la moneda de la empresa (`res.company.currency_id`). Una base de datos nueva de Odoo 19 usa **USD** y el impuesto de venta por defecto (**15 %**). Para facturar en otra moneda (p. ej. EUR) o con otro tipo de IVA, cámbialo antes de vender en **Ajustes → Empresa / Contabilidad → Monedas** e **Impuestos**, y sincroniza `infiniti.settings.currency_id` y el impuesto del producto configurable en **Configurador → Ajustes**. El navegador no fija la moneda: siempre muestra la que devuelve `/api/v1/catalog` desde Odoo.
 
@@ -93,17 +96,31 @@ La imagen de Odoo se ha verificado contra `odoo:19.0` real. Notas de compatibili
 - El manifiesto del addon usa booleanos Python (`True`/`False`) e incluye `author`.
 - `_sql_constraints` ya no se soporta: las restricciones se declaran con atributos `models.Constraint(...)` cuyo nombre empieza por `_` (`_code_uniq`, `_config_uuid_uniq`).
 
-### Actualizar el addon tras un cambio de código
+### Actualizar los addons tras un cambio de código
 
 ```bash
 docker compose stop odoo
-docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator --stop-after-init
+docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator,infiniti_manufacturing --stop-after-init
 docker compose up -d odoo
+docker compose up -d --build server web
 ```
+
+- En una base existente que aún no tenga `infiniti_manufacturing`, instálalo con `-i infiniti_manufacturing` (y `-u infiniti_configurator` si cambió el controlador de carrito); después reinicia Odoo.
+- El `post_init_hook` de `infiniti_manufacturing` crea de forma idempotente los productos de inventario, centros de trabajo, mapeo inicial de tipos de material, rutas y plantilla de fabricación sin pisar ediciones existentes.
+- `docker compose up -d --build server web` es necesario para que el BFF envíe `manufacturingSnapshot` en `POST /api/v1/cart`.
 
 El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon. Las migraciones versionadas (p. ej. `migrations/19.0.1.1.0/post-migrate.py` para los materiales nuevos, `migrations/19.0.1.2.0/post-migrate.py` para cantos y tamaños de tablero de la semilla, `migrations/19.0.1.4.0/post-migrate.py` para las variantes `infiniti.board.size` y `migrations/19.0.1.5.0/post-migrate.py` para tipos, colores y arquetipos) se ejecutan automáticamente al subir la versión del manifiesto y no pisan ediciones existentes. En bases existentes, el cambio de `infiniti.material.material_type` de `Selection` a `Char` (código heredado sincronizado con `material_type_id`) se aplica con el `-u` del addon.
 
 Cada material define en Odoo su tipo (`material_type_id` y código heredado `material_type`), color (`color_id` y `color_hex` PBR validado como `#RRGGBB`), rugosidad/metalizado, `texture_url` opcional, sus tamaños/lotes de tablero (`boardSizes[]`) con respaldo en `board_width_mm`/`board_height_mm` y canto por defecto (`default_edge_band_id`). El catálogo expone `typeLabel`, `colorId`/`colorLabel`, `hasTexture`, `boardSizes[]`, `boardWidthMm`/`boardHeightMm` efectivos y `defaultEdgeBandId`, además de `materialTypes[]`, `colors[]` y `archetypes[]`; cambiar estos valores en Odoo se refleja en el configurador al recargar (o al expirar la caché de 5 s del BFF), sin recompilar la SPA.
+
+### Fabricación bajo demanda en Odoo (FIX-008 a FIX-016)
+
+Guía paso a paso con 9 capturas reales: [`docs/guias/guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md) (capturas regenerables con `npm run docs:screenshots:fabricacion`).
+
+- **Productos de inventario:** `Configurador → Catálogo → Materiales/Cantos/Herrajes` muestran la columna **Producto de inventario**; los productos `INF-MAT-*` (m²), `INF-EDGE-*` (m) e `INF-HW-*` (ud) son almacenables y su `standard_price` se sincroniza al cambiar el precio del catálogo.
+- **Centros y mapeo:** `Manufacturing → Configuration → Work Centers` contiene los 6 centros semilla; en `Configurador → Catálogo → Tipos de material` el bloque **Fabricación** define centro, operación y duración; `Configurador → Ajustes → Fabricación` configura la plantilla de mueble configurado, el atributo de configuración y los centros/duraciones de Ensamblaje y Acabados.
+- **Flujo:** añadir al carrito → confirmar pedido → MO automática por ruta MTO + Fabricar → despiece PDF adjunto (documento inmutable con hash) → planificar → asignar empleado → iniciar/finalizar operaciones → **Producir** (consume BOM, ingresa terminado y crea retazos) → entrega del pedido.
+- **Seguridad:** catálogo y ajustes siguen solo para `base.group_system`; los grupos **Responsable de producción** y **Operario de taller** dan acceso a la operación de fabricación, workorders, despieces históricos y empleados sin exponer el configurador comercial. Se asume una empresa/almacén por base.
 
 ### Arquetipos, tipos de material y colores en Odoo (solo administradores)
 
@@ -226,6 +243,7 @@ Integración ejecutada y verificada el 2026-12-21 con `docker compose up -d --bu
 - RPC contra Odoo real: rechazo de límites incoherentes en arquetipo (ancho mínimo 500 > máximo 100), recomendado fuera de rango (ancho 999), material recomendado de color no permitido; alta temporal de color `#112233` + tipo + material personalizado sincroniza `material_type`, `material_type_id`, `color_hex` y `color_id`; cambiar el color a `#445566` propaga `color_hex` al material; renombrar el código del tipo actualiza `material_type` del material. Alta de arquetipo temporal `flat_bench` → visible en `/api/v1/catalog` con `defaults.widthCm = 100` y `limits.maxWidthCm = 150`; borrado → ausente tras expirar el TTL del BFF. Registros temporales eliminados al terminar.
 - Catálogo real verificado: `odoo-20261224204210425648` (USD), 7 materiales, 5 tipos, 7 colores, 2 arquetipos con iconos `◺`/`▭` (códigos Unicode `25fa`/`25ad`), 15 variantes de tablero y cantos; `/api/v1/catalog` y `/api/v1/theme` (tema `odoo-theme-1a80d3758f79`) correctos tras reconstruir `server` y `web` (`docker compose up -d --build server web`).
 - **Wizard FIX-007:** `npm run typecheck`, `npm test` (90/90 en 7 archivos: 76 core + 14 BFF), `npm run build`, `npm run server:build` y `docker compose up -d --build server web` en verde. `npm run docs:screenshots` completo sin errores de consola con el asistente mejorado (estado por paso, límites dinámicos, filtrado de materiales, **Cargar valores recomendados**, resumen con materiales y **Ir al paso**): 18 PNG en `docs/guias/img/` (17 actualizados), carrito real verificado en `/shop/cart` con el pedido `S00007`, y revisión visual de `01-arquetipo.png`, `05-materiales.png` y `06-resumen.png`.
+- **Fabricación FIX-008 a FIX-016 (2026-12-24):** addon `infiniti_manufacturing` v1.0.0 instalado (`19.0.1.0.0`), módulos estándar `sale_management`, `stock`, `mrp`, `hr`, `sale_stock` y `sale_mrp` instalados en `odoo:19.0`. Semilla verificada: 6 centros de trabajo, 7 productos `INF-MAT-*` (m²), 3 `INF-EDGE-*` (m), 2 `INF-HW-*` (ud), mapeo de los 5 tipos de material, plantilla **Mueble configurado (fabricación)**, atributo **Configuración** y rutas MTO/Manufactura activas. Flujo E2E real (`npm run docs:screenshots:fabricacion`): pedidos `S00008`…`S00015`; `S00008` → `WH/MO/00001` y `S00015` → `WH/MO/00006` finalizada al 100 %, 3 operaciones por MO (Melamina/Ensamblaje/Acabados), empleado asignado, consumos de BOM (m²/m/ud), movimiento de terminado a stock, 5–6 retazos enlazados y adjunto PDF inmutable verificado (hash SHA-256, `UserError` al intentar modificar/eliminar documento o adjunto). Grupos: operario denegado en `infiniti.material`/`configuration`/`settings`/`material.type`; lectura permitida de workorders, empleados y documentos históricos. `npm run typecheck`, `npm test` (94/94), `npm run build`, `npm run server:build` y capturas en `docs/guias/img/fabricacion/` (9 PNG, 0 errores de consola).
 
 ### Verificación FIX-005 (addon v1.4.0, 2026-12-24)
 

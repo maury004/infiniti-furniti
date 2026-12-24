@@ -32,3 +32,15 @@
 - [x] Los mínimos, máximos y pasos de los controles salen de `archetype.limits`; los materiales se filtran por tipo/color permitidos y usan etiquetas dinámicas de Odoo.
 - [x] El paso Resumen muestra arquetipo, medidas, interior, maletero, materiales y estado por paso con accesos **Ir al paso**; un estado persistido/importado obsoleto se normaliza y valida antes de aplicarse.
 - [x] Tests core/BFF (90 en total), build, capturas regeneradas sin errores de consola y verificación real en navegador contra Odoo 19 (pedido `S00007`).
+
+## FIX-008 a FIX-016 - Fabricación bajo demanda en Odoo 19 Community
+
+- [x] **FIX-008 — Inventario:** materiales, cantos y herrajes tienen producto almacenable `INF-MAT-*`/`INF-EDGE-*`/`INF-HW-*` con UoM `m²`/`m`/`ud`, coste sincronizado y sin duplicados.
+- [x] **FIX-009 — Snapshot, variante y BOM:** `buildManufacturingSnapshot` + `canonicalJson` + SHA-256 son deterministas; el mismo estado/catálogo reutiliza variante `INF-CFG-*` y BOM `BOM-*`; el snapshot viaja en `POST /api/v1/cart` y se valida por hash en Odoo.
+- [x] **FIX-010 — Despiece histórico:** cada configuración tiene documento inmutable con snapshot JSON, versión, hash y PDF QWeb; el adjunto de la MO es inmutable y se consulta/descarga con el botón **Despiece**.
+- [x] **FIX-011 — Venta → MO:** confirmar el pedido crea exactamente una MO confirmada por la ruta MTO + Fabricar, con BOM, configuración y despiece adjunto; la disponibilidad de componentes se muestra con los indicadores estándar.
+- [x] **FIX-012 — Centros y operaciones:** 6 centros semilla, mapeo configurable en `infiniti.material.type`, operaciones por tipo de material presente + Ensamblaje + Acabados si hay canto; una MO puede tener workorders en varios centros y se consultan por centro.
+- [x] **FIX-013 — Empleados, estados y avance:** empleado responsable persistente por workorder, varias workorders por empleado, filtros por empleado/centro/estado, menús **Mis órdenes de trabajo** y **Trabajos por centro**, estados de negocio y avance calculados, inicio/fin con registro de tiempos.
+- [x] **FIX-014 — Consumos y cierre:** no se puede cerrar con operaciones pendientes; el cierre consume el BOM, ingresa el terminado en stock, crea retazos enlazados a la MO y deja el picking de entrega listo.
+- [x] **FIX-015 — Seguridad y calidad:** catálogo/configuración siguen solo `base.group_system`; grupos de producción con ACL de lectura; `npm run typecheck`, `npm test` (94/94), `npm run build`, `npm run server:build`, instalación/upgrade Odoo y E2E real en Docker en verde.
+- [x] **FIX-016 — Guía y capturas:** `docs/guias/guia-fabricacion-odoo.md` con 9 capturas reales en `docs/guias/img/fabricacion/` y regeneración con `npm run docs:screenshots:fabricacion` (crea datos de prueba y verifica el flujo completo; última ejecución: `S00015`, `WH/MO/00006` finalizada, 5 retazos).

@@ -18,7 +18,8 @@
     "server:build": "tsup",
     "server:start": "node server/dist/index.js",
     "docs:screenshots": "node scripts/capturas-instructivo.mjs",
-    "docs:screenshots:odoo": "node scripts/capturas-guia-odoo.mjs"
+    "docs:screenshots:odoo": "node scripts/capturas-guia-odoo.mjs",
+    "docs:screenshots:fabricacion": "node scripts/capturas-guia-fabricacion.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",

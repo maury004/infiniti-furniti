@@ -1,6 +1,6 @@
 # 09 — Decisiones previas a la fabricación bajo demanda en Odoo
 
-- **Estado:** propuesta con decisiones abiertas (pendiente de confirmación del negocio antes de implementar).
+- **Estado:** aceptada e implementada (2026-12-24) como base de ADR-002; se aplicaron las recomendaciones de D-01 a D-13 en el addon `infiniti_manufacturing` v1.0.0 y en `src/core`/BFF.
 - **Fecha:** 2026-12-24.
 - **Alcance:** fabricación bajo demanda de muebles vendidos en Odoo 19 Community: variantes fabricables, BOM, despiece histórico en PDF, venta → orden de fabricación, centros/operaciones por tipo de material, empleados responsables, estados, consumos, inventario terminado y entrega trazable.
 - **Base funcional:** especificación de la siguiente versión recibida para este análisis (documento no versionado en Git).
@@ -318,4 +318,4 @@ Configurador (BFF + src/core)
                      Entrega del pedido con trazabilidad completa
 ```
 
-**Siguiente paso:** con las respuestas a D-01..D-13 (o al menos las decisiones mínimas de la sección 4) se podrá cerrar este documento como ADR-002 aceptada, detallar el alcance técnico de cada FIX y comenzar la implementación.
+**Implementación (2026-12-24):** las recomendaciones se aplicaron en `infiniti_manufacturing` v1.0.0, `src/core/manufacturing.ts` y el BFF. Resumen de lo ejecutado: D-01 despiece de `src/core/` + addon propio; D-02 plantilla **Mueble configurado (fabricación)** + variante `INF-CFG-<hash12>` y BOM por configuración única; D-03 materiales en `m²`, canto en `m`, herraje en `ud`, retazos al cerrar la MO; D-04 alta/vinculación automática con coste sincronizado; D-05 ruta estándar MTO + Manufactura sin planificación/compras automáticas; D-06 snapshot canónico en `Añadir al carrito`; D-07 PDF QWeb en Odoo con SHA-256, documento/adjunto inmutables y botón **Despiece** en la MO; D-08 6 centros semilla + mapeo en `infiniti.material.type` + operaciones en el BOM; D-09 estados nativos + `infiniti_business_state`/`infiniti_progress_pct`; D-10 backend Odoo extendido con empleado responsable y usuario Odoo; D-11 grupos propios de producción y una empresa; D-12 nuevo addon `infiniti_manufacturing`; D-13 consumo estándar desde BOM al cerrar con retazos enlazados. Verificación en [`docs/08-next-steps.md`](./08-next-steps.md) y guía en [`docs/guias/guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md).
