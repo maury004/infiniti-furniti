@@ -107,6 +107,8 @@ Cada material define en Odoo su tipo (`material_type_id` y código heredado `mat
 
 ### Arquetipos, tipos de material y colores en Odoo (solo administradores)
 
+Guía paso a paso con capturas reales del menú **Configurador**: [`docs/guias/guia-administracion-catalogo-odoo.md`](./guias/guia-administracion-catalogo-odoo.md) (capturas regenerables con `npm run docs:screenshots:odoo`).
+
 El módulo **Configurador** es interno y exclusivo de administradores (`base.group_system`): sus 10 accesos de modelo (materiales, tipos, colores, arquetipos, tamaños de tablero, cantos, herrajes, ajustes, configuraciones y retazos) y todos sus menús están restringidos a ese grupo. No existen accesos `*_sales`; un usuario interno no administrador no ve el menú **Configurador** en `/web/webclient/load_menus` ni puede leer esos modelos.
 
 - **Configurador → Arquetipos** (`infiniti.archetype`): alta/edición de arquetipos con nombre, código único (`^[a-z0-9][a-z0-9_]*$`), icono, geometría (`sloped_cabinet` o `flat_bench`), activo, descripción, valores recomendados (ancho, fondo, alturas, maletero, repisas, cajones, holgura), límites mínimos/máximos, tipos de material y colores permitidos (M2M; vacío = todos) y material principal/secundario y herraje recomendados. Odoo rechaza límites no positivos o con mínimo > máximo, recomendados fuera de rango, arquetipos rectos con alturas recomendadas distintas y materiales recomendados de tipo/color no permitido.

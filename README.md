@@ -21,6 +21,7 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
 - [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-007`).
 - [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con capturas reales de la parametrización, despiece, carrito y móvil.
+- [`docs/guias/guia-administracion-catalogo-odoo.md`](./docs/guias/guia-administracion-catalogo-odoo.md) — guía de administración del catálogo en Odoo (arquetipos, tipos de material, colores, materiales, tableros y cantos) con capturas reales del menú **Configurador**.
 
 ## Estructura
 
@@ -68,6 +69,14 @@ npm run docs:screenshots
 ```
 
 Usa `playwright-core` con Microsoft Edge, Google Chrome o Chromium del sistema y crea un pedido borrador nuevo en Odoo por ejecución; ver [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md).
+
+Para regenerar las capturas de la guía de administración del catálogo (8 PNG reales en `docs/guias/img/odoo/`, solo lectura en Odoo con usuario administrador):
+
+```bash
+npm run docs:screenshots:odoo
+```
+
+Ver [`docs/guias/guia-administracion-catalogo-odoo.md`](./docs/guias/guia-administracion-catalogo-odoo.md).
 
 > **Estado de verificación:** typecheck, tests (90/90), build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real con el addon `infiniti_configurator` v1.5.0 (catálogo con 7 materiales, 5 tipos de material, 7 colores, 2 arquetipos, 15 variantes/lotes de tablero y cantos; módulo **Configurador** solo para administradores; tema del Website, wizard de 6 pasos con validación por paso, carrito, impuestos, `/shop/cart` e idempotencia; pedidos `S00001`…`S00007`). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
 

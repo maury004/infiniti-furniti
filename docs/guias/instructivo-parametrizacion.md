@@ -5,6 +5,7 @@ Guía paso a paso para configurar un mueble a medida en el configurador 3D, revi
 - **URL local de integración:** <http://localhost:8080/configurador/>
 - **Producción self-hosted:** `https://www.<dominio>/configurador/` (mismo origen que Odoo; ver [`docs/07-despliegue-docker.md`](../07-despliegue-docker.md)).
 - **Requisitos del navegador:** Chrome, Edge, Firefox o Safari actuales con WebGL 2. El visor 3D es adaptable a móvil y tableta.
+- **Guía relacionada (administradores):** [`guia-administracion-catalogo-odoo.md`](./guia-administracion-catalogo-odoo.md) — cómo parametrizar en Odoo los arquetipos, tipos de material, colores, materiales, tableros y cantos (menú **Configurador**, solo administradores).
 
 ## Índice
 
@@ -40,13 +41,13 @@ La pantalla se organiza en cinco zonas:
 - **Inspector derecho:** resumen de fabricación (precio orientativo sin impuestos, piezas, superficie, peso, desglose), herrajes, **despiece y cortes** (visor 2D + tabla de componentes y cantos) y **Proyecto** (exportar/importar JSON).
 - **Barra inferior fija:** precio orientativo sin impuestos, peso, número de piezas y cajones, y botón **Añadir al carrito**.
 
-> El tema visual (colores, tipografía, botones y barras) se toma del Website activo de Odoo mediante `GET /api/v1/theme`. Si cambias la paleta en Odoo, basta recargar el configurador para verla aplicada, sin recompilar la SPA. Los arquetipos, tipos de material y colores también se parametrizan en Odoo (menú **Configurador**, visible solo para administradores).
+> El tema visual (colores, tipografía, botones y barras) se toma del Website activo de Odoo mediante `GET /api/v1/theme`. Si cambias la paleta en Odoo, basta recargar el configurador para verla aplicada, sin recompilar la SPA. Los arquetipos, tipos de material y colores también se parametrizan en Odoo (menú **Configurador**, visible solo para administradores); el procedimiento paso a paso con capturas está en la [`guía de administración del catálogo`](./guia-administracion-catalogo-odoo.md).
 
 ---
 
 ## 2. Paso 1 — Arquetipo
 
-**Qué se configura:** el tipo de mueble, que define la geometría base, el comportamiento de la cubierta y los límites/recomendados de parametrización. Los arquetipos se administran en Odoo (**Configurador → Arquetipos**, solo administradores) y el configurador muestra los activos que devuelve el catálogo.
+**Qué se configura:** el tipo de mueble, que define la geometría base, el comportamiento de la cubierta y los límites/recomendados de parametrización. Los arquetipos se administran en Odoo (**Configurador → Arquetipos**, solo administradores; ver [`guía de administración del catálogo`](./guia-administracion-catalogo-odoo.md#6-arquetipos-de-mueble)) y el configurador muestra los activos que devuelve el catálogo.
 
 | Arquetipo (semilla) | Uso | Comportamiento |
 | --- | --- | --- |
@@ -131,7 +132,7 @@ La pantalla se organiza en cinco zonas:
 
 ### Catálogo de ejemplo observado en Odoo 19
 
-Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrados por el addon `infiniti_configurator` v1.5.0 en la base de integración (moneda `USD`). Puedes cambiarlos en Odoo (**Configurador → Arquetipos**, **Catálogo → Materiales / Tipos de material / Colores de material / Tamaños de tablero / Cantos / Herrajes**; menú visible solo para administradores) y el configurador los mostrará al recargar o al expirar la caché de 5 s del BFF:
+Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrados por el addon `infiniti_configurator` v1.5.0 en la base de integración (moneda `USD`). Puedes cambiarlos en Odoo (**Configurador → Arquetipos**, **Catálogo → Materiales / Tipos de material / Colores de material / Tamaños de tablero / Cantos / Herrajes**; menú visible solo para administradores; procedimiento en la [`guía de administración del catálogo`](./guia-administracion-catalogo-odoo.md)) y el configurador los mostrará al recargar o al expirar la caché de 5 s del BFF:
 
 - **Tipos de material:** Melamina (`melamine`), Melamina texturizada (`textured_melamine`), Contrachapado (`plywood`), MDF lacado (`mdf_lacquered`), Madera maciza (`solid_wood`).
 - **Colores:** Blanco (`white`, `#F2EFE8`), Roble natural (`oak`, `#B88A5A`), Grafito (`graphite`, `#5B5F66`), Gris perla (`grey`, `#C9C7C1`), Antracita (`antracite`, `#3A3D42`), Abedul (`birch`, `#D9B77C`), Roble macizo (`solid_oak`, `#9C6B3F`).
@@ -404,7 +405,7 @@ Configuración lista para pegar en **Importar JSON**:
 
 ## 17. Regenerar las capturas y el catálogo de ejemplo
 
-Las 18 capturas de `docs/guias/img/` se regeneran con un solo comando, con el stack Docker levantado:
+Las 18 capturas de este instructivo en `docs/guias/img/` se regeneran con un solo comando, con el stack Docker levantado:
 
 ```bash
 docker compose up -d
@@ -417,6 +418,7 @@ npm run docs:screenshots
 - **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes (última verificación: catálogo `odoo-20261224204210425648`, pedido `S00007`). No se usan credenciales, tokens ni datos personales en las capturas.
 - El script falla con código de salida ≠ 0 si algún ejemplo no es válido, si el despiece no muestra ninguna de las variantes de tablero disponibles del material principal, si falla `/shop/cart` o si aparece algún error de consola/JavaScript.
 - Las capturas reflejan el asistente mejorado: estado por pasos, tarjetas de arquetipo con dimensiones recomendadas, botón **Cargar valores recomendados**, límites dinámicos, filtro de materiales y resumen con materiales y accesos **Ir al paso**.
+- Las 8 capturas de la guía de administración del catálogo (`docs/guias/img/odoo/`) se regeneran aparte con `npm run docs:screenshots:odoo` (solo lectura en Odoo, requiere administrador; ver [`guia-administracion-catalogo-odoo.md`](./guia-administracion-catalogo-odoo.md#10-regenerar-las-capturas-de-esta-guía)).
 
 Capturas generadas:
 
