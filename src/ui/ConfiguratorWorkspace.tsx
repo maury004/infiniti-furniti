@@ -6,7 +6,7 @@ import {
   validateConfig,
   type ConfiguratorState,
 } from "../core";
-import { ARCHETYPE_LABELS, formatLengthCm } from "./format";
+import { archetypeLabel, formatLengthCm } from "./format";
 import { CartBar } from "./CartBar";
 import { Controls } from "./Controls";
 import { Inspector } from "./Inspector";
@@ -57,7 +57,7 @@ export function ConfiguratorWorkspace() {
         <section className="card stage-panel" aria-label="Vista 3D del mueble">
           <div className="stage-caption">
             <span className="kicker">Vista previa 3D</span>
-            <strong>{ARCHETYPE_LABELS[config.archetype]}</strong>
+            <strong>{archetypeLabel(catalog, config.archetype)}</strong>
             <span className="stage-caption__dims">
               {formatLengthCm(dimensions.widthCm, units)} × {formatLengthCm(dimensions.depthCm, units)} ×{" "}
               {formatLengthCm(dimensions.heightLeftCm, units)}

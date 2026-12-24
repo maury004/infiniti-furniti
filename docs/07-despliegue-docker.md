@@ -35,7 +35,7 @@ docker compose up -d --build
 ```
 
 - Configurador: <http://localhost:8080/configurador/>
-- Odoo Website / admin: <http://localhost:8080/> (admin por defecto del entorno de pruebas: `admin` / `admin`)
+- Odoo Website / admin: <http://localhost:8080/> (admin por defecto del entorno de pruebas: `admin` / `admin`). El menú **Configurador** de Odoo solo es visible para administradores (`base.group_system`); los clientes de la tienda no lo ven.
 - Health del BFF: <http://localhost:8080/api/health> → `{"ok":true}`
 - Catálogo desde Odoo: <http://localhost:8080/api/v1/catalog>
 - Tema visual desde Odoo: <http://localhost:8080/api/v1/theme>
@@ -48,7 +48,10 @@ odoo -d odoo -i website_sale,infiniti_configurator --without-demo --proxy-mode
 
 El hook de instalación siembra:
 
-- 7 materiales (precio/m² · tablero · canto por defecto):
+- 5 tipos de material (`infiniti.material.type`): `melamine`, `textured_melamine`, `plywood`, `mdf_lacquered`, `solid_wood`
+- 7 colores de material (`infiniti.material.color`): `white` `#F2EFE8`, `oak` `#B88A5A`, `graphite` `#5B5F66`, `grey` `#C9C7C1`, `antracite` `#3A3D42`, `birch` `#D9B77C`, `solid_oak` `#9C6B3F`
+- 2 arquetipos (`infiniti.archetype`): `under_stairs_cabinet` (◺ `sloped_cabinet`) y `custom_bench` (▭ `flat_bench`), con valores recomendados, límites y materiales/herraje recomendados
+- 7 materiales (precio/m² · tablero · canto por defecto), enlazados a su tipo y color normalizados:
   - `mel-white-18` (28,00 · 2400×3050 mm · `pvc-white-22`), `mel-oak-18` (39,00 · 2400×3050 mm · `pvc-oak-22`), `mel-graphite-18` (34,00 · 2070×2800 mm · `abs-graphite-22`)
   - `lac-grey-19` (54,00, MDF lacado · 2070×2800 mm · `pvc-white-22`), `tex-antracite-18` (33,00, melamina texturizada · 2070×2800 mm · `abs-graphite-22`)
   - `ply-birch-18` (52,00, contrachapado · 1220×2440 mm · `pvc-oak-22`), `solid-oak-20` (96,00, madera maciza · 1220×2440 mm · `pvc-oak-22`)
@@ -98,9 +101,18 @@ docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator --stop-a
 docker compose up -d odoo
 ```
 
-El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon. Las migraciones versionadas (p. ej. `migrations/19.0.1.1.0/post-migrate.py` para los materiales nuevos, `migrations/19.0.1.2.0/post-migrate.py` para cantos y tamaños de tablero de la semilla y `migrations/19.0.1.4.0/post-migrate.py` para las variantes `infiniti.board.size`) se ejecutan automáticamente al subir la versión del manifiesto y no pisan ediciones existentes.
+El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon. Las migraciones versionadas (p. ej. `migrations/19.0.1.1.0/post-migrate.py` para los materiales nuevos, `migrations/19.0.1.2.0/post-migrate.py` para cantos y tamaños de tablero de la semilla, `migrations/19.0.1.4.0/post-migrate.py` para las variantes `infiniti.board.size` y `migrations/19.0.1.5.0/post-migrate.py` para tipos, colores y arquetipos) se ejecutan automáticamente al subir la versión del manifiesto y no pisan ediciones existentes. En bases existentes, el cambio de `infiniti.material.material_type` de `Selection` a `Char` (código heredado sincronizado con `material_type_id`) se aplica con el `-u` del addon.
 
-Cada material define en Odoo su tipo (`material_type`), color PBR (`color_hex`, validado como `#RRGGBB`), rugosidad/metalizado, `texture_url` opcional, sus tamaños/lotes de tablero (`boardSizes[]`) con respaldo en `board_width_mm`/`board_height_mm` y canto por defecto (`default_edge_band_id`). El catálogo expone `typeLabel`, `hasTexture`, `boardSizes[]`, `boardWidthMm`/`boardHeightMm` efectivos y `defaultEdgeBandId`; cambiar estos valores en Odoo se refleja en el configurador al recargar, sin recompilar la SPA.
+Cada material define en Odoo su tipo (`material_type_id` y código heredado `material_type`), color (`color_id` y `color_hex` PBR validado como `#RRGGBB`), rugosidad/metalizado, `texture_url` opcional, sus tamaños/lotes de tablero (`boardSizes[]`) con respaldo en `board_width_mm`/`board_height_mm` y canto por defecto (`default_edge_band_id`). El catálogo expone `typeLabel`, `colorId`/`colorLabel`, `hasTexture`, `boardSizes[]`, `boardWidthMm`/`boardHeightMm` efectivos y `defaultEdgeBandId`, además de `materialTypes[]`, `colors[]` y `archetypes[]`; cambiar estos valores en Odoo se refleja en el configurador al recargar (o al expirar la caché de 5 s del BFF), sin recompilar la SPA.
+
+### Arquetipos, tipos de material y colores en Odoo (solo administradores)
+
+El módulo **Configurador** es interno y exclusivo de administradores (`base.group_system`): sus 10 accesos de modelo (materiales, tipos, colores, arquetipos, tamaños de tablero, cantos, herrajes, ajustes, configuraciones y retazos) y todos sus menús están restringidos a ese grupo. No existen accesos `*_sales`; un usuario interno no administrador no ve el menú **Configurador** en `/web/webclient/load_menus` ni puede leer esos modelos.
+
+- **Configurador → Arquetipos** (`infiniti.archetype`): alta/edición de arquetipos con nombre, código único (`^[a-z0-9][a-z0-9_]*$`), icono, geometría (`sloped_cabinet` o `flat_bench`), activo, descripción, valores recomendados (ancho, fondo, alturas, maletero, repisas, cajones, holgura), límites mínimos/máximos, tipos de material y colores permitidos (M2M; vacío = todos) y material principal/secundario y herraje recomendados. Odoo rechaza límites no positivos o con mínimo > máximo, recomendados fuera de rango, arquetipos rectos con alturas recomendadas distintas y materiales recomendados de tipo/color no permitido.
+- **Configurador → Catálogo → Tipos de material** (`infiniti.material.type`): nombre, código único, orden, descripción y activo. Renombrar el código sincroniza `material_type` en sus materiales.
+- **Configurador → Catálogo → Colores de material** (`infiniti.material.color`): nombre, código único, orden, color `#RRGGBB` validado y activo. Cambiar el hexadecimal propaga el color PBR (`color_hex`) a todos sus materiales.
+- **Efecto en el configurador:** las tarjetas de arquetipo, sus límites, recomendados y restricciones de materiales se leen de `/api/v1/catalog`; los tipos y colores se usan para etiquetas, filtrado y validación. Un arquetipo activo nuevo aparece en el asistente cuando el BFF refresca el catálogo (TTL `CATALOG_CACHE_TTL_MS`, 5 s por defecto); uno inactivo o eliminado deja de listarse y los estados persistidos/importados se normalizan al arquetipo activo. Si un catálogo antiguo no trae arquetipos/tipos/colores, el core aplica los fallbacks integrados.
 
 ### Tamaños de tablero y tipos de canto en Odoo
 
@@ -111,7 +123,7 @@ Cada material define en Odoo su tipo (`material_type`), color PBR (`color_hex`, 
 
 ### Tema del Website de Odoo
 
-El configurador adopta automáticamente la paleta y tipografía del **Website activo** de Odoo (addon `infiniti_configurator` v1.4.0):
+El configurador adopta automáticamente la paleta y tipografía del **Website activo** de Odoo (addon `infiniti_configurator` v1.5.0):
 
 - **Cambiar el tema en Odoo:** edita los colores/fuentes del Website en Odoo (personalización del tema del sitio) o cambia la paleta activa; Odoo recompila `web.assets_frontend`. El addon lee las variables `--o-color-1..5`, `--body-color`, `--body-bg`, `--menu`, `--footer`, `--danger`, `--warning`, `--success`, `--info`, fuentes y `--headings-font` de ese bundle y expone `GET /infiniti/api/v1/theme` con `version: "odoo-theme-<sha1 12>"`.
 - **Recargar sin rebuild:** el BFF sirve `GET /api/v1/theme` (caché de `CATALOG_CACHE_TTL_MS`, 5 s por defecto) y la SPA aplica las variables CSS al cargar. No hace falta reconstruir ni redesplegar `web`/`server`; basta recargar `/configurador/` cuando expire la caché del BFF.
@@ -187,7 +199,7 @@ TLS, HSTS y rate limiting deben configurarse en el proxy de borde.
 - [ ] `ALLOWED_ORIGINS` con el dominio real (`https://www.<dominio>`), TLS activo.
 - [ ] `ODOO_INTERNAL_URL` apunta a Odoo por red privada (no expuesto directamente si no hace falta).
 - [ ] Copias de seguridad de PostgreSQL y filestore de Odoo (`/var/lib/odoo`).
-- [ ] Revisar `infiniti.settings` (moneda, producto, web del carrito, precios) tras instalar.
+- [ ] Revisar `infiniti.settings` (moneda, producto, web del carrito, precios) y los arquetipos/tipos/colores del catálogo tras instalar; el menú **Configurador** solo debe ser accesible a administradores (`base.group_system`).
 - [ ] Añadir rate limiting al proxy para `/api/v1/cart`.
 
 ## 3. Estado de verificación en este entorno
@@ -204,6 +216,14 @@ Integración ejecutada y verificada el 2026-12-21 con `docker compose up -d --bu
 - `/shop/cart` muestra “Mueble a medida (Configurador) $ 278.01 · Taxes $ 41.70 · Total $ 319.71”. Sin errores de consola en el navegador.
 - Idempotencia real: un segundo `POST /api/v1/cart` con la misma `Idempotency-Key` devuelve el mismo pedido `S00001`; la base sigue con 1 pedido, 1 línea y 1 configuración.
 - La base nueva trae moneda USD e impuesto del 15 %; ver la nota de moneda/impuestos en la sección 1.
+
+### Verificación FIX-006 y FIX-007 (addon v1.5.0, 2026-12-24)
+
+- Addon actualizado con `-u infiniti_configurator` a `1.5.0` (módulo en Odoo: `19.0.1.5.0`; migración `19.0.1.5.0` aplicada; reinicio de `odoo` tras el ajuste de `api.py` que sustituye `_description_selection` por `_DEFAULT_MATERIAL_TYPE_LABELS` + nombres de `infiniti.material.type`). Semillas verificadas: 7 materiales, 5 tipos de material, 7 colores y 2 arquetipos; los 7 materiales enlazados a su tipo y color normalizados (`mel-white-18`: Melamina/Blanco, `mel-oak-18`: Melamina/Roble natural, `mel-graphite-18`: Melamina/Grafito, `lac-grey-19`: MDF lacado/Gris perla, `tex-antracite-18`: Melamina texturizada/Antracita, `ply-birch-18`: Contrachapado/Abedul, `solid-oak-20`: Madera maciza/Roble macizo).
+- Seguridad admin-only verificada con el script temporal de comprobación (**23/23 OK**, no versionado): 10 accesos de modelo (`infiniti.material`, `material.type`, `material.color`, `archetype`, `board.size`, `edgeband`, `hardware`, `settings`, `configuration`, `offcut`) con `group_id = base.group_system` y CRUD completo, 0 accesos residuales `*_sales`; menús **Configurador**, **Arquetipos**, **Tipos de material** y **Colores de material** con `groups="base.group_system"`; menú **Configurador** visible para administrador en `/web/webclient/load_menus` y ausente para un usuario interno de prueba; ese usuario interno recibe error de acceso al leer material, tipo, color y arquetipo. Vistas lista/formulario de los 3 modelos nuevos presentes en Odoo.
+- RPC contra Odoo real: rechazo de límites incoherentes en arquetipo (ancho mínimo 500 > máximo 100), recomendado fuera de rango (ancho 999), material recomendado de color no permitido; alta temporal de color `#112233` + tipo + material personalizado sincroniza `material_type`, `material_type_id`, `color_hex` y `color_id`; cambiar el color a `#445566` propaga `color_hex` al material; renombrar el código del tipo actualiza `material_type` del material. Alta de arquetipo temporal `flat_bench` → visible en `/api/v1/catalog` con `defaults.widthCm = 100` y `limits.maxWidthCm = 150`; borrado → ausente tras expirar el TTL del BFF. Registros temporales eliminados al terminar.
+- Catálogo real verificado: `odoo-20261224204210425648` (USD), 7 materiales, 5 tipos, 7 colores, 2 arquetipos con iconos `◺`/`▭` (códigos Unicode `25fa`/`25ad`), 15 variantes de tablero y cantos; `/api/v1/catalog` y `/api/v1/theme` (tema `odoo-theme-1a80d3758f79`) correctos tras reconstruir `server` y `web` (`docker compose up -d --build server web`).
+- **Wizard FIX-007:** `npm run typecheck`, `npm test` (90/90 en 7 archivos: 76 core + 14 BFF), `npm run build`, `npm run server:build` y `docker compose up -d --build server web` en verde. `npm run docs:screenshots` completo sin errores de consola con el asistente mejorado (estado por paso, límites dinámicos, filtrado de materiales, **Cargar valores recomendados**, resumen con materiales y **Ir al paso**): 18 PNG en `docs/guias/img/` (17 actualizados), carrito real verificado en `/shop/cart` con el pedido `S00007`, y revisión visual de `01-arquetipo.png`, `05-materiales.png` y `06-resumen.png`.
 
 ### Verificación FIX-005 (addon v1.4.0, 2026-12-24)
 

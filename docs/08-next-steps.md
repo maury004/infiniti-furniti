@@ -12,6 +12,8 @@
 | [FIX-003](#fix-003--optimización-de-cortes-y-tamaños-de-tablero-por-material-en-odoo) | Optimizar cortes y parametrizar tamaños de tablero por material en Odoo | Odoo / Core / UI | Alta | Hecho |
 | [FIX-004](#fix-004--tema-del-configurador-acorde-a-los-colores-de-odoo) | Tema del configurador acorde a los colores de Odoo | UI / Odoo / Nginx | Media | Hecho |
 | [FIX-005](#fix-005--varios-tamaños-de-tablero-por-material) | Varios tamaños de tablero por material | Odoo / Core / UI | Alta | Hecho |
+| [FIX-006](#fix-006--módulo-interno-de-odoo-para-parametrizar-arquetipos-tipos-de-material-y-colores) | Módulo interno de Odoo (solo administradores) para parametrizar arquetipos, tipos de material y colores | Odoo / Core / BFF / UI | Alta | Hecho |
+| [FIX-007](#fix-007--mejorar-el-asistente-de-parametrización-de-6-pasos) | Mejorar el asistente de parametrización de 6 pasos | Core / UI / Docs | Alta | Hecho |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
 
@@ -236,7 +238,110 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 ---
 
+## FIX-006 — Módulo interno de Odoo para parametrizar arquetipos, tipos de material y colores
+
+**Objetivo:** disponer en Odoo de un módulo interno, visible solo para administradores, para definir y parametrizar arquetipos de mueble (incluidos defaults, límites y restricciones de catálogo), tipos de material y colores, sin exponerlo a clientes ni duplicar valores en el frontend.
+
+**Situación actual (antes de FIX-006):** los arquetipos (`under_stairs_cabinet`, `custom_bench`) y los tipos de material estaban fijados en el frontend/core; el color se editaba como hexadecimal suelto en cada material; los menús del configurador tenían accesos de lectura para ventas; no existía un modelo de arquetipo ni de tipos/colores normalizados.
+
+**Alcance:**
+
+- **Odoo (`infiniti_configurator`):**
+  - Nuevos modelos `infiniti.material.type` (tipos de material) e `infiniti.material.color` (colores con hexadecimal validado y propagación PBR a sus materiales).
+  - Nuevo modelo `infiniti.archetype` con geometría, valores recomendados, límites de dimensiones/maletero/interior, tipos y colores permitidos y materiales/herraje recomendados; validaciones de coherencia y código único.
+  - `infiniti.material` enlaza tipo y color normalizados manteniendo sincronizadas las columnas heredadas `material_type`/`color_hex`.
+  - Seguridad exclusiva para `base.group_system` (accesos de modelo y menús **Configurador**), sin accesos para ventas ni usuarios internos no administradores. Vistas de listado y formulario para los nuevos modelos; menús en **Configurador → Arquetipos** y **Configurador → Catálogo → Tipos de material / Colores de material**.
+  - Semilla idempotente (5 tipos, 7 colores, 2 arquetipos), migración `migrations/19.0.1.5.0/post-migrate.py`, manifiesto `1.5.0` y API de catálogo ampliada.
+- **Core / BFF:**
+  - Esquemas Zod y catálogo dinámicos para `materialTypes[]`, `colors[]`, `archetypes[]` y `colorId`/`colorLabel` en materiales, con fallbacks integrados (`BUILT_IN_ARCHETYPES`, `BUILT_IN_MATERIAL_TYPES`) para catálogos antiguos.
+  - Validación con límites y restricciones del arquetipo activo; creación de estado inicial y normalización de estados persistidos/importados frente al catálogo; nombre del pedido en el BFF con la etiqueta del arquetipo del catálogo.
+- **UI:**
+  - Tarjetas de arquetipo dinámicas (icono, descripción, medidas recomendadas y geometría), etiquetas de tipo/color desde Odoo y filtrado de materiales por tipo/color permitidos por el arquetipo.
+- **Documentación y pruebas:** dominio, arquitectura, criterios de aceptación, despliegue, instructivo, tests core/BFF y verificación real contra Odoo 19.
+
+**Criterios de aceptación:**
+
+- [x] Los menús y modelos del configurador solo son accesibles a administradores (`base.group_system`); un usuario interno no administrador no ve el menú ni puede leer los modelos del catálogo.
+- [x] Se pueden crear/editar arquetipos, tipos de material y colores desde Odoo con validaciones de límites, defaults, códigos únicos, hexadecimal y materiales recomendados permitidos.
+- [x] `/infiniti/api/v1/catalog` y `/api/v1/catalog` exponen `materialTypes[]`, `colors[]`, `archetypes[]` y `colorId`/`colorLabel`; un arquetipo nuevo aparece en el configurador al expirar la caché del BFF sin recompilar la SPA.
+- [x] El core valida usando los límites y restricciones del arquetipo y mantiene compatibilidad con catálogos antiguos mediante fallbacks.
+- [x] Cambiar el color de un color de material propaga el hexadecimal a sus materiales; cambiar el código de un tipo actualiza la columna heredada de sus materiales.
+- [x] Tests core/BFF en verde, migración `19.0.1.5.0`, verificación real contra Odoo 19 y documentación actualizada.
+
+**Implementado (v1.5.0 del addon, 2026-12-24):**
+
+- **Odoo (`infiniti_configurator`):**
+  - `models/infiniti_material_type.py`: `infiniti.material.type` (`name`, `code` único con patrón `^[a-z0-9][a-z0-9_]*$`, `sequence`, `description`, `active`, One2many `material_ids`). Al renombrar `code`, propaga el nuevo código a `material_type` (heredado) y `material_type_id` de sus materiales.
+  - `models/infiniti_material_color.py`: `infiniti.material.color` (`name`, `code` único, `sequence`, `color_hex` con constraint `CHECK` + `@api.constrains` `#RRGGBB`, `active`, One2many `material_ids`). Al cambiar `color_hex`, propaga el color PBR a sus materiales con contexto `infiniti_skip_taxonomy_sync`.
+  - `models/infiniti_archetype.py`: `infiniti.archetype` con `name`, `code` único, `sequence`, `description`, `icon`, `geometry` (`sloped_cabinet`/`flat_bench`), `active`, valores recomendados (`default_*`), límites (`min_*`/`max_*` de ancho, fondo, altura, maletero, repisas, cajones y holgura), M2M `allowed_material_type_ids`/`allowed_color_ids` (vacío = todos) y M2O `default_primary_material_id`/`default_secondary_material_id`/`default_hardware_id`. Validaciones: límites positivos y mínimo ≤ máximo, contadores no negativos, recomendados dentro de rango, arquetipo recto con alturas recomendadas iguales y materiales recomendados dentro de los tipos/colores permitidos.
+  - `models/infiniti_material.py`: añade `material_type_id` y `color_id` (M2O, `ondelete="restrict"`) sincronizados con `material_type` y `color_hex` en `create`/`write`. `material_type` pasa de `Selection` a `Char` («Código de tipo (heredado)») para admitir tipos personalizados sin que falle la validación estricta de selecciones de Odoo 19; el catálogo resuelve la etiqueta con `_DEFAULT_MATERIAL_TYPE_LABELS` y los nombres de `infiniti.material.type`.
+  - Semilla en `hooks.py`: 5 tipos (`melamine`, `textured_melamine`, `plywood`, `mdf_lacquered`, `solid_wood`), 7 colores (`white` `#F2EFE8`, `oak` `#B88A5A`, `graphite` `#5B5F66`, `grey` `#C9C7C1`, `antracite` `#3A3D42`, `birch` `#D9B77C`, `solid_oak` `#9C6B3F`) y 2 arquetipos (`under_stairs_cabinet` ◺ `sloped_cabinet`, `custom_bench` ▭ `flat_bench`) con sus defaults, límites y recomendados; `assign_material_taxonomy` enlaza los 7 materiales existentes y `migrations/19.0.1.5.0/post-migrate.py` lo reaplica de forma idempotente en bases existentes.
+  - Seguridad y vistas: `security/ir.model.access.csv` restringe los 10 accesos de modelo (incluidos los 3 nuevos) a `base.group_system`, sin accesos `*_sales`; todos los menús **Configurador** llevan `groups="base.group_system"`. Vistas lista/formulario de tipos, colores y arquetipos; el formulario de material muestra `material_type_id`/`color_id` y mantiene oculto el código heredado.
+  - `controllers/api.py`: `/infiniti/api/v1/catalog` añade `materialTypes[]` (`id`, `code`, `label`), `colors[]` (`id`, `code`, `label`, `colorHex`) y `archetypes[]` (metadatos, `defaults`, `limits`, `allowedMaterialTypeIds`, `allowedColorIds` y recomendados opcionales); los materiales añaden `colorId`/`colorLabel` y resuelven `type`/`typeLabel`/`colorHex` desde los modelos normalizados con respaldo en los campos heredados. La `version` incluye `write_date` de tipos, colores y arquetipos.
+- **Core / BFF:**
+  - `schema.ts`: `MaterialTypeSpecSchema`, `MaterialColorSpecSchema`, `ArchetypeSpecSchema` (geometría, defaults, límites, restricciones y recomendados) con validación de coherencia; `ArchetypeId` y `MaterialType` pasan a `string`; `Catalog.materialTypes/colors/archetypes` con default `[]`; `MaterialSpec` añade `colorId`/`colorLabel`.
+  - `catalog.ts`: `BUILT_IN_MATERIAL_TYPES` y `BUILT_IN_ARCHETYPES` como respaldo; helpers `listArchetypes`, `findArchetype`, `requireArchetype`, `listMaterialTypes`, `findMaterialType`, `materialTypeLabel`, `listMaterialColors` (deriva colores de materiales si el catálogo es antiguo), `materialColorLabel`, `isMaterialAllowedForArchetype` y `listMaterialsForArchetype`; `createDefaultState(catalog, archetypeId?)` usa defaults, límites, restricciones y recomendados del arquetipo.
+  - `validation.ts`: `UNKNOWN_ARCHETYPE`, `MATERIAL_TYPE_NOT_ALLOWED` y `MATERIAL_COLOR_NOT_ALLOWED`; los rangos de dimensiones, maletero, repisas, cajones y holgura se toman del arquetipo activo; una restricción de color exige material con `colorId` normalizado.
+  - BFF: `describeConfiguration` usa `findArchetype(catalog, state.archetype)?.label` para el nombre de línea/pedido.
+- **UI:** `Controls.tsx` pinta las tarjetas de arquetipo desde el catálogo (icono, descripción, medidas recomendadas, geometría), muestra los límites del arquetipo, filtra materiales por tipo/color permitidos con nota de filtrado y usa etiquetas dinámicas de tipo/color; `ConfiguratorWorkspace.tsx` y `format.ts` sustituyen `ARCHETYPE_LABELS` por `archetypeLabel(catalog, id)`; `store.ts` normaliza estados persistidos/importados con `normalizeStateForCatalog` antes de validarlos.
+- **Tests:** nuevos/ampliados en `catalog.test.ts`, `geometry.test.ts` y `server/app.test.ts` (catálogos legados sin arquetipos/tipos/colores, rechazo de arquetipos incoherentes, etiquetas dinámicas, filtrado por tipo/color, límites del arquetipo, arquetipo dinámico recto, creación de estado por arquetipo, rechazo de materiales no permitidos y etiqueta de arquetipo en el pedido). Total del proyecto: **90 tests** (76 core + 14 BFF).
+- **Verificación real (Odoo 19 + Docker, 2026-12-24):** script temporal de verificación con **23/23 comprobaciones OK**: módulo `19.0.1.5.0` instalado; semillas 7 materiales / 5 tipos / 7 colores / 2 arquetipos; todos los materiales enlazados a tipo y color; 10 accesos solo `base.group_system` y 0 accesos `*_sales`; menú **Configurador** (con Arquetipos, Tipos de material, Colores de material) visible para administrador en `/web/webclient/load_menus` y oculto para un usuario interno no administrador; usuario interno sin permisos de lectura en material, tipo, color y arquetipo; RPC rechaza límites incoherentes, recomendado fuera de rango y material recomendado de color no permitido; color/tipo/material temporales sincronizan `color_hex`, `material_type` y `material_type_id`, y escribir el color propaga el nuevo hexadecimal; arquetipo temporal visible en `/api/v1/catalog` y ausente tras borrarlo y expirar el TTL del BFF; limpieza de registros temporales. Catálogo real `odoo-20261224204210425648` (USD, 7 materiales, 5 tipos, 7 colores, 2 arquetipos con iconos `◺`/`▭`).
+- **Calidad:** `npm run typecheck`, `npm test` (90/90), `npm run build`, `npm run server:build`, `-u infiniti_configurator` (migración `19.0.1.5.0`), `docker compose up -d --build server web` y `npm run docs:screenshots` en verde.
+
+**Archivos previstos:** `odoo/addons/infiniti_configurator/models/infiniti_material_type.py`, `infiniti_material_color.py`, `infiniti_archetype.py`, `infiniti_material.py`, `models/__init__.py`, `hooks.py`, `controllers/api.py`, `views/views.xml`, `security/ir.model.access.csv`, `__manifest__.py`, `migrations/19.0.1.5.0/post-migrate.py`, `src/core/schema.ts`, `catalog.ts`, `validation.ts`, `src/core/__tests__/`, `server/app.ts`, `server/app.test.ts`, `src/ui/Controls.tsx`, `ConfiguratorWorkspace.tsx`, `format.ts`, `store.ts`, `docs/`.
+
+---
+
+## FIX-007 — Mejorar el asistente de parametrización de 6 pasos
+
+**Objetivo:** evaluar y mejorar el wizard actual de 6 pasos (Arquetipo, Dimensiones, Maletero, Interior, Materiales, Resumen) para que guíe mejor, use límites y catálogo dinámicos de Odoo, muestre problemas donde se originan y evite avanzar con errores bloqueantes.
+
+**Situación actual (antes de FIX-007):** el asistente mostraba rangos fijos en los controles, no indicaba el estado de cada paso, permitía pulsar **Siguiente** aunque el paso tuviera errores, no ofrecía recargar los valores recomendados del arquetipo ni conservaba/normalizaba el estado al cambiar de arquetipo o catálogo; el paso Resumen no listaba materiales ni accesos directos a cada paso.
+
+**Alcance:**
+
+- **Core (`src/core/wizard.ts`):**
+  - Definición única de pasos (`WIZARD_STEPS`), cambio de arquetipo conservando medidas e interior actuales ajustados a los nuevos límites, carga de valores recomendados, normalización frente al catálogo y clasificación de incidencias por paso.
+  - Estados por paso (`ok`/`warning`/`error`) y bloqueo de avance solo por errores.
+- **UI (`src/ui/Controls.tsx`, `styles.css`, `store.ts`):**
+  - Controles con mínimos/máximos dinámicos del arquetipo, tarjetas de arquetipo con recomendados, botón **Cargar valores recomendados**, filtrado de materiales y problemas inline por paso.
+  - Puntos de paso con estado, **Siguiente** deshabilitado si el paso actual tiene errores, Resumen con materiales, estado por paso y accesos **Ir al paso**, y normalización de estados persistidos/importados.
+- **Pruebas, capturas y documentación:** tests específicos de `wizard.ts`, regeneración de capturas del instructivo y actualización de guías.
+
+**Criterios de aceptación:**
+
+- [x] Los 6 pasos muestran su estado (correcto/aviso/error) y los errores del paso actual se listan inline.
+- [x] **Siguiente** se bloquea solo si el paso actual tiene errores bloqueantes; los avisos no bloquean.
+- [x] Cambiar de arquetipo conserva las medidas e interior actuales ajustándolos a los nuevos límites y no resetea repisas/cajones; **Cargar valores recomendados** aplica los defaults del arquetipo conservando unidades y vista.
+- [x] Los límites de dimensiones, maletero e interior salen del arquetipo del catálogo; los materiales se filtran por tipo/color permitidos.
+- [x] El paso Resumen lista materiales seleccionados, estado por paso y accesos **Ir al paso**; un estado persistido/importado obsoleto se normaliza y valida antes de aplicarse.
+- [x] Tests core/UI (90 en total), build, capturas regeneradas y verificación real en navegador contra Odoo 19.
+
+**Implementado (2026-12-24):**
+
+- **Core (`src/core/wizard.ts`, exportado en `index.ts`):**
+  - `WIZARD_STEP_IDS`/`WIZARD_STEPS` (Arquetipo, Dimensiones, Maletero, Interior, Materiales, Resumen) con títulos y ayudas; `activeArchetypes(catalog)` con fallback integrado.
+  - `clampStateToArchetype`: ajusta dimensiones, altura de maletero, repisas, cajones, holgura y materiales al arquetipo (en `flat_bench` iguala las alturas); reasigna materiales no permitidos al recomendado o al primero permitido evitando que principal y secundario coincidan si hay alternativa.
+  - `switchArchetype`: cambia de arquetipo conservando medidas, maletero e interior actuales (ajustados a límites) y materiales si siguen permitidos; ignora arquetipos desconocidos.
+  - `applyArchetypeDefaults`: carga los valores recomendados del arquetipo (creados con `createDefaultState(catalog, archetypeId)`) conservando `units` y `viewport`.
+  - `normalizeStateForCatalog`: corrige arquetipo inactivo/eliminado (usa el primer arquetipo activo), límites, materiales, `humanHeightCm` (100–230), `openFactor` (0–1) y `stepIndex` (0–5).
+  - `issueStep`, `getStepIssues`, `getStepStatuses` y `stepHasBlockingErrors`: asignan cada incidencia a un paso (campos `dimensions`, `topCompartment`, `interior`, `materials`, `archetype`, `viewport` y códigos como `DRAWER_EXCEEDS_SLOPE`, `TOP_COMPARTMENT_TOO_TALL`, `MATERIAL_COLOR_NOT_ALLOWED`, etc.) y calculan el peor estado del paso.
+- **UI (`src/ui/Controls.tsx`, `styles.css`):**
+  - Paso 1: tarjetas dinámicas con icono, descripción, dimensiones recomendadas y geometría; botón **Cargar valores recomendados**; nota con los límites del arquetipo y aviso si filtra materiales por tipo/color.
+  - Pasos 2–4: mínimos, máximos, pasos de deslizador y ayudas salen de `archetype.limits`; en arquetipos rectos se muestra un único **Alto** sincronizado; el paso 4 muestra el mínimo/máximo de holgura del arquetipo.
+  - Paso 5: materiales filtrados con `listMaterialsForArchetype`, nota de filtrado con etiquetas de tipo/color, etiquetas dinámicas `materialTypeLabel`/`materialColorLabel` y badge de color.
+  - Paso 6: ficha rápida con fila de **Materiales** (principal, secundario y herraje), lista de los 6 pasos con estado y botón **Ir al paso** (pasos 1–5), opciones de vista y comprobaciones globales.
+  - Navegación: puntos de paso con clases/estado (`ok`/`warning`/`error`, `data-status`, `title` y `aria-label`), incidencias inline bajo el control en cada paso (también en modo Experto) y **Siguiente →** deshabilitado con `title` explicativo si el paso actual tiene errores; se conservan los selectores existentes (`input[name="archetype"]`, `.choice-card`, `aria-label="Paso N: …"`, `/^Siguiente/`, `.issues-empty`, `.stepper-field`, radios de materiales/herraje, `#cutplan-title`).
+  - Estilos nuevos para estados de paso, metas de tarjeta de arquetipo, acciones de arquetipo, fila ancha de ficha rápida, lista de revisión por pasos, nota de filtrado y ajustes responsive a 420 px.
+  - `store.ts`: al inicializar y al importar JSON se normaliza el estado con `normalizeStateForCatalog` antes de validar; si es válido se persiste ya normalizado.
+- **Tests:** nuevo `src/core/__tests__/wizard.test.ts` (10 tests): títulos de pasos, cambio de arquetipo conservando medidas/interior, arquetipo desconocido, ajuste a límites/restricciones, valores recomendados conservando unidades/vista, normalización de estado obsoleto, normalización sin cambios de un estado válido, clasificación de incidencias por paso y bloqueo, todos los pasos correctos y arquetipo inactivo. Total del proyecto: **90 tests** (76 core + 14 BFF).
+- **Verificación real (Odoo 19 + Docker, 2026-12-24):** `npm run typecheck`, `npm test` (90/90 en 7 archivos), `npm run build`, `npm run server:build`, `docker compose up -d --build server web` y `npm run docs:screenshots` en verde. Capturas del instructivo regeneradas contra el catálogo real `odoo-20261224204210425648` (18 PNG en `docs/guias/img/`, 17 actualizadas) con el flujo de 6 pasos, carrito real verificado en `/shop/cart` (pedido `S00007`) y sin errores de consola; revisadas visualmente `01-arquetipo.png`, `05-materiales.png` y `06-resumen.png` con las nuevas tarjetas, filtros y resumen por pasos.
+
+**Archivos previstos:** `src/core/wizard.ts`, `src/core/index.ts`, `src/core/__tests__/wizard.test.ts`, `src/ui/Controls.tsx`, `src/ui/store.ts`, `src/ui/styles.css`, `docs/guias/img/`, `docs/guias/instructivo-parametrizacion.md`, `docs/`.
+
+---
+
 ## Orden recomendado
 
-1. **FIX-001**, **FIX-002**, **FIX-003**, **FIX-004** y **FIX-005** están completados: instructivo con capturas reales, catálogo de Odoo (materiales, colores, tableros con varias variantes/lotes y cantos), motor de corte por coste/desperdicio y tema visual alineado con el Website de Odoo.
-2. **No hay tareas pendientes del backlog FIX-001–FIX-005.** La tabla «Componentes y cantos» ya cubre la demanda que muestra Cutting Optimization Pro (medidas, cantidad, material, fibra, etiqueta, tipo de canto y bordes); no se requiere integración adicional.
+1. **FIX-001**, **FIX-002**, **FIX-003**, **FIX-004**, **FIX-005**, **FIX-006** y **FIX-007** están completados: instructivo con capturas reales, catálogo de Odoo (materiales, tipos, colores, arquetipos, tableros con varias variantes/lotes y cantos, todo administrado solo por administradores), motor de corte por coste/desperdicio, tema visual alineado con el Website de Odoo y asistente de 6 pasos mejorado con validación por paso.
+2. **No hay tareas pendientes del backlog FIX-001–FIX-007.** La tabla «Componentes y cantos» ya cubre la demanda que muestra Cutting Optimization Pro (medidas, cantidad, material, fibra, etiqueta, tipo de canto y bordes); no se requiere integración adicional.

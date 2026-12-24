@@ -35,27 +35,30 @@ Guía paso a paso para configurar un mueble a medida en el configurador 3D, revi
 La pantalla se organiza en cinco zonas:
 
 - **Barra superior:** marca, versión del catálogo y moneda servidos por el BFF desde Odoo (`Catálogo odoo-… · USD`), selector de modo **Asistente / Experto**, selector de unidades **cm / mm** y botón **Restablecer** (vuelve a la configuración por defecto).
-- **Panel izquierdo de controles:** en modo Asistente muestra los pasos 1–6 con botones `← Anterior` / `Siguiente →` y los puntos numerados de navegación directa. En modo Experto muestra todos los bloques en una sola columna.
+- **Panel izquierdo de controles:** en modo Asistente muestra los pasos 1–6 con botones `← Anterior` / `Siguiente →` y los puntos numerados de navegación directa; cada punto indica el estado del paso (correcto, aviso o error) y los problemas del paso actual aparecen inline. **Siguiente →** se deshabilita si el paso actual tiene errores bloqueantes (los avisos no bloquean). En modo Experto muestra todos los bloques en una sola columna con sus problemas inline.
 - **Visor 3D central:** vista previa del mueble con materiales y colores del catálogo de Odoo, cotas y escala humana. Se puede orbitar arrastrando y ampliar con rueda o pinza.
 - **Inspector derecho:** resumen de fabricación (precio orientativo sin impuestos, piezas, superficie, peso, desglose), herrajes, **despiece y cortes** (visor 2D + tabla de componentes y cantos) y **Proyecto** (exportar/importar JSON).
 - **Barra inferior fija:** precio orientativo sin impuestos, peso, número de piezas y cajones, y botón **Añadir al carrito**.
 
-> El tema visual (colores, tipografía, botones y barras) se toma del Website activo de Odoo mediante `GET /api/v1/theme`. Si cambias la paleta en Odoo, basta recargar el configurador para verla aplicada, sin recompilar la SPA.
+> El tema visual (colores, tipografía, botones y barras) se toma del Website activo de Odoo mediante `GET /api/v1/theme`. Si cambias la paleta en Odoo, basta recargar el configurador para verla aplicada, sin recompilar la SPA. Los arquetipos, tipos de material y colores también se parametrizan en Odoo (menú **Configurador**, visible solo para administradores).
 
 ---
 
 ## 2. Paso 1 — Arquetipo
 
-**Qué se configura:** el tipo de mueble, que define la geometría base y el comportamiento de la cubierta.
+**Qué se configura:** el tipo de mueble, que define la geometría base, el comportamiento de la cubierta y los límites/recomendados de parametrización. Los arquetipos se administran en Odoo (**Configurador → Arquetipos**, solo administradores) y el configurador muestra los activos que devuelve el catálogo.
 
-| Arquetipo | Uso | Comportamiento |
+| Arquetipo (semilla) | Uso | Comportamiento |
 | --- | --- | --- |
-| **Armario bajo escalera** (`under_stairs_cabinet`) | Aprovechar el hueco bajo una escalera | Cubierta inclinada entre la altura izquierda y la derecha; los cajones se apilan bajo la zona más baja. Admite inclinación (alturas distintas) o mueble recto (misma altura, con aviso). |
-| **Banco / mueble bajo** (`custom_bench`) | Recibidor, pie de cama, vestidor | Mueble recto con **una sola altura** uniforme en ambos lados; el interior puede llevar repisas o cajones. |
+| **Armario bajo escalera** (`under_stairs_cabinet`, ◺) | Aprovechar el hueco bajo una escalera | Cubierta inclinada entre la altura izquierda y la derecha; los cajones se apilan bajo la zona más baja. Admite inclinación (alturas distintas) o mueble recto (misma altura, con aviso). |
+| **Banco / mueble bajo** (`custom_bench`, ▭) | Recibidor, pie de cama, vestidor | Mueble recto con **una sola altura** uniforme en ambos lados; el interior puede llevar repisas o cajones. |
 
-- Elige una tarjeta y pulsa **Siguiente →**.
+- Cada tarjeta muestra icono, descripción, dimensiones recomendadas y tipo de geometría (`Cubierta inclinada` o `Altura uniforme`). Pueden existir más arquetipos si se crean en Odoo.
+- Elige una tarjeta y pulsa **Siguiente →**; la tarjeta activa queda resaltada en el color primario del tema de Odoo.
+- **Cambiar de arquetipo** conserva las medidas, el maletero y el interior actuales, ajustándolos a los límites del nuevo arquetipo (en un mueble recto las dos alturas se igualan) y no reinicia repisas ni cajones; los materiales se mantienen si siguen permitidos.
+- **Cargar valores recomendados** aplica los valores por defecto del arquetipo (medidas, maletero, interior y materiales recomendados) conservando las unidades y la vista elegidas.
+- La nota bajo las tarjetas indica los límites vigentes del arquetipo (ancho, fondo y alto) y si filtra materiales por tipo o color.
 - En el ejemplo de esta guía se parte de **Armario bajo escalera**.
-- La tarjeta activa queda resaltada en el color primario del tema de Odoo.
 
 ---
 
@@ -65,15 +68,16 @@ La pantalla se organiza en cinco zonas:
 
 ![Paso 2 con las dimensiones del ejemplo: 180 cm de ancho, 50 cm de fondo, 190 cm de alto a la izquierda y 110 cm a la derecha](./img/02-dimensiones.png)
 
-| Campo | Rango válido | Ejemplo (armario) | Notas |
+| Campo | Rango válido (semilla) | Ejemplo (armario) | Notas |
 | --- | --- | --- | --- |
 | **Ancho total** | 40–400 cm | 180 cm | El ancho interior útil debe quedar ≥ 100 mm tras descontar los dos laterales. |
 | **Fondo** | 20–100 cm | 50 cm | Afecta a los laterales, bases y repisas. |
 | **Alto lado izquierdo** | 30–300 cm | 190 cm | En `custom_bench` se muestra como **Alto** único. |
 | **Alto lado derecho** | 30–300 cm | 110 cm | En `custom_bench` siempre coincide con el izquierdo; en bajo escalera, el lado de menor altura es donde se apilan los cajones. |
 
+- Los mínimos, máximos y pasos de los campos y deslizadores salen de los límites del arquetipo activo en Odoo (la tabla muestra los de la semilla; si un administrador cambia los límites en **Configurador → Arquetipos**, el configurador los aplica al refrescar el catálogo).
 - En cada campo puedes escribir el número o usar el deslizador; la ayuda bajo el campo indica el lado más bajo cuando hay pendiente.
-- **Validaciones:** si un valor sale de rango, el lateral no cabe o el banco tiene alturas distintas, la comprobación muestra el error y bloquea **Añadir al carrito**.
+- **Validaciones:** si un valor sale de rango, el lateral no cabe o el banco tiene alturas distintas, el error aparece inline en el paso y bloquea **Siguiente →** (si es un error) y **Añadir al carrito**.
 - **Conversión de unidades:** al cambiar a `mm` en la barra superior los campos pasan a mostrarse en milímetros (por ejemplo, `180 cm → 1800 mm`) sin alterar la geometría.
 
 ---
@@ -85,8 +89,8 @@ La pantalla se organiza en cinco zonas:
 ![Paso 3 con el maletero superior activado a 35 cm](./img/03-maletero.png)
 
 - **Añadir maletero superior:** interruptor sí/no.
-- **Alto del maletero:** 15–80 cm (solo activo cuando el interruptor está encendido). En el ejemplo se usa **35 cm**.
-- **Validación:** el maletero debe dejar al menos 80 mm de cuerpo útil por debajo; si es demasiado alto, se marca el error `TOP_COMPARTMENT_TOO_TALL` y se bloquea el carrito.
+- **Alto del maletero:** 15–80 cm en la semilla (rango dinámico según `limits.minTopCompartmentHeightCm`/`maxTopCompartmentHeightCm` del arquetipo; solo activo cuando el interruptor está encendido). En el ejemplo se usa **35 cm**.
+- **Validación:** el maletero debe dejar al menos 80 mm de cuerpo útil por debajo; si es demasiado alto, se marca el error `TOP_COMPARTMENT_TOO_TALL` inline en este paso, se bloquea **Siguiente →** y el carrito.
 - En el arquetipo `custom_bench` el maletero también está disponible, aunque el ejemplo de banco lo deja desactivado.
 
 ---
@@ -97,16 +101,16 @@ La pantalla se organiza en cinco zonas:
 
 ![Paso 4 con 3 repisas, 2 cajones, holgura de 4 mm y cajones abiertos al 100 %](./img/04-interior.png)
 
-| Control | Rango válido | Ejemplo (armario) | Notas |
+| Control | Rango válido (semilla) | Ejemplo (armario) | Notas |
 | --- | --- | --- | --- |
 | **Repisas** | 0–12 (entero) | 3 | Cada repisa ocupa una balda horizontal en el cuerpo principal. Si quedan demasiado juntas bajo la cubierta se muestra un aviso. |
 | **Cajones** | 0–8 (entero) | 2 | Cada cajón consume un kit de herraje del catálogo. |
-| **Holgura entre frentes** | 3–20 mm | 4 mm | Se descuenta del ancho del frente. El control deslizador va de 0 a 20 mm, pero la validación bloquea valores inferiores a 3 mm. |
+| **Holgura entre frentes** | 3–20 mm | 4 mm | Se descuenta del ancho del frente. El rango y el deslizador usan los límites del arquetipo (`minDrawerGapMm`/`maxDrawerGapMm`); en la semilla la validación exige ≥ 3 mm. |
 | **Abrir cajones (vista)** | 0–100 % | 100 % | Solo afecta a la animación de la escena 3D; no cambia medidas ni precio. |
 
-- Los botones `−` / `+` de cada contador cambian la cantidad de uno en uno.
+- Los mínimos/máximos de repisas, cajones y holgura se leen de `archetype.limits` en Odoo; los botones `−` / `+` cambian la cantidad de uno en uno.
 - Los cajones se colocan apilados en la zona más baja de la cubierta: cada frente debe medir al menos **120 mm** de alto y **50 mm** de ancho, y la pila completa (con holguras) debe caber en la altura interior disponible.
-- Si los cajones no caben bajo la inclinación o el frente queda demasiado estrecho, se muestra un error y se desactiva el carrito.
+- Si los cajones no caben bajo la inclinación o el frente queda demasiado estrecho, el error se lista inline en este paso, se bloquea **Siguiente →** y se desactiva el carrito.
 
 ---
 
@@ -116,7 +120,8 @@ La pantalla se organiza en cinco zonas:
 
 ![Paso 5 con Melamina blanca como tablero principal, Roble natural como secundario y Kit de cajón premium](./img/05-materiales.png)
 
-- Cada opción muestra muestra de color (o textura), **tipo** de material, **espesor**, **precio por m²** en la moneda de Odoo, código de color `#RRGGBB`, indicador **Textura** si aplica y los **tamaños de tablero disponibles** (variantes y lotes) configurados para ese material en Odoo.
+- Cada opción muestra muestra de color (o textura), **tipo** de material, **color** (nombre y código `#RRGGBB`), **espesor**, **precio por m²** en la moneda de Odoo, indicador **Textura** si aplica y los **tamaños de tablero disponibles** (variantes y lotes) configurados para ese material en Odoo.
+- Si el arquetipo restringe tipos o colores, el paso muestra una nota **Filtrado por arquetipo** y solo lista los materiales permitidos; las etiquetas de tipo y color se resuelven desde `materialTypes[]` y `colors[]` del catálogo de Odoo.
 - **Tablero principal:** estructura (laterales, base, repisas).
 - **Tablero secundario:** cubierta y frentes de cajón.
 - **Herraje de cajones:** precio por kit y peso unitario; se aplica un kit por cajón.
@@ -126,7 +131,10 @@ La pantalla se organiza en cinco zonas:
 
 ### Catálogo de ejemplo observado en Odoo 19
 
-Estos son los 7 materiales y 2 herrajes sembrados por el addon `infiniti_configurator` en la base de integración (moneda `USD`). Puedes cambiarlos en Odoo (listado **Configurador → Materiales**, **Catálogo → Tamaños de tablero**, **Herrajes** y **Cantos**) y el configurador los mostrará al recargar:
+Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrados por el addon `infiniti_configurator` v1.5.0 en la base de integración (moneda `USD`). Puedes cambiarlos en Odoo (**Configurador → Arquetipos**, **Catálogo → Materiales / Tipos de material / Colores de material / Tamaños de tablero / Cantos / Herrajes**; menú visible solo para administradores) y el configurador los mostrará al recargar o al expirar la caché de 5 s del BFF:
+
+- **Tipos de material:** Melamina (`melamine`), Melamina texturizada (`textured_melamine`), Contrachapado (`plywood`), MDF lacado (`mdf_lacquered`), Madera maciza (`solid_wood`).
+- **Colores:** Blanco (`white`, `#F2EFE8`), Roble natural (`oak`, `#B88A5A`), Grafito (`graphite`, `#5B5F66`), Gris perla (`grey`, `#C9C7C1`), Antracita (`antracite`, `#3A3D42`), Abedul (`birch`, `#D9B77C`), Roble macizo (`solid_oak`, `#9C6B3F`).
 
 | Material | Código | Tipo | Espesor | Precio/m² | Tableros disponibles (mm) | Canto por defecto |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -153,11 +161,12 @@ Estos son los 7 materiales y 2 herrajes sembrados por el addon `infiniti_configu
 
 ![Paso 6 con el resumen del armario válido y el mensaje Todo correcto](./img/06-resumen.png)
 
-- **Ficha rápida:** arquetipo, medidas (ancho × fondo × alto izq./der.), interior (repisas y cajones) y maletero.
+- **Ficha rápida:** arquetipo, medidas (ancho × fondo × alto izq./der.), interior (repisas y cajones), maletero y materiales seleccionados (principal, secundario y herraje).
+- **Estado por pasos:** lista los 6 pasos con su estado (**Correcto**, **Aviso** o **Error**) y el número de incidencias; los pasos 1–5 incluyen un botón **Ir al paso** para corregir directamente lo que corresponda.
 - **Mostrar cotas:** activa/desactiva las etiquetas de medidas sobre la escena 3D.
 - **Silueta humana de referencia:** muestra una figura de escala junto al mueble; la **estatura de referencia** se ajusta entre 100 y 230 cm (175 cm por defecto).
 - **Comprobaciones:** si todo es válido aparece *«Todo correcto: la configuración es válida y puede añadirse al carrito»*. Si hay errores o avisos se listan con su severidad; los errores bloquean el carrito y los avisos solo informan.
-- **Proyecto:** en el inspector derecho puedes **Exportar JSON** (esquema versionado `2.0.0`, sin precios) e **Importar JSON**; el archivo importado se valida con Zod y las reglas de negocio antes de aplicarse.
+- **Proyecto:** en el inspector derecho puedes **Exportar JSON** (esquema versionado `2.0.0`, sin precios) e **Importar JSON**; el archivo importado se normaliza frente al catálogo actual (arquetipo activo, límites, materiales, vista y paso), se valida con Zod y las reglas de negocio antes de aplicarse y nunca restaura una configuración inválida.
 
 ---
 
@@ -165,11 +174,11 @@ Estos son los 7 materiales y 2 herrajes sembrados por el addon `infiniti_configu
 
 ![Modo Experto con todos los bloques de parametrización en una sola columna](./img/07-experto.png)
 
-- **Asistente:** recorrido guiado en 6 pasos con navegación `← Anterior` / `Siguiente →` y puntos numerados.
-- **Experto:** muestra de una vez los bloques 01 Arquetipo, 02 Dimensiones, 03 Maletero superior, 04 Interior, 05 Materiales y herrajes y 06 Vista y comprobaciones, con el mismo motor de validación y la misma barra de carrito.
+- **Asistente:** recorrido guiado en 6 pasos con navegación `← Anterior` / `Siguiente →` y puntos numerados con estado; **Siguiente →** se bloquea solo si el paso actual tiene errores (los avisos no bloquean).
+- **Experto:** muestra de una vez los bloques 01 Arquetipo, 02 Dimensiones, 03 Maletero superior, 04 Interior, 05 Materiales y herrajes y 06 Vista y comprobaciones, con el mismo motor de validación, problemas inline por bloque y la misma barra de carrito.
 - Cambia entre ambos con el selector **Asistente / Experto** de la barra superior; la configuración y las vistas se conservan.
-- **Restablecer** devuelve el estado por defecto del catálogo (armario bajo escalera en cm, paso 1).
-- La configuración se guarda en el `localStorage` del navegador (`infiniti.configurator.state.v2`) y se revalida al recargar; si el catálogo cambió y deja de ser válida, se descarta y se vuelve al estado por defecto.
+- **Restablecer** devuelve el estado por defecto del catálogo (primer arquetipo activo, en la semilla armario bajo escalera en cm, paso 1).
+- La configuración se guarda en el `localStorage` del navegador (`infiniti.configurator.state.v2`) y al recargar se normaliza frente al catálogo actual y se revalida; si el arquetipo o un material ya no existen o cambiaron los límites, se ajusta al catálogo vigente y, si no es válida, se vuelve al estado por defecto.
 
 ---
 
@@ -185,7 +194,7 @@ Estos son los 7 materiales y 2 herrajes sembrados por el addon `infiniti_configu
 
 ## 10. Visor 3D, cotas y escala humana
 
-- **Geometría:** los dos arquetipos se generan de forma determinista a partir del estado JSON; la cubierta inclinada, el maletero, las repisas y los frentes de cajón se reconstruyen al instante.
+- **Geometría:** los arquetipos activos del catálogo (en la semilla, armario bajo escalera y banco/mueble bajo) se generan de forma determinista a partir del estado JSON; la cubierta inclinada, el maletero, las repisas y los frentes de cajón se reconstruyen al instante.
 - **Materiales PBR:** color, rugosidad, metalicidad y textura (si existe) se toman del material seleccionado en el catálogo de Odoo. Los colores de acento, suelo, líneas de cota y etiquetas proceden del tema de Odoo aplicado como variables CSS y se regeneran al cambiar la versión del tema.
 - **Cotas 3D:** etiquetas de ancho, fondo y alturas sobre el mueble (activables en Resumen o Experto). En la captura del paso 2 se ven `Ancho 180 cm`, `Fondo 50 cm`, `Alto 190 cm` y `Alto 110 cm`.
 - **Cajones:** el deslizador **Abrir cajones (vista)** anima la apertura para revisar el interior; en la captura del paso 4 están al 100 %.
@@ -385,6 +394,9 @@ Configuración lista para pegar en **Importar JSON**:
 | Holgura entre frentes | 3–20 mm | Error `OUT_OF_RANGE` fuera de 3–20 mm (el deslizador permite 0–20, pero la validación exige ≥ 3 mm). |
 | Abrir cajones (vista) | 0–100 % | Solo visual; deshabilitado si no hay cajones. |
 | Estatura de referencia | 100–230 cm | Solo visual (silueta humana). |
+| Arquetipo | Debe existir en el catálogo de Odoo | `UNKNOWN_ARCHETYPE` si no existe. |
+| Límites del arquetipo | Los define cada arquetipo en Odoo; la tabla muestra los de la semilla | `OUT_OF_RANGE` con los mínimos/máximos del arquetipo activo; el error aparece inline en su paso y bloquea **Siguiente →**. |
+| Materiales permitidos | Si el arquetipo define tipos/colores permitidos, ambos materiales deben cumplirlos | `MATERIAL_TYPE_NOT_ALLOWED` / `MATERIAL_COLOR_NOT_ALLOWED` inline en el paso 5; el material debe tener color normalizado (`colorId`) si hay restricción de color. |
 | Materiales y herraje | Deben existir en el catálogo de Odoo | `UNKNOWN_MATERIAL` / `UNKNOWN_HARDWARE` si no existen. |
 | Peso, precio y despiece | Se recalculan siempre en el BFF con el catálogo de Odoo | El servidor puede rechazar una configuración inválida aunque el navegador la haya aceptado. |
 
@@ -400,10 +412,11 @@ npm run docs:screenshots
 ```
 
 - El script `scripts/capturas-instructivo.mjs` usa `playwright-core` con **Microsoft Edge, Google Chrome o Chromium** instalado en el sistema (no descarga navegadores). Si el navegador está en una ruta no estándar, define `PLAYWRIGHT_CHROMIUM_EXECUTABLE`; si el stack no está en `http://localhost:8080`, define `INSTRUCTIVO_BASE_URL`.
-- Abre un contexto limpio (sin `localStorage` ni cookies previas), espera el `canvas` 3D y los estados reales del configurador, rellena los controles reales de los pasos 1–6, cambia a modo Experto y unidades `mm`, revisa el despiece, pulsa **Añadir al carrito** y verifica `/shop/cart` en Odoo.
+- Abre un contexto limpio (sin `localStorage` ni cookies previas), espera el `canvas` 3D y los estados reales del configurador, rellena los controles reales de los pasos 1–6 (incluidos tarjetas de arquetipo, límites dinámicos y selectores de material/herraje), cambia a modo Experto y unidades `mm`, revisa el despiece, pulsa **Añadir al carrito** y verifica `/shop/cart` en Odoo.
 - También recorre el ejemplo `custom_bench` y toma capturas móviles a `390 × 844`; las de escritorio son `1440 × 900`.
-- **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes. No se usan credenciales, tokens ni datos personales en las capturas.
+- **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes (última verificación: catálogo `odoo-20261224204210425648`, pedido `S00007`). No se usan credenciales, tokens ni datos personales en las capturas.
 - El script falla con código de salida ≠ 0 si algún ejemplo no es válido, si el despiece no muestra ninguna de las variantes de tablero disponibles del material principal, si falla `/shop/cart` o si aparece algún error de consola/JavaScript.
+- Las capturas reflejan el asistente mejorado: estado por pasos, tarjetas de arquetipo con dimensiones recomendadas, botón **Cargar valores recomendados**, límites dinámicos, filtro de materiales y resumen con materiales y accesos **Ir al paso**.
 
 Capturas generadas:
 

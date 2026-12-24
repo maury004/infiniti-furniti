@@ -1,4 +1,4 @@
-import type { ConfiguratorState } from "../core";
+import { findArchetype, type Catalog, type ConfiguratorState } from "../core";
 
 export type Units = ConfiguratorState["units"];
 
@@ -36,7 +36,7 @@ export function formatKg(kg: number): string {
   return `${formatNumber(kg, 2)} kg`;
 }
 
-export const ARCHETYPE_LABELS: Record<ConfiguratorState["archetype"], string> = {
-  under_stairs_cabinet: "Armario bajo escalera",
-  custom_bench: "Banco / mueble bajo",
-};
+/** Etiqueta del arquetipo según el catálogo de Odoo (con respaldo integrado). */
+export function archetypeLabel(catalog: Catalog, archetypeId: string): string {
+  return findArchetype(catalog, archetypeId)?.label ?? archetypeId;
+}

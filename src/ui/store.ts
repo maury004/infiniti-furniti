@@ -3,6 +3,7 @@ import {
   ConfiguratorStateSchema,
   DEFAULT_THEME,
   createDefaultState,
+  normalizeStateForCatalog,
   validateConfig,
   type Catalog,
   type ConfiguratorState,
@@ -100,9 +101,11 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
         fetchTheme().catch(() => DEFAULT_THEME),
       ]);
       const persisted = readPersisted();
+      const normalized = persisted ? normalizeStateForCatalog(persisted, catalog) : null;
       const usablePersisted =
-        persisted && validateConfig(persisted, catalog).valid ? persisted : null;
+        normalized && validateConfig(normalized, catalog).valid ? normalized : null;
       const config = usablePersisted ?? createDefaultState(catalog);
+      if (usablePersisted) persist(usablePersisted);
       applyTheme(theme);
       set({
         catalog,
@@ -156,13 +159,14 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
     const parsed = ConfiguratorStateSchema.safeParse(next);
     if (!parsed.success) return false;
     const catalog = get().catalog;
+    const candidate = catalog ? normalizeStateForCatalog(parsed.data, catalog) : parsed.data;
     if (catalog) {
-      const validation = validateConfig(parsed.data, catalog);
+      const validation = validateConfig(candidate, catalog);
       if (!validation.valid) return false;
     }
-    persist(parsed.data);
+    persist(candidate);
     set({
-      config: parsed.data,
+      config: candidate,
       cartStatus: "idle",
       cartError: null,
       cartResult: null,

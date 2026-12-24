@@ -1,7 +1,29 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { listBoardSizes, type Catalog, type ConfiguratorState, type ValidationResult } from "../core";
 import {
-  ARCHETYPE_LABELS,
+  WIZARD_STEPS,
+  activeArchetypes,
+  applyArchetypeDefaults,
+  findArchetype,
+  findMaterial,
+  getStepIssues,
+  getStepStatuses,
+  listArchetypes,
+  listBoardSizes,
+  listMaterialColors,
+  listMaterialTypes,
+  listMaterialsForArchetype,
+  materialColorLabel,
+  materialTypeLabel,
+  stepHasBlockingErrors,
+  switchArchetype,
+  type ArchetypeSpec,
+  type Catalog,
+  type ConfiguratorState,
+  type ValidationIssue,
+  type ValidationResult,
+  type WizardStepStatus,
+} from "../core";
+import {
   cmToDisplay,
   displayToCm,
   formatLengthCm,
@@ -17,14 +39,11 @@ interface ControlsProps {
   onChange: (updater: (draft: ConfiguratorState) => ConfiguratorState) => void;
 }
 
-const WIZARD_STEPS = [
-  { id: "arquetipo", title: "Arquetipo", hint: "Tipo de mueble a medida." },
-  { id: "dimensiones", title: "Dimensiones", hint: "Ancho, fondo y alturas." },
-  { id: "maletero", title: "Maletero", hint: "Compartimento superior." },
-  { id: "interior", title: "Interior", hint: "Repisas, cajones y holguras." },
-  { id: "materiales", title: "Materiales", hint: "Tableros y herrajes." },
-  { id: "resumen", title: "Resumen", hint: "Vista y comprobaciones." },
-] as const;
+const STATUS_LABEL: Record<WizardStepStatus, string> = {
+  ok: "Correcto",
+  warning: "Aviso",
+  error: "Error",
+};
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -237,65 +256,135 @@ function SectionTitle({ children, kicker }: { children: ReactNode; kicker?: stri
   );
 }
 
-function ArchetypeSection({ config, onChange }: Pick<ControlsProps, "config" | "onChange">) {
-  const setArchetype = (archetype: ConfiguratorState["archetype"]) => {
-    onChange((draft) => {
-      if (archetype === "custom_bench") {
-        return {
-          ...draft,
-          archetype,
-          dimensions: { ...draft.dimensions, heightRightCm: draft.dimensions.heightLeftCm },
-        };
-      }
-      return { ...draft, archetype };
-    });
-  };
+function IssueList({ issues, step }: { issues: ValidationIssue[]; step?: boolean }) {
+  if (issues.length === 0) return null;
+  return (
+    <ul className={`issues${step ? " step-issues" : ""}`} aria-live="polite">
+      {issues.map((issue, index) => (
+        <li
+          key={`${issue.code}-${issue.field ?? "general"}-${index}`}
+          className={`issue issue--${issue.severity}`}
+        >
+          <span className="issue__badge">{issue.severity === "error" ? "Error" : "Aviso"}</span>
+          <span>{issue.message}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ArchetypeSection({
+  catalog,
+  config,
+  archetype,
+  onChange,
+}: {
+  catalog: Catalog;
+  config: ConfiguratorState;
+  archetype: ArchetypeSpec;
+  onChange: ControlsProps["onChange"];
+}) {
+  const archetypes = listArchetypes(catalog);
+  const available = archetypes.length > 0 ? archetypes : activeArchetypes(catalog);
+  const limitedTypes = archetype.allowedMaterialTypeIds;
+  const limitedColors = archetype.allowedColorIds;
 
   return (
     <div className="stack">
       <div className="choice-grid" role="radiogroup" aria-label="Arquetipo de mueble">
-        {(["under_stairs_cabinet", "custom_bench"] as const).map((id) => {
-          const active = config.archetype === id;
+        {available.map((item) => {
+          const active = config.archetype === item.id;
+          const defaults = item.defaults;
+          const dimensions =
+            Math.abs(defaults.heightLeftCm - defaults.heightRightCm) > 0.01
+              ? `${formatNumber(defaults.widthCm)} × ${formatNumber(
+                  defaults.depthCm
+                )} × ${formatNumber(defaults.heightLeftCm)} / ${formatNumber(
+                  defaults.heightRightCm
+                )} cm`
+              : `${formatNumber(defaults.widthCm)} × ${formatNumber(
+                  defaults.depthCm
+                )} × ${formatNumber(defaults.heightLeftCm)} cm`;
           return (
-            <label key={id} className={`choice-card${active ? " choice-card--active" : ""}`}>
+            <label
+              key={item.id}
+              className={`choice-card${active ? " choice-card--active" : ""}`}
+            >
               <input
                 type="radio"
                 name="archetype"
-                value={id}
+                value={item.id}
                 checked={active}
-                onChange={() => setArchetype(id)}
+                onChange={() =>
+                  onChange((draft) => switchArchetype(draft, catalog, item.id))
+                }
               />
               <span className="choice-card__icon" aria-hidden="true">
-                {id === "under_stairs_cabinet" ? "◺" : "▭"}
+                {item.icon}
               </span>
               <span className="choice-card__body">
-                <strong>{ARCHETYPE_LABELS[id]}</strong>
+                <strong>{item.label}</strong>
                 <span>
-                  {id === "under_stairs_cabinet"
-                    ? "Aprovecha la pendiente con cubierta inclinada y frente escalonado."
-                    : "Mueble recto de altura uniforme para recibidor, cama o vestidor."}
+                  {item.description ||
+                    "Arquetipo parametrizable desde el módulo interno de Odoo."}
+                </span>
+                <span className="choice-card__meta">
+                  {dimensions} ·{" "}
+                  {item.geometry === "flat_bench" ? "Altura uniforme" : "Cubierta inclinada"}
                 </span>
               </span>
             </label>
           );
         })}
       </div>
+      <div className="archetype-actions">
+        <button
+          type="button"
+          className="btn btn--ghost btn--small"
+          onClick={() =>
+            onChange((draft) => applyArchetypeDefaults(draft, catalog, draft.archetype))
+          }
+        >
+          Cargar valores recomendados
+        </button>
+        <span className="note">
+          Límites: ancho {formatNumber(archetype.limits.minWidthCm)}–
+          {formatNumber(archetype.limits.maxWidthCm)} cm · fondo{" "}
+          {formatNumber(archetype.limits.minDepthCm)}–{formatNumber(archetype.limits.maxDepthCm)} cm
+          · alto {formatNumber(archetype.limits.minHeightCm)}–
+          {formatNumber(archetype.limits.maxHeightCm)} cm
+        </span>
+      </div>
       <p className="note">
-        {config.archetype === "under_stairs_cabinet"
+        {archetype.geometry === "sloped_cabinet"
           ? "La cubierta sigue la pendiente entre la altura izquierda y la derecha. Los cajones se apilan bajo la zona más baja."
           : "El banco mantiene la misma altura en ambos lados; el interior puede llevar repisas o cajones."}
+        {(limitedTypes.length > 0 || limitedColors.length > 0) && (
+          <>
+            {" "}
+            Este arquetipo filtra los materiales disponibles
+            {limitedTypes.length > 0 ? " por tipo" : ""}
+            {limitedTypes.length > 0 && limitedColors.length > 0 ? " y" : ""}
+            {limitedColors.length > 0 ? " por color" : ""}.
+          </>
+        )}
       </p>
     </div>
   );
 }
 
-function DimensionsSection({ config, onChange }: Pick<ControlsProps, "config" | "onChange">) {
+function DimensionsSection({
+  config,
+  archetype,
+  onChange,
+}: Pick<ControlsProps, "config" | "onChange"> & { archetype: ArchetypeSpec }) {
   const { units, dimensions } = config;
-  const isBench = config.archetype === "custom_bench";
+  const isFlat = archetype.geometry === "flat_bench";
+  const { limits } = archetype;
   const setDimension = (key: keyof typeof dimensions, valueCm: number) => {
     onChange((draft) => {
       const nextDimensions = { ...draft.dimensions, [key]: valueCm };
-      if (isBench && (key === "heightLeftCm" || key === "heightRightCm")) {
+      if (isFlat && (key === "heightLeftCm" || key === "heightRightCm")) {
         nextDimensions.heightLeftCm = valueCm;
         nextDimensions.heightRightCm = valueCm;
       }
@@ -308,26 +397,26 @@ function DimensionsSection({ config, onChange }: Pick<ControlsProps, "config" | 
       <DimensionField
         label="Ancho total"
         valueCm={dimensions.widthCm}
-        minCm={40}
-        maxCm={400}
+        minCm={limits.minWidthCm}
+        maxCm={limits.maxWidthCm}
         units={units}
         onChange={(value) => setDimension("widthCm", value)}
       />
       <DimensionField
         label="Fondo"
         valueCm={dimensions.depthCm}
-        minCm={20}
-        maxCm={100}
+        minCm={limits.minDepthCm}
+        maxCm={limits.maxDepthCm}
         units={units}
         onChange={(value) => setDimension("depthCm", value)}
       />
-      {isBench ? (
+      {isFlat ? (
         <DimensionField
           label="Alto"
           hint="Misma altura en ambos lados"
           valueCm={dimensions.heightLeftCm}
-          minCm={30}
-          maxCm={300}
+          minCm={limits.minHeightCm}
+          maxCm={limits.maxHeightCm}
           units={units}
           onChange={(value) => setDimension("heightLeftCm", value)}
         />
@@ -336,8 +425,8 @@ function DimensionsSection({ config, onChange }: Pick<ControlsProps, "config" | 
           <DimensionField
             label="Alto lado izquierdo"
             valueCm={dimensions.heightLeftCm}
-            minCm={30}
-            maxCm={300}
+            minCm={limits.minHeightCm}
+            maxCm={limits.maxHeightCm}
             units={units}
             onChange={(value) => setDimension("heightLeftCm", value)}
           />
@@ -351,26 +440,31 @@ function DimensionsSection({ config, onChange }: Pick<ControlsProps, "config" | 
                   : "Sin pendiente"
             }
             valueCm={dimensions.heightRightCm}
-            minCm={30}
-            maxCm={300}
+            minCm={limits.minHeightCm}
+            maxCm={limits.maxHeightCm}
             units={units}
             onChange={(value) => setDimension("heightRightCm", value)}
           />
         </>
       )}
       <p className="note">
-        Medidas en {units === "cm" ? "centímetros" : "milímetros"}. La geometría interna trabaja en milímetros y los
-        frentes de cajón respetan la zona más baja de la cubierta.
+        Medidas en {units === "cm" ? "centímetros" : "milímetros"}. La geometría interna trabaja en
+        milímetros y los frentes de cajón respetan la zona más baja de la cubierta.
       </p>
     </div>
   );
 }
 
-function TopCompartmentSection({ config, onChange }: Pick<ControlsProps, "config" | "onChange">) {
+function TopCompartmentSection({
+  config,
+  archetype,
+  onChange,
+}: Pick<ControlsProps, "config" | "onChange"> & { archetype: ArchetypeSpec }) {
   const { topCompartment, units } = config;
+  const { limits } = archetype;
   const displayValue = cmToDisplay(topCompartment.heightCm, units);
-  const min = cmToDisplay(15, units);
-  const max = cmToDisplay(80, units);
+  const min = cmToDisplay(limits.minTopCompartmentHeightCm, units);
+  const max = cmToDisplay(limits.maxTopCompartmentHeightCm, units);
   const step = units === "mm" ? 10 : 1;
   const id = useId();
 
@@ -426,21 +520,28 @@ function TopCompartmentSection({ config, onChange }: Pick<ControlsProps, "config
           }
         />
         <div className="dim-field__scale" aria-hidden="true">
-          <span>{formatLengthCm(15, units)}</span>
-          <span>{formatLengthCm(80, units)}</span>
+          <span>{formatLengthCm(limits.minTopCompartmentHeightCm, units)}</span>
+          <span>{formatLengthCm(limits.maxTopCompartmentHeightCm, units)}</span>
         </div>
       </div>
       <p className="note">
-        El maletero ocupa la parte alta de la cuña. Si se queda sin hueco útil para el cuerpo inferior, la validación lo
-        marcará como error.
+        El maletero ocupa la parte alta de la cuña. Si se queda sin hueco útil para el cuerpo
+        inferior, la validación lo marcará como error.
       </p>
     </div>
   );
 }
 
-function InteriorSection({ config, catalog, onChange }: Pick<ControlsProps, "config" | "catalog" | "onChange">) {
+function InteriorSection({
+  config,
+  catalog,
+  archetype,
+  onChange,
+}: Pick<ControlsProps, "config" | "catalog" | "onChange"> & { archetype: ArchetypeSpec }) {
   const { interior, viewport } = config;
+  const { limits } = archetype;
   const hardware = catalog.hardware.find((h) => h.id === config.materials.hardwareId);
+  const gapRangeMax = Math.max(limits.minDrawerGapMm, limits.maxDrawerGapMm);
 
   return (
     <div className="stack">
@@ -448,8 +549,8 @@ function InteriorSection({ config, catalog, onChange }: Pick<ControlsProps, "con
         label="Repisas"
         hint="Balda horizontal en el cuerpo principal"
         value={interior.shelvesCount}
-        min={0}
-        max={12}
+        min={limits.minShelves}
+        max={limits.maxShelves}
         onChange={(value) =>
           onChange((draft) => ({ ...draft, interior: { ...draft.interior, shelvesCount: value } }))
         }
@@ -462,8 +563,8 @@ function InteriorSection({ config, catalog, onChange }: Pick<ControlsProps, "con
             : "Un kit de herraje por cajón"
         }
         value={interior.drawersCount}
-        min={0}
-        max={8}
+        min={limits.minDrawers}
+        max={limits.maxDrawers}
         onChange={(value) =>
           onChange((draft) => ({ ...draft, interior: { ...draft.interior, drawersCount: value } }))
         }
@@ -474,8 +575,8 @@ function InteriorSection({ config, catalog, onChange }: Pick<ControlsProps, "con
           <NumberInput
             id="drawer-gap"
             value={interior.drawerGapMm}
-            min={0}
-            max={50}
+            min={limits.minDrawerGapMm}
+            max={limits.maxDrawerGapMm}
             step={0.5}
             unitLabel="mm"
             onChange={(value) =>
@@ -487,10 +588,10 @@ function InteriorSection({ config, catalog, onChange }: Pick<ControlsProps, "con
           className="range"
           type="range"
           aria-label="Holgura entre frentes (deslizador)"
-          min={0}
-          max={20}
+          min={limits.minDrawerGapMm}
+          max={gapRangeMax}
           step={0.5}
-          value={clamp(interior.drawerGapMm, 0, 20)}
+          value={clamp(interior.drawerGapMm, limits.minDrawerGapMm, gapRangeMax)}
           onChange={(event) =>
             onChange((draft) => ({
               ...draft,
@@ -499,9 +600,9 @@ function InteriorSection({ config, catalog, onChange }: Pick<ControlsProps, "con
           }
         />
         <div className="dim-field__scale" aria-hidden="true">
-          <span>0 mm</span>
-          <span>Mínimo 3 mm</span>
-          <span>20 mm</span>
+          <span>{formatNumber(limits.minDrawerGapMm)} mm</span>
+          <span>Holgura entre frentes</span>
+          <span>{formatNumber(limits.maxDrawerGapMm)} mm</span>
         </div>
       </div>
 
@@ -528,8 +629,9 @@ function InteriorSection({ config, catalog, onChange }: Pick<ControlsProps, "con
         />
       </div>
       <p className="note">
-        Cada cajón consume un kit de herraje y la holgura se descuenta del ancho del frente. La validación bloquea
-        holguras inferiores a 3 mm o cajones que no caben bajo la cubierta.
+        Cada cajón consume un kit de herraje y la holgura se descuenta del ancho del frente. La
+        validación bloquea holguras fuera de {formatNumber(limits.minDrawerGapMm)}–
+        {formatNumber(limits.maxDrawerGapMm)} mm o cajones que no caben bajo la cubierta.
       </p>
     </div>
   );
@@ -538,91 +640,130 @@ function InteriorSection({ config, catalog, onChange }: Pick<ControlsProps, "con
 function MaterialsSection({
   catalog,
   config,
+  archetype,
   onChange,
-}: Pick<ControlsProps, "catalog" | "config" | "onChange">) {
+}: Pick<ControlsProps, "catalog" | "config" | "onChange"> & { archetype: ArchetypeSpec }) {
   const { currency } = catalog;
-  const primary = catalog.materials.find((m) => m.id === config.materials.primaryId);
-  const secondary = catalog.materials.find((m) => m.id === config.materials.secondaryId);
+  const primary = findMaterial(catalog, config.materials.primaryId);
+  const secondary = findMaterial(catalog, config.materials.secondaryId);
+  const allowedMaterials = listMaterialsForArchetype(catalog, archetype);
+  const allowedTypeLabels = archetype.allowedMaterialTypeIds.map(
+    (id) =>
+      listMaterialTypes(catalog).find((type) => type.id === id || type.code === id)?.label ?? id
+  );
+  const allowedColorLabels = archetype.allowedColorIds.map(
+    (id) =>
+      listMaterialColors(catalog).find((color) => color.id === id || color.code === id)?.label ?? id
+  );
 
   const renderMaterialGroup = (kind: "primaryId" | "secondaryId", legend: string, selectedId: string) => (
     <fieldset className="fieldset">
       <legend>{legend}</legend>
-      <div className="material-list" role="radiogroup" aria-label={legend}>
-        {catalog.materials.map((material) => {
-          const active = selectedId === material.id;
-          const hasTexture = material.hasTexture ?? Boolean(material.textureUrl);
-          const typeLabel = material.typeLabel ?? material.type;
-          const colorHex = material.colorHex.toUpperCase();
-          const boardSizes = listBoardSizes(material, catalog.pricing);
-          return (
-            <label
-              key={material.id}
-              className={`material-option${active ? " material-option--active" : ""}`}
-            >
-              <input
-                type="radio"
-                name={`material-${kind}`}
-                value={material.id}
-                checked={active}
-                onChange={() =>
-                  onChange((draft) => ({
-                    ...draft,
-                    materials: { ...draft.materials, [kind]: material.id },
-                  }))
-                }
-              />
-              <span
-                className="material-swatch"
-                role="img"
-                aria-label={`Color ${colorHex}${hasTexture ? " con textura" : ""}`}
-                title={`${colorHex}${hasTexture ? " · textura PBR" : ""}`}
-                data-color={colorHex}
-                data-texture={hasTexture ? "true" : "false"}
-                style={{
-                  backgroundColor: material.colorHex,
-                  ...(material.textureUrl
-                    ? { backgroundImage: `url("${material.textureUrl}")` }
-                    : {}),
-                }}
-              />
-              <span className="material-option__body">
-                <strong>{material.label}</strong>
-                <span className="material-option__meta">
-                  {typeLabel} · {material.thicknessMm} mm ·{" "}
-                  {formatMoney(material.pricePerM2Cents, currency)}/m² ·{" "}
-                  <span className="material-color-code" title={`Color PBR ${colorHex}`}>
-                    {colorHex}
+      {allowedMaterials.length === 0 ? (
+        <p className="issue issue--error">
+          <span className="issue__badge">Error</span>
+          <span>El arquetipo no tiene materiales permitidos con el catálogo actual.</span>
+        </p>
+      ) : (
+        <div className="material-list" role="radiogroup" aria-label={legend}>
+          {allowedMaterials.map((material) => {
+            const active = selectedId === material.id;
+            const hasTexture = material.hasTexture ?? Boolean(material.textureUrl);
+            const typeLabel = materialTypeLabel(catalog, material);
+            const colorLabel = materialColorLabel(catalog, material);
+            const colorHex = material.colorHex.toUpperCase();
+            const boardSizes = listBoardSizes(material, catalog.pricing);
+            return (
+              <label
+                key={material.id}
+                className={`material-option${active ? " material-option--active" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name={`material-${kind}`}
+                  value={material.id}
+                  checked={active}
+                  onChange={() =>
+                    onChange((draft) => ({
+                      ...draft,
+                      materials: { ...draft.materials, [kind]: material.id },
+                    }))
+                  }
+                />
+                <span
+                  className="material-swatch"
+                  role="img"
+                  aria-label={`Color ${colorLabel ? `${colorLabel} ` : ""}${colorHex}${
+                    hasTexture ? " con textura" : ""
+                  }`}
+                  title={`${colorLabel ? `${colorLabel} · ` : ""}${colorHex}${
+                    hasTexture ? " · textura PBR" : ""
+                  }`}
+                  data-color={colorHex}
+                  data-texture={hasTexture ? "true" : "false"}
+                  style={{
+                    backgroundColor: material.colorHex,
+                    ...(material.textureUrl
+                      ? { backgroundImage: `url("${material.textureUrl}")` }
+                      : {}),
+                  }}
+                />
+                <span className="material-option__body">
+                  <strong>{material.label}</strong>
+                  <span className="material-option__meta">
+                    {typeLabel} · {material.thicknessMm} mm ·{" "}
+                    {formatMoney(material.pricePerM2Cents, currency)}/m² ·{" "}
+                    <span className="material-color-code" title={`Color PBR ${colorHex}`}>
+                      {colorHex}
+                    </span>
+                    {colorLabel && <span className="material-badge">{colorLabel}</span>}
+                    {hasTexture && <span className="material-badge">Textura</span>}
                   </span>
-                  {hasTexture && <span className="material-badge">Textura</span>}
+                  {boardSizes.length > 0 && (
+                    <span className="material-option__board">
+                      {boardSizes.length === 1
+                        ? `Tablero ${boardSizes[0]!.widthMm} × ${boardSizes[0]!.heightMm} mm${
+                            boardSizes[0]!.lot ? ` · ${boardSizes[0]!.lot}` : ""
+                          }`
+                        : `Tableros disponibles: ${boardSizes
+                            .map(
+                              (size) =>
+                                `${size.label ? `${size.label} · ` : ""}${size.widthMm} × ${
+                                  size.heightMm
+                                } mm${size.lot ? ` (${size.lot})` : ""}`
+                            )
+                            .join(" | ")}`}
+                    </span>
+                  )}
                 </span>
-                {boardSizes.length > 0 && (
-                  <span className="material-option__board">
-                    {boardSizes.length === 1
-                      ? `Tablero ${boardSizes[0]!.widthMm} × ${boardSizes[0]!.heightMm} mm${
-                          boardSizes[0]!.lot ? ` · ${boardSizes[0]!.lot}` : ""
-                        }`
-                      : `Tableros disponibles: ${boardSizes
-                          .map(
-                            (size) =>
-                              `${size.label ? `${size.label} · ` : ""}${size.widthMm} × ${size.heightMm} mm${
-                                size.lot ? ` (${size.lot})` : ""
-                              }`
-                          )
-                          .join(" | ")}`}
-                  </span>
-                )}
-              </span>
-            </label>
-          );
-        })}
-      </div>
+              </label>
+            );
+          })}
+        </div>
+      )}
     </fieldset>
   );
 
   return (
     <div className="stack">
-      {renderMaterialGroup("primaryId", "Tablero principal (laterales, base, repisas)", config.materials.primaryId)}
-      {renderMaterialGroup("secondaryId", "Tablero secundario (cubierta y frentes)", config.materials.secondaryId)}
+      {(allowedTypeLabels.length > 0 || allowedColorLabels.length > 0) && (
+        <p className="note materials-filter-note" role="status">
+          Filtrado por arquetipo:{" "}
+          {allowedTypeLabels.length > 0 ? `tipos ${allowedTypeLabels.join(", ")}` : ""}
+          {allowedTypeLabels.length > 0 && allowedColorLabels.length > 0 ? " · " : ""}
+          {allowedColorLabels.length > 0 ? `colores ${allowedColorLabels.join(", ")}` : ""}.
+        </p>
+      )}
+      {renderMaterialGroup(
+        "primaryId",
+        "Tablero principal (laterales, base, repisas)",
+        config.materials.primaryId
+      )}
+      {renderMaterialGroup(
+        "secondaryId",
+        "Tablero secundario (cubierta y frentes)",
+        config.materials.secondaryId
+      )}
       <fieldset className="fieldset">
         <legend>Herraje de cajones</legend>
         <div className="material-list" role="radiogroup" aria-label="Herraje de cajones">
@@ -653,7 +794,8 @@ function MaterialsSection({
                 <span className="material-option__body">
                   <strong>{item.label}</strong>
                   <span className="material-option__meta">
-                    {formatMoney(item.unitPriceCents, currency)} / kit · {formatNumber(item.weightKg, 2)} kg
+                    {formatMoney(item.unitPriceCents, currency)} / kit ·{" "}
+                    {formatNumber(item.weightKg, 2)} kg
                   </span>
                 </span>
               </label>
@@ -724,35 +866,39 @@ function IssuesList({ validation }: { validation: ValidationResult }) {
       </p>
     );
   }
-  return (
-    <ul className="issues" aria-live="polite">
-      {validation.issues.map((issue, index) => (
-        <li key={`${issue.code}-${issue.field ?? "general"}-${index}`} className={`issue issue--${issue.severity}`}>
-          <span className="issue__badge">{issue.severity === "error" ? "Error" : "Aviso"}</span>
-          <span>{issue.message}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  return <IssueList issues={validation.issues} />;
 }
 
 function ReviewSection({
+  catalog,
   config,
+  archetype,
   validation,
   onChange,
-}: Pick<ControlsProps, "config" | "validation" | "onChange">) {
+  onGoToStep,
+}: Pick<ControlsProps, "catalog" | "config" | "validation" | "onChange"> & {
+  archetype: ArchetypeSpec;
+  onGoToStep: (index: number) => void;
+}) {
   const { dimensions, interior } = config;
+  const statuses = getStepStatuses(validation);
+  const primary = findMaterial(catalog, config.materials.primaryId);
+  const secondary = findMaterial(catalog, config.materials.secondaryId);
+  const hardware = catalog.hardware.find((item) => item.id === config.materials.hardwareId);
+  const stepCount = WIZARD_STEPS.length;
+
   return (
     <div className="stack">
       <dl className="quick-facts">
         <div>
           <dt>Arquetipo</dt>
-          <dd>{ARCHETYPE_LABELS[config.archetype]}</dd>
+          <dd>{archetype.label}</dd>
         </div>
         <div>
           <dt>Medidas</dt>
           <dd>
-            {formatLengthCm(dimensions.widthCm, config.units)} × {formatLengthCm(dimensions.depthCm, config.units)} ×{" "}
+            {formatLengthCm(dimensions.widthCm, config.units)} ×{" "}
+            {formatLengthCm(dimensions.depthCm, config.units)} ×{" "}
             {formatLengthCm(dimensions.heightLeftCm, config.units)}
             {dimensions.heightLeftCm !== dimensions.heightRightCm
               ? ` / ${formatLengthCm(dimensions.heightRightCm, config.units)}`
@@ -767,17 +913,59 @@ function ReviewSection({
         </div>
         <div>
           <dt>Maletero</dt>
-          <dd>{config.topCompartment.enabled ? `Sí (${config.topCompartment.heightCm} cm)` : "No"}</dd>
+          <dd>
+            {config.topCompartment.enabled
+              ? `Sí (${formatLengthCm(config.topCompartment.heightCm, config.units)})`
+              : "No"}
+          </dd>
+        </div>
+        <div className="quick-facts__wide">
+          <dt>Materiales</dt>
+          <dd>
+            {primary?.label ?? config.materials.primaryId} ·{" "}
+            {secondary?.label ?? config.materials.secondaryId} ·{" "}
+            {hardware?.label ?? config.materials.hardwareId}
+          </dd>
         </div>
       </dl>
+
+      <div className="review-steps" aria-label="Estado de los pasos">
+        {WIZARD_STEPS.map((item, index) => {
+          const status = statuses[item.id];
+          const issues = getStepIssues(validation, item.id);
+          return (
+            <div key={item.id} className={`review-step review-step--${status}`}>
+              <span className="review-step__num" aria-hidden="true">
+                {index + 1}
+              </span>
+              <span className="review-step__title">{item.title}</span>
+              <span className="review-step__status">
+                {STATUS_LABEL[status]}
+                {issues.length > 1 ? ` (${issues.length})` : ""}
+              </span>
+              {index < stepCount - 1 && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small"
+                  onClick={() => onGoToStep(index)}
+                  aria-label={`Ir al paso ${index + 1}: ${item.title}`}
+                >
+                  Ir al paso
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
       <ViewSection config={config} onChange={onChange} />
       <div className="issues-block">
         <h3>Comprobaciones</h3>
         <IssuesList validation={validation} />
       </div>
       <p className="note">
-        Pulsa <strong>Añadir al carrito</strong> en la barra inferior. El servidor recalcula el despiece, el peso y el
-        precio con el catálogo de Odoo antes de crear la línea del pedido.
+        Pulsa <strong>Añadir al carrito</strong> en la barra inferior. El servidor recalcula el
+        despiece, el peso y el precio con el catálogo de Odoo antes de crear la línea del pedido.
       </p>
     </div>
   );
@@ -786,6 +974,10 @@ function ReviewSection({
 export function Controls({ catalog, config, validation, onChange }: ControlsProps) {
   const mode = config.viewport.mode;
   const stepIndex = clamp(config.viewport.stepIndex, 0, WIZARD_STEPS.length - 1);
+  const archetype =
+    findArchetype(catalog, config.archetype, { includeInactive: true }) ??
+    activeArchetypes(catalog)[0]!;
+  const statuses = getStepStatuses(validation);
 
   const setStep = (index: number) => {
     const next = clamp(index, 0, WIZARD_STEPS.length - 1);
@@ -797,23 +989,38 @@ export function Controls({ catalog, config, validation, onChange }: ControlsProp
       <div className="controls-body">
         <div className="expert-section">
           <SectionTitle kicker="01">Arquetipo</SectionTitle>
-          <ArchetypeSection config={config} onChange={onChange} />
+          <ArchetypeSection catalog={catalog} config={config} archetype={archetype} onChange={onChange} />
+          <IssueList issues={getStepIssues(validation, "arquetipo")} step />
         </div>
         <div className="expert-section">
           <SectionTitle kicker="02">Dimensiones</SectionTitle>
-          <DimensionsSection config={config} onChange={onChange} />
+          <DimensionsSection config={config} archetype={archetype} onChange={onChange} />
+          <IssueList issues={getStepIssues(validation, "dimensiones")} step />
         </div>
         <div className="expert-section">
           <SectionTitle kicker="03">Maletero superior</SectionTitle>
-          <TopCompartmentSection config={config} onChange={onChange} />
+          <TopCompartmentSection config={config} archetype={archetype} onChange={onChange} />
+          <IssueList issues={getStepIssues(validation, "maletero")} step />
         </div>
         <div className="expert-section">
           <SectionTitle kicker="04">Interior</SectionTitle>
-          <InteriorSection config={config} catalog={catalog} onChange={onChange} />
+          <InteriorSection
+            config={config}
+            catalog={catalog}
+            archetype={archetype}
+            onChange={onChange}
+          />
+          <IssueList issues={getStepIssues(validation, "interior")} step />
         </div>
         <div className="expert-section">
           <SectionTitle kicker="05">Materiales y herrajes</SectionTitle>
-          <MaterialsSection catalog={catalog} config={config} onChange={onChange} />
+          <MaterialsSection
+            catalog={catalog}
+            config={config}
+            archetype={archetype}
+            onChange={onChange}
+          />
+          <IssueList issues={getStepIssues(validation, "materiales")} step />
         </div>
         <div className="expert-section">
           <SectionTitle kicker="06">Vista y comprobaciones</SectionTitle>
@@ -826,35 +1033,77 @@ export function Controls({ catalog, config, validation, onChange }: ControlsProp
     );
   }
 
-  const step = WIZARD_STEPS[stepIndex];
+  const step = WIZARD_STEPS[stepIndex]!;
+  const currentIssues = getStepIssues(validation, step.id);
+  const blocked = stepIndex < WIZARD_STEPS.length - 1 && stepHasBlockingErrors(validation, step.id);
+
   return (
     <div className="controls-body">
       <nav className="step-dots" aria-label="Pasos del asistente">
-        {WIZARD_STEPS.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`step-dot${index === stepIndex ? " step-dot--active" : ""}${
-              index < stepIndex ? " step-dot--done" : ""
-            }`}
-            aria-current={index === stepIndex ? "step" : undefined}
-            aria-label={`Paso ${index + 1}: ${item.title}`}
-            onClick={() => setStep(index)}
-          >
-            {index + 1}
-          </button>
-        ))}
+        {WIZARD_STEPS.map((item, index) => {
+          const status = statuses[item.id];
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`step-dot${index === stepIndex ? " step-dot--active" : ""}${
+                index < stepIndex ? " step-dot--done" : ""
+              } step-dot--${status}`}
+              data-status={status}
+              title={`${item.title}: ${STATUS_LABEL[status]}`}
+              aria-current={index === stepIndex ? "step" : undefined}
+              aria-label={`Paso ${index + 1}: ${item.title}`}
+              onClick={() => setStep(index)}
+            >
+              {index + 1}
+            </button>
+          );
+        })}
       </nav>
-      <SectionTitle kicker={`Paso ${stepIndex + 1} de ${WIZARD_STEPS.length}`}>{step.title}</SectionTitle>
+      <SectionTitle kicker={`Paso ${stepIndex + 1} de ${WIZARD_STEPS.length}`}>
+        {step.title}
+      </SectionTitle>
       <p className="section-hint">{step.hint}</p>
       <div className="wizard-step">
-        {stepIndex === 0 && <ArchetypeSection config={config} onChange={onChange} />}
-        {stepIndex === 1 && <DimensionsSection config={config} onChange={onChange} />}
-        {stepIndex === 2 && <TopCompartmentSection config={config} onChange={onChange} />}
-        {stepIndex === 3 && <InteriorSection config={config} catalog={catalog} onChange={onChange} />}
-        {stepIndex === 4 && <MaterialsSection catalog={catalog} config={config} onChange={onChange} />}
+        {stepIndex === 0 && (
+          <ArchetypeSection catalog={catalog} config={config} archetype={archetype} onChange={onChange} />
+        )}
+        {stepIndex === 1 && (
+          <DimensionsSection config={config} archetype={archetype} onChange={onChange} />
+        )}
+        {stepIndex === 2 && (
+          <TopCompartmentSection config={config} archetype={archetype} onChange={onChange} />
+        )}
+        {stepIndex === 3 && (
+          <InteriorSection
+            config={config}
+            catalog={catalog}
+            archetype={archetype}
+            onChange={onChange}
+          />
+        )}
+        {stepIndex === 4 && (
+          <MaterialsSection
+            catalog={catalog}
+            config={config}
+            archetype={archetype}
+            onChange={onChange}
+          />
+        )}
         {stepIndex === 5 && (
-          <ReviewSection config={config} validation={validation} onChange={onChange} />
+          <ReviewSection
+            catalog={catalog}
+            config={config}
+            archetype={archetype}
+            validation={validation}
+            onChange={onChange}
+            onGoToStep={setStep}
+          />
+        )}
+        {stepIndex < 5 && currentIssues.length > 0 && (
+          <div className="step-issues-block">
+            <IssueList issues={currentIssues} step />
+          </div>
         )}
       </div>
       <div className="wizard-nav">
@@ -867,7 +1116,13 @@ export function Controls({ catalog, config, validation, onChange }: ControlsProp
           ← Anterior
         </button>
         {stepIndex < WIZARD_STEPS.length - 1 ? (
-          <button type="button" className="btn btn--primary" onClick={() => setStep(stepIndex + 1)}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => setStep(stepIndex + 1)}
+            disabled={blocked}
+            title={blocked ? "Corrige los errores de este paso para continuar" : undefined}
+          >
             Siguiente →
           </button>
         ) : (

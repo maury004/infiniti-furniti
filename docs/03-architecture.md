@@ -50,11 +50,12 @@ Reglas duras:
 
 | Módulo | Responsabilidad |
 | --- | --- |
-| `schema.ts` | Tipos + esquemas Zod (estado, materiales, tableros, opciones de precio, tema), `schemaVersion` y migraciones. Validación de rangos de entrada. |
+| `schema.ts` | Tipos + esquemas Zod (estado, materiales, tipos de material, colores, arquetipos con defaults/límites/restricciones, tableros, opciones de precio, tema), `schemaVersion` y migraciones. Validación de rangos y coherencia de arquetipos. |
 | `theme.ts` | Utilidades deterministas de color/contraste WCAG y `buildThemeTokens(theme)`: deriva los tokens visuales (superficies, tinta, acento, estados, despiece y escena) desde el tema de Odoo. |
-| `catalog.ts` | Catálogo versionado: materiales (código, tipo, espesor, densidad, precio/m², PBR), tamaños/lotes de tablero por material (`boardSizes` con `listBoardSizes` y respaldo `boardWidthMm`/`boardHeightMm` o `2400 × 3050 mm` global), cantos, herrajes, margen y moneda. |
+| `catalog.ts` | Catálogo versionado: materiales (código, tipo, color, espesor, densidad, precio/m², PBR), tipos y colores de material, arquetipos de mueble con fallbacks integrados (`BUILT_IN_MATERIAL_TYPES`, `BUILT_IN_ARCHETYPES`), filtrado de materiales permitidos por arquetipo, tamaños/lotes de tablero por material (`boardSizes` con `listBoardSizes` y respaldo `boardWidthMm`/`boardHeightMm` o `2400 × 3050 mm` global), cantos, herrajes, margen y moneda. |
 | `geometry.ts` | Solver paramétrico: alturas izquierda/derecha, pendiente superior, columnas, repisas, cajones, maletero, holguras. Devuelve un `FurnitureModel` (paneles con tamaño, posición, rotación y veta; huecos; advertencias). |
-| `validation.ts` | Reglas de dominio: rangos, holgura mínima entre frentes `>= 3 mm`, gálibo bajo inclinación, colisiones. Errores bloqueantes vs advertencias. |
+| `validation.ts` | Reglas de dominio: rangos dinámicos del arquetipo, holgura mínima entre frentes `>= 3 mm`, gálibo bajo inclinación, colisiones, arquetipo desconocido y materiales no permitidos por tipo/color. Errores bloqueantes vs advertencias. |
+| `wizard.ts` | Asistente de 6 pasos: definición de pasos, cambio de arquetipo conservando medidas/interior ajustados a límites, carga de valores recomendados, normalización de estados frente al catálogo y clasificación de incidencias/estados por paso. |
 | `bom.ts` | Costes y peso + despiece: área/volumen/peso (`volumen × densidad + herrajes`), costo por material, cantos, herrajes, margen en centavos con redondeo único; piezas de corte (`CutPiece`) con material, espesor, dimensiones, veta y cantos. |
 | `nesting.ts` | Optimizador guillotina 2D: agrupación estricta por `(materialId, thicknessMm)`, `kerfMm`, veta, varias variantes/lotes de tablero por material (modo fijo + dinámico), coste por tablero explícito o derivado de `pricePerM2Cents`, reutilización de retazos y registro de remanentes; cartera determinista de 112 estrategias (orden × heurística × regla de corte) + búsqueda local determinista sobre el orden; objetivo por coste/desperdicio y desempate por `id`. |
 | `index.ts` | API pública del core. |
@@ -63,7 +64,7 @@ Contratos clave (orientativos, se ajustan con tests):
 
 ```ts
 interface FurnitureModel {
-  archetype: ArchetypeId;
+  archetype: ArchetypeId;        // string: código de infiniti.archetype (p. ej. "under_stairs_cabinet")
   boundsMm: { widthMm: number; depthMm: number; heightLeftMm: number; heightRightMm: number; heightMaxMm: number };
   panels: PanelBox[];            // tamaño, posición, rotación, material, veta, cantos
   openings: Opening[];           // cajones para animación y cotas
@@ -103,9 +104,10 @@ El mismo estado JSON + misma `catalogVersion` debe producir siempre el mismo mod
 
 ## UI (`src/ui/`)
 
-- Estado serializable en Zustand (`src/ui/store.ts`) con persistencia validada en `localStorage`; el estado importado/exportado sigue el esquema versionado y nunca restaura configuraciones inválidas.
+- Estado serializable en Zustand (`src/ui/store.ts`) con persistencia validada en `localStorage`; el estado persistido/importado se normaliza con `normalizeStateForCatalog` (arquetipo activo, límites, materiales, vista y paso) antes de validarlo y nunca restaura configuraciones inválidas.
 - Wizard de 6 pasos + toggle a modo experto: arquetipo, dimensiones, maletero, interior, materiales/herrajes, resumen. En modo experto todas las secciones y la vista están visibles.
-- Selectores de material con muestra de color PBR, código, espesor, precio/m² y tamaños/lotes de tablero disponibles (`listBoardSizes`).
+- Wizard mejorado (FIX-007): tarjetas de arquetipo dinámicas desde Odoo (icono, descripción, medidas recomendadas y geometría) con **Cargar valores recomendados**; límites de dimensión, maletero e interior tomados de `archetype.limits`; cambio de arquetipo conservando medidas e interior actuales ajustados a los nuevos límites; problemas inline por paso; puntos de paso con estado (`ok`/`warning`/`error`); **Siguiente** bloqueado solo por errores del paso actual; y Resumen con materiales, estado por paso y accesos **Ir al paso**.
+- Selectores de material con muestra de color PBR, código, tipo y color dinámicos desde Odoo (`materialTypeLabel`/`materialColorLabel`), espesor, precio/m², tamaños/lotes disponibles (`listBoardSizes`) y filtrado por tipos/colores permitidos por el arquetipo (`listMaterialsForArchetype`).
 - Tema visual (`src/ui/theme.ts`): `applyTheme` escribe las variables CSS derivadas del tema de Odoo en `<html>` antes de renderizar; `styles.css` solo contiene el fallback de Odoo 19 en `:root` y usa variables para superficies, texto, acento, estados, despiece y barra de carrito.
 - Barra inferior fija con precio orientativo sin impuestos y peso, y botón **Añadir al carrito** con `Idempotency-Key`, estados de carga/error/reintento y enlace `cartUrl`.
 - Visor 2D de despiece (`CutPlan2D`) con tableros, variante/lote elegido, retazos, aprovechamiento y piezas no colocadas.
@@ -132,14 +134,15 @@ Hono sobre Node >= 22, con la misma origen pública que la SPA:
 
 ## Pruebas y calidad
 
-- Vitest en `src/core/__tests__/` (53 tests) y `server/app.test.ts` (10 tests; 63 en total):
-  - catálogo/estado por defecto y rechazo de catálogos inválidos, incluida la validación de `boardSizes` y `listBoardSizes`;
-  - validación de rangos, holguras (`>= 3 mm`), materiales desconocidos, cajones bajo la inclinación y banco plano;
-  - geometría inclinada, maletero, gálibo de frentes y determinismo;
+- Vitest en `src/core/__tests__/` (76 tests) y `server/app.test.ts` (14 tests; 90 en total, 7 archivos):
+  - catálogo/estado por defecto y rechazo de catálogos inválidos, incluida la validación de `boardSizes` y `listBoardSizes`; arquetipos incoherentes, etiquetas dinámicas de tipo/color con respaldo, derivación de colores en catálogos antiguos, filtrado por tipo/color, arquetipos inactivos, estados por arquetipo con restricciones y fallbacks sin arquetipos/tipos/colores;
+  - validación de rangos dinámicos del arquetipo, holguras (`>= 3 mm`), materiales desconocidos o no permitidos por tipo/color, arquetipo desconocido, cajones bajo la inclinación y banco plano;
+  - geometría inclinada, maletero, gálibo de frentes, arquetipos dinámicos rectos y determinismo;
+  - asistente (`wizard.test.ts`): 6 pasos, cambio de arquetipo conservando medidas/interior, ajuste a límites/restricciones, valores recomendados conservando unidades/vista, normalización de estados obsoletos/válidos/arquetipo inactivo, clasificación de incidencias/estados por paso y bloqueo solo por errores;
   - peso/precio con casos conocidos y redondeo en centavos;
   - nesting: agrupación, kerf, veta bloqueada vs `allowGrainRotation`, retazos, piezas demasiado grandes, orden estable, elección/combinación de variantes de tablero por coste y desperdicio, coste explícito/derivado, búsqueda local que reduce tableros y ausencia de solapes/piezas duplicadas;
   - tema: normalización/mezcla de color, luminancia y ratio de contraste WCAG, `ensureContrast`, validación Zod de hex y pilas de fuentes, tokens AA para Odoo por defecto, tema personalizado, primario oscuro y primario claro, y determinismo;
-  - BFF: catálogo validado, `Idempotency-Key`, `Origin`, recálculo servidor + reenvío de cookie, configuración inválida sin llamar a Odoo y Odoo caído → 503; tema validado, fallback por caída y por payload inválido, y caché por TTL.
+  - BFF: catálogo validado (incluidos `materialTypes`, `colors`, `archetypes` y catálogos legados vacíos), `Idempotency-Key`, `Origin`, recálculo servidor + reenvío de cookie, configuración inválida sin llamar a Odoo, rechazo de materiales no permitidos por arquetipo, etiqueta de arquetipo del catálogo/dinámico en el nombre del pedido y Odoo caído → 503; tema validado, fallback por caída y por payload inválido, y caché por TTL.
 - Criterios funcionales en [`05-acceptance-criteria.md`](./05-acceptance-criteria.md).
 - Puerta de CI: `npm run typecheck && npm run test && npm run build && npm run server:build`.
 - Verificación de integración real (Docker Compose + Odoo 19): **completada y verificada** (catálogo, carrito, impuestos, `/shop/cart`, idempotencia); evidencia en [`07-despliegue-docker.md`](./07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
@@ -156,11 +159,11 @@ Hono sobre Node >= 22, con la misma origen pública que la SPA:
 
 ## Estado actual del repositorio
 
-- `src/core/`: esquemas Zod (incluidas variantes de tablero), catálogo, geometría, validación, BOM/costes con cantos por tipo, nesting guillotina con cartera de 112 estrategias + búsqueda local determinista y selección por coste/desperdicio entre variantes/lotes de tablero, y tests (63 en total).
+- `src/core/`: esquemas Zod (arquetipos, tipos/colores de material y variantes de tablero), catálogo dinámico con fallbacks, geometría, validación por límites/restricciones del arquetipo, asistente (`wizard.ts`), BOM/costes con cantos por tipo, nesting guillotina con cartera de 112 estrategias + búsqueda local determinista y selección por coste/desperdicio entre variantes/lotes de tablero, y tests (76 core + 14 BFF = 90).
 - `src/scene/FurnitureScene.tsx`: render R3F con paneles PBR, cotas, silueta humana y liberación de recursos.
-- `src/ui/`: store Zustand, App, workspace, controles wizard/experto, inspector, visor 2D de despiece, barra de carrito y `theme.ts` (variables CSS del tema Odoo).
+- `src/ui/`: store Zustand con normalización frente al catálogo, App, workspace, controles wizard/experto mejorados, inspector, visor 2D de despiece, barra de carrito y `theme.ts` (variables CSS del tema Odoo).
 - `src/integration/api.ts`: cliente HTTP tipado del BFF con validación Zod y errores uniformes (catálogo, tema y carrito).
-- `server/`: BFF Hono (`config.ts`, `app.ts`, `index.ts`, `odoo/client.ts`) con 10 tests; `server:build` genera un bundle ESM autocontenido.
-- `odoo/addons/infiniti_configurator/` (v1.4.0): addon Odoo 19 con modelos `infiniti.material`, `infiniti.board.size` (varios tamaños/lotes por material), `infiniti.edgeband`, `infiniti.hardware`, `infiniti.settings`, `infiniti.offcut`, `infiniti.configuration`; hook de semilla, API interna con token, vistas, accesos y migraciones versionadas.
+- `server/`: BFF Hono (`config.ts`, `app.ts`, `index.ts`, `odoo/client.ts`) con 14 tests; `server:build` genera un bundle ESM autocontenido.
+- `odoo/addons/infiniti_configurator/` (v1.5.0): addon Odoo 19 con modelos `infiniti.material`, `infiniti.material.type`, `infiniti.material.color`, `infiniti.archetype`, `infiniti.board.size` (varios tamaños/lotes por material), `infiniti.edgeband`, `infiniti.hardware`, `infiniti.settings`, `infiniti.offcut`, `infiniti.configuration`; hook de semilla, migración `19.0.1.5.0`, API interna con token que expone tipos/colores/arquetipos, vistas lista/formulario, accesos y menús **Configurador** solo para `base.group_system`.
 - Docker: `Dockerfile.web`, `Dockerfile.server`, `docker/nginx.conf`, `docker-compose.yml`, `.env.example` y `docs/07-despliegue-docker.md`.
-- **Integración verificada:** despliegue local activo en `http://localhost:8080/configurador/` con Odoo 19 real; catálogo 200 con 7 materiales, 15 variantes de tablero y cantos, carrito con pedido `S00001` (`278.01` + `41.70` = `319.71` y línea posterior `286.99` + `43.05` = `330.04` con cantos por tipo) e idempotencia comprobada. La BD nueva usa USD e impuesto del 15 % por defecto (configurable en Odoo). **Tema (FIX-004):** `/api/v1/theme` sirve la paleta y fuentes del Website activo (`odoo-theme-<sha1>`), con fallback al tema Odoo 19; cambiar el color primario en Odoo se refleja en `/configurador/` al recargar sin rebuild y mantiene contraste AA. **Tableros (FIX-005):** el addon v1.4.0 expone `boardSizes[]` por material; el optimizador elige o combina variantes/lotes por coste y desperdicio, y el despiece muestra la variante/lote elegido (capturas regeneradas, pedido `S00006`).
+- **Integración verificada:** despliegue local activo en `http://localhost:8080/configurador/` con Odoo 19 real; catálogo `odoo-20261224204210425648` (200, USD) con 7 materiales, 5 tipos de material, 7 colores, 2 arquetipos, 15 variantes de tablero y cantos, carrito con pedidos `S00001`…`S00007` e idempotencia comprobada. La BD nueva usa USD e impuesto del 15 % por defecto (configurable en Odoo). **Tema (FIX-004):** `/api/v1/theme` sirve la paleta y fuentes del Website activo (`odoo-theme-<sha1>`), con fallback al tema Odoo 19; cambiar el color primario en Odoo se refleja en `/configurador/` al recargar sin rebuild y mantiene contraste AA. **Tableros (FIX-005):** el addon expone `boardSizes[]` por material; el optimizador elige o combina variantes/lotes por coste y desperdicio, y el despiece muestra la variante/lote elegido. **Catálogo administrable (FIX-006):** arquetipos, tipos de material y colores se parametrizan en Odoo solo para administradores; el catálogo dinámico, la validación y el pedido usan esos datos, con fallbacks integrados para catálogos antiguos. **Asistente (FIX-007):** wizard de 6 pasos con estados por paso, bloqueo de **Siguiente** ante errores, límites dinámicos, filtrado de materiales, valores recomendados, resumen con accesos directos y capturas regeneradas (pedido `S00007`).
