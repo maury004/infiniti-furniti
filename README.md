@@ -14,12 +14,13 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`AGENTS.md`](./AGENTS.md) — reglas de arquitectura para agentes.
 - [`docs/01-prd.md`](./docs/01-prd.md) — PRD y arquetipos.
 - [`docs/02-domain-rules.md`](./docs/02-domain-rules.md) — reglas de geometría, peso, precio y despiece.
+- [`docs/manual-tecnico.md`](./docs/manual-tecnico.md) — **manual técnico de la aplicación**: credenciales de acceso a Odoo (`admin`/`admin` en integración), arquitectura, modelo de datos, API, fabricación, seguridad, operación, pruebas y capturas.
 - [`docs/03-architecture.md`](./docs/03-architecture.md) — arquitectura de capas, módulos, pruebas y estado.
 - [`docs/04-lookdev-spec.md`](./docs/04-lookdev-spec.md) — especificación visual PBR y 3D.
 - [`docs/05-acceptance-criteria.md`](./docs/05-acceptance-criteria.md) — criterios de aceptación.
 - [`docs/06-decision-arquitectura-odoo.md`](./docs/06-decision-arquitectura-odoo.md) — ADR-001: app independiente + BFF + Odoo.
 - [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
-- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-016`); FIX-008 a FIX-016 implementan la fabricación bajo demanda en Odoo.
+- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-017`); FIX-008 a FIX-016 implementan la fabricación bajo demanda en Odoo y FIX-017 queda propuesto para imagen de referencia del mueble.
 - [`docs/09-decisiones-fabricacion-odoo.md`](./docs/09-decisiones-fabricacion-odoo.md) — decisiones D-01 a D-13 (ADR-002) aplicadas en la fabricación bajo demanda (variantes, BOM, inventario, PDF histórico, centros, empleados y estados).
 - [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con capturas reales de la parametrización, despiece, carrito y móvil.
 - [`docs/guias/guia-administracion-catalogo-odoo.md`](./docs/guias/guia-administracion-catalogo-odoo.md) — guía de administración del catálogo en Odoo (arquetipos, tipos de material, colores, materiales, tableros y cantos) con capturas reales del menú **Configurador**.

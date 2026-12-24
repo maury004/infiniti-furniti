@@ -170,6 +170,7 @@ Addon Odoo 19 Community v1.0.0 dependiente de `infiniti_configurator`, `sale_man
 - [x] **5. Verificación en vivo:** `docker compose up` ejecutado contra Odoo 19 real, addon instalado/actualizado, pedido `S00001` creado con impuestos, `/shop/cart` e idempotencia comprobados. Ajustes aplicados para Odoo 19 (manifiesto, `models.Constraint`, API de carrito).
 - [ ] **6. Fase 2:** inventario de retazos en UI, GLB/USDZ, comparativa de dos muebles, rate limit/CSP de producción.
 - [x] **7. Fabricación bajo demanda (FIX-008 a FIX-016):** variantes/BOM, productos de inventario, despiece histórico en PDF, centros/operaciones por material, empleados, estados, consumos, retazos y entrega en Odoo 19 Community; verificado con Docker, E2E y guía con capturas. Listado en [`08-next-steps.md`](./08-next-steps.md) y decisiones aplicadas en [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md).
+- [ ] **8. FIX-017 (propuesto):** imagen de referencia del mueble a fabricar en el expediente/fabricación (ver [`08-next-steps.md`](./08-next-steps.md#fix-017--imagen-de-referencia-del-mueble-a-fabricar) y [`manual-tecnico.md`](./manual-tecnico.md#11-backlog-y-siguiente-iteración)).
 
 ## Estado actual del repositorio
 

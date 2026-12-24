@@ -44,3 +44,9 @@
 - [x] **FIX-014 — Consumos y cierre:** no se puede cerrar con operaciones pendientes; el cierre consume el BOM, ingresa el terminado en stock, crea retazos enlazados a la MO y deja el picking de entrega listo.
 - [x] **FIX-015 — Seguridad y calidad:** catálogo/configuración siguen solo `base.group_system`; grupos de producción con ACL de lectura; `npm run typecheck`, `npm test` (94/94), `npm run build`, `npm run server:build`, instalación/upgrade Odoo y E2E real en Docker en verde.
 - [x] **FIX-016 — Guía y capturas:** `docs/guias/guia-fabricacion-odoo.md` con 9 capturas reales en `docs/guias/img/fabricacion/` y regeneración con `npm run docs:screenshots:fabricacion` (crea datos de prueba y verifica el flujo completo; última ejecución: `S00015`, `WH/MO/00006` finalizada, 5 retazos).
+
+## FIX-017 - Imagen de referencia del mueble a fabricar (Propuesto)
+
+- [ ] El expediente de fabricación incluye una imagen de referencia del mueble configurado (render 3D/2D) adjunta a la configuración, al PDF histórico y/o a la orden de fabricación.
+- [ ] La imagen es inmutable en documentos/MOs existentes, no incluye precios/datos personales y tiene fallback documentado si WebGL no está disponible.
+- [ ] Pruebas core/BFF/Odoo y capturas/documentación actualizadas.
