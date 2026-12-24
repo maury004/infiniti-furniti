@@ -14,8 +14,19 @@
 | [FIX-005](#fix-005--varios-tamaños-de-tablero-por-material) | Varios tamaños de tablero por material | Odoo / Core / UI | Alta | Hecho |
 | [FIX-006](#fix-006--módulo-interno-de-odoo-para-parametrizar-arquetipos-tipos-de-material-y-colores) | Módulo interno de Odoo (solo administradores) para parametrizar arquetipos, tipos de material y colores | Odoo / Core / BFF / UI | Alta | Hecho |
 | [FIX-007](#fix-007--mejorar-el-asistente-de-parametrización-de-6-pasos) | Mejorar el asistente de parametrización de 6 pasos | Core / UI / Docs | Alta | Hecho |
+| [FIX-008](#fix-008--productos-de-inventario-vinculados-al-catálogo) | Productos de inventario vinculados al catálogo | Odoo / Inventario / Catálogo | Alta | Propuesto |
+| [FIX-009](#fix-009--variantes-fabricables-lista-de-materiales-y-plan-de-fabricación) | Variantes fabricables, lista de materiales y plan de fabricación | Core / BFF / Odoo / MRP | Alta | Propuesto |
+| [FIX-010](#fix-010--despiece-versionado-y-copia-pdf-inmutable-adjunta-a-la-fabricación) | Despiece versionado y copia PDF inmutable adjunta a la fabricación | Odoo / MRP / Docs | Alta | Propuesto |
+| [FIX-011](#fix-011--venta-confirmada-a-orden-de-fabricación-y-disponibilidad-de-materiales) | Venta confirmada a orden de fabricación y disponibilidad de materiales | Odoo / Ventas / Stock / MRP | Alta | Propuesto |
+| [FIX-012](#fix-012--centros-de-trabajo-operaciones-y-ruteo-por-tipo-de-material) | Centros de trabajo, operaciones y ruteo por tipo de material | Odoo / MRP / Catálogo | Alta | Propuesto |
+| [FIX-013](#fix-013--empleado-responsable-estados-de-negocio-y-avance-de-órdenes-de-trabajo) | Empleado responsable, estados de negocio y avance de órdenes de trabajo | Odoo / MRP / HR | Alta | Propuesto |
+| [FIX-014](#fix-014--consumos-cierre-de-fabricación-inventario-terminado-y-entrega-trazable) | Consumos, cierre de fabricación, inventario terminado y entrega trazable | Odoo / Stock / MRP / Ventas | Alta | Propuesto |
+| [FIX-015](#fix-015--seguridad-grupos-migraciones-y-pruebas-e2e-del-flujo-de-fabricación) | Seguridad, grupos, migraciones y pruebas E2E del flujo de fabricación | Odoo / Seguridad / QA | Alta | Propuesto |
+| [FIX-016](#fix-016--guía-de-fabricación-bajo-demanda-y-capturas-reales-en-odoo) | Guía de fabricación bajo demanda y capturas reales en Odoo | Docs / E2E | Media | Propuesto |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
+
+> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **propuestos** y condicionados por las decisiones abiertas D-01 a D-13 documentadas en [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). No iniciar la implementación de un fix hasta resolver las decisiones que lo bloquean.
 
 ---
 
@@ -342,7 +353,288 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 ---
 
+## FIX-008 — Productos de inventario vinculados al catálogo
+
+**Estado:** Propuesto (siguiente versión). **Decisiones previas:** D-01, D-03, D-04, D-11, D-12. **Depende de:** —.
+
+**Objetivo:** que cada material, canto y herraje del catálogo del configurador esté vinculado a un producto almacenable de Odoo con unidad de medida, coste y existencias, sin duplicar precios ni exponer costes al navegador.
+
+**Alcance propuesto:**
+
+- **Odoo / inventario:**
+  - Añadir `product_id` (M2O `product.product`, `ondelete="restrict"` o `set null` si no hay stock) a `infiniti.material`, `infiniti.edgeband` y `infiniti.hardware`; si D-03 elige tablero por unidad, vincular también las variantes de tablero (`infiniti.board.size`).
+  - Alta/vinculación idempotente en `post_init_hook` y migración de actualización desde v1.5.0: productos `is_storable`, referencia interna desde el código del catálogo, categoría de inventario, UoM (`m²`, `m`, `ud` según D-03) y coste (`standard_price`) según D-04.
+  - Constraint de unicidad para no crear productos duplicados; marcar/archivar productos cuando el registro de catálogo quede inactivo sin borrar histórico; permitir al administrador sustituir el producto enlazado.
+  - Vistas de administración del **Configurador** con columna/enlace al producto y botón **Abrir producto**; sin conceder acceso a usuarios de tienda.
+- **Core / BFF:**
+  - Mantener los precios de venta del catálogo tal como los calcula hoy `src/core/`; no enviar costes, existencias ni identificadores internos de coste al navegador.
+  - Si el snapshot de fabricación (FIX-009) necesita la referencia de producto/UoM, añadirla al contrato interno sin romper `POST /api/v1/cart` ni la idempotencia.
+- **Pruebas y documentación:** tests de enlace/actualización de coste y no duplicación (RPC contra Odoo real), migración idempotente, actualización de `docs/06`, `docs/07` y guía de administración.
+
+**Criterios de aceptación:**
+
+- [ ] Los materiales, cantos y herrajes del catálogo (semilla y nuevos) tienen producto de inventario almacenable o una vinculación manual explícita.
+- [ ] El alta/actualización no duplica productos y conserva enlaces existentes.
+- [ ] Las existencias y el coste se consultan en Odoo; el navegador sigue sin recibir precios de coste ni credenciales.
+- [ ] Existen pruebas de regresión del catálogo/carrito y de la migración desde la versión anterior.
+
+**Archivos previstos:** modelos de catálogo del addon, nuevo addon o extensión según D-12, `hooks.py`, migración, vistas, `security/`, `docker-compose.yml`, `docs/`.
+
+---
+
+## FIX-009 — Variantes fabricables, lista de materiales y plan de fabricación
+
+**Estado:** Propuesto. **Decisiones previas:** D-01, D-02, D-03, D-04, D-06, D-12. **Depende de:** FIX-008.
+
+**Objetivo:** convertir cada configuración vendible en un producto/variante almacenable con una lista de materiales (BOM) determinista y un snapshot de ingeniería reutilizable, de modo que la misma configuración JSON produzca siempre la misma variante, el mismo BOM y el mismo plan de fabricación.
+
+**Alcance propuesto:**
+
+- **Core (TS puro, sin React/DOM/Three):**
+  - Nuevo módulo de plan de fabricación, por ejemplo `src/core/manufacturing.ts`: a partir del estado validado, el catálogo y el plan de corte (`solveGeometry` + `buildBom` + `optimizeFurnitureCuts`), derivar de forma determinista los componentes por UoM (tableros/material en m² o tableros, canto en m, herraje en ud), los tipos de material presentes, las piezas y un hash canónico del snapshot.
+  - Tests unitarios de determinismo, orden estable, redondeos de UoM y rechazo de configuraciones sin despiece válido.
+- **BFF:**
+  - En `POST /api/v1/cart`, tras validar y recalcular, construir el snapshot de fabricación (D-06) y enviarlo a Odoo junto con la configuración; conservar la idempotencia por `Idempotency-Key`/`config_uuid` y el precio autoritativo del servidor.
+  - Serialización/validación Zod del snapshot y manejo de errores uniforme si el catálogo no permite generar BOM.
+- **Odoo / MRP:**
+  - Plantilla de mueble configurado almacenable con ruta **Fabricar** y variante por configuración única (hash) según D-02, oculta de la tienda pública y con código/nombre legibles.
+  - BOM específico de la variante (`mrp.bom` + líneas de componentes enlazadas a los productos de FIX-008) generado desde el snapshot; no crear BOM/línea si el despiece no es válido.
+  - Campos en `infiniti.configuration`: snapshot de fabricación JSON, hash, versión, variante/producto y BOM; reutilización de variante/BOM para configuraciones idénticas.
+  - Configuración administrable de categoría/ruta/atributo técnico y migración de configuraciones existentes.
+- **Pruebas y documentación:** tests core/BFF/Odoo (misma configuración → misma variante/BOM; configuración distinta → otra; carrito idempotente), actualización de `docs/02`, `docs/06`, `docs/07` y `docs/09` (marcar decisiones aceptadas).
+
+**Criterios de aceptación:**
+
+- [ ] Toda configuración fabricable tiene snapshot, producto/variante y BOM vinculados; una configuración inválida no los crea.
+- [ ] El mismo estado JSON y catálogo produce siempre el mismo hash, variante, BOM y componentes.
+- [ ] La variante es almacenable, tiene ruta de fabricación y el BOM enlaza los productos de inventario correctos con UoM y cantidades.
+- [ ] El precio de la línea sigue viniendo del recálculo del BFF; el navegador no fija precios ni conoce el coste interno.
+
+**Archivos previstos:** `src/core/manufacturing.ts`, `src/core/__tests__/manufacturing.test.ts`, `src/core/index.ts`, `src/core/schema.ts`, `server/app.ts`, `server/app.test.ts`, `server/odoo/client.ts`, modelos/vistas/migraciones del addon, `docs/`.
+
+---
+
+## FIX-010 — Despiece versionado y copia PDF inmutable adjunta a la fabricación
+
+**Estado:** Propuesto. **Decisiones previas:** D-01, D-06, D-07, D-12. **Depende de:** FIX-009.
+
+**Objetivo:** conservar una versión histórica e inmutable del despiece de cada configuración y adjuntar una copia PDF consultable a la orden de fabricación, de forma que cambios posteriores del catálogo, del estado o de la configuración no alteren el documento de una fabricación ya creada.
+
+**Alcance propuesto:**
+
+- **Odoo / documento histórico:**
+  - Modelo de documento/versión de despiece (`infiniti.despiece.document` o equivalente) con: configuración, variante, versión, snapshot JSON canónico, hash SHA-256, binario PDF, fecha/autor, estado y unicidad por configuración+versión.
+  - Generación de PDF con informe QWeb de Odoo desde el snapshot (D-07): piezas con dimensiones/espesor/veta, material, cantos, herrajes, resumen y layout de tableros, versión, fecha, hash y datos de pedido/configuración; sin precios ni datos personales.
+  - Adjunto `ir.attachment` en la orden de fabricación al recuperar el despiece, con botón **Despiece** en la MO y campos de trazabilidad (`infiniti_despiece_document_id`, versión, hash).
+  - Inmutabilidad: no sobrescribir el JSON/PDF ni el adjunto histórico; bloquear escritura/borrado desde la UI con reglas/override y verificar hash; versiones nuevas solo bajo acción explícita y nunca reemplazan el adjunto de una MO existente.
+- **Vínculo con fabricación:** recuperar el despiece correspondiente a la variante/configuración al crear la MO o al adjuntarlo; si falta, error claro o marca visible según D-05/D-06.
+- **Pruebas y documentación:** tests de creación/consulta, hash estable, inmutabilidad tras cambio de catálogo, permisos de lectura y PDF generado; documentar el procedimiento y limitaciones de custodia (un administrador de BD puede alterar archivos).
+
+**Criterios de aceptación:**
+
+- [ ] RF-01: toda variante fabricable tiene despiece asociado y documento histórico.
+- [ ] RF-02: el despiece se consulta desde la orden de fabricación (botón/adjunto) con su versión y hash.
+- [ ] RF-03: al generar la fabricación se recupera el despiece correspondiente.
+- [ ] RF-04: se adjunta una copia PDF legible al vínculo de fabricación.
+- [ ] RF-05: cambiar el original/catálogo después no modifica la copia ni el hash histórico.
+
+**Archivos previstos:** modelos/vistas/informes QWeb del addon, `security/`, migración, `controllers/` internos si aplica, tests, `docs/`.
+
+---
+
+## FIX-011 — Venta confirmada a orden de fabricación y disponibilidad de materiales
+
+**Estado:** Propuesto. **Decisiones previas:** D-05, D-06, D-07, D-09, D-13. **Depende de:** FIX-008, FIX-009, FIX-010.
+
+**Objetivo:** que al confirmar un pedido de un mueble configurable se cree automáticamente su orden de fabricación mediante la ruta configurada, con la BOM, la variante y el despiece histórico adjuntos, y que la disponibilidad de materiales sea visible antes de lanzar la fabricación.
+
+**Alcance propuesto:**
+
+- **Odoo / rutas y pedido:**
+  - Activar en el producto/variante la ruta estándar MTO + Manufactura (D-05) con el BOM de FIX-009; declarar dependencias `sale_management`, `sale_stock`, `sale_mrp`, `stock`, `mrp` y verificar el flujo de almacén estándar.
+  - Al confirmar el pedido, crear la MO vinculada al pedido/línea/configuración (usar el vínculo nativo de `sale_mrp` o campo propio si hace falta) y adjuntar el despiece de FIX-010; evitar duplicados por idempotencia/regla estándar.
+  - Definir comportamiento ante falta de despiece/BOM o configuración no fabricable (bloqueo con mensaje claro o marca, según D-05); validar que la cantidad de la MO coincide con la línea.
+  - Mostrar disponibilidad de componentes con los campos estándar de MRP (`reservation_state`, `components_availability_state`, componentes faltantes); no generar compras automáticas salvo decisión expresa.
+- **Administración:** campos/menús para configurar ruta/almacén/producto configurable; vistas de pedido con acceso a configuración, despiece y MO; política de cancelación del pedido frente a la MO.
+- **Pruebas y documentación:** E2E pedido → MO con BOM y despiece; pedido sin despiece; disponibilidad con y sin stock; actualización de `docs/06`, `docs/07` y `docs/09`.
+
+**Criterios de aceptación:**
+
+- [ ] Confirmar un pedido con variante fabricable crea exactamente una MO vinculada mediante la ruta configurada.
+- [ ] La MO recupera la BOM de la variante y tiene adjunta la copia histórica del despiece.
+- [ ] La falta de materiales se refleja como no disponibilidad/aviso sin fijar precios desde el navegador.
+- [ ] Cancelar el pedido sigue una política definida y no deja MO huérfanas bloqueando stock.
+
+**Archivos previstos:** manifiesto/dependencias, `docker-compose.yml` (`-i` módulos), modelos/vistas de pedido-MO, datos de rutas, tests, `docs/`.
+
+---
+
+## FIX-012 — Centros de trabajo, operaciones y ruteo por tipo de material
+
+**Estado:** Propuesto. **Decisiones previas:** D-08, D-02, D-03, D-05. **Depende de:** FIX-009 (y FIX-008).
+
+**Objetivo:** disponer de centros de trabajo configurables y generar las operaciones/órdenes de trabajo de cada fabricación según los tipos de material presentes en el despiece, permitiendo que una MO involucre varios centros y consultar trabajos por centro.
+
+**Alcance propuesto:**
+
+- **Centros de trabajo:** datos semilla idempotentes por empresa con los 6 centros propuestos: **Producción Melamina**, **Producción MDF**, **Producción Madera**, **Producción Metal**, **Ensamblaje** y **Acabados** (código, secuencia, calendario/capacidad estándar, coste/hora si aplica).
+- **Mapeo tipo de material → operación:** modelo/campos configurables en `infiniti.material.type` (o modelo de reglas si se decide así en D-08) con centro, nombre de operación, secuencia y duración estimada; vistas de administración en el **Configurador** o en **Manufactura** según D-08; sin acceso de usuarios de tienda.
+- **Generación de operaciones:** al construir el BOM de la variante, añadir operaciones estándar `mrp.routing.workcenter` para cada tipo de material usado en el despiece + Ensamblaje y Acabados/Canteado según reglas acordadas; Odoo crea las `mrp.workorder` por centro. Una MO puede tener varias workorders en centros distintos; conservar secuencia y vínculo operación-fabricación.
+- **Consultas:** vistas/filtros de workorders pendientes y en ejecución por centro, agrupación por centro y estado, indicador de avance de la MO; puntos de menú/acciones estándar de MRP.
+- **Pruebas y documentación:** ejemplo escritorio (melamina + canto → Melamina + Ensamblaje + Acabados), mueble con MDF/madera/metal → varios centros, cambio de mapeo en catálogo no altera MO históricas; documentar en `docs/02`, `docs/09` y guía.
+
+**Criterios de aceptación:**
+
+- [ ] RF-07: el tipo de material requerido se identifica en el despiece/BOM y determina el centro/operación.
+- [ ] RF-08: las operaciones se dirigen al centro de trabajo correspondiente.
+- [ ] RF-09: una misma MO puede tener workorders en varios centros.
+- [ ] RF-10/RF-11: se consultan trabajos pendientes/en ejecución por centro y se conserva la relación operación → fabricación.
+- [ ] Las operaciones se generan de forma determinista solo para los materiales presentes y los centros son configurables por administradores.
+
+**Archivos previstos:** datos semilla de `mrp.workcenter`, modelos/vistas del mapeo, extensión de BOM/operaciones, `security/`, migración, tests, `docs/`.
+
+---
+
+## FIX-013 — Empleado responsable, estados de negocio y avance de órdenes de trabajo
+
+**Estado:** Propuesto. **Decisiones previas:** D-09, D-10, D-11. **Depende de:** FIX-012 (y FIX-009/011).
+
+**Objetivo:** asignar de forma persistente un empleado responsable a cada orden de trabajo, soportar varias órdenes por empleado, filtrar/consultar por empleado y centro, registrar inicio/fin de operaciones y exponer los estados de negocio y el avance de la fabricación.
+
+**Alcance propuesto:**
+
+- **Modelo Odoo:**
+  - Extender `mrp.workorder` con `infiniti_employee_id` (M2O `hr.employee`, persistente, con fecha/usuario de asignación) y campos de estado de negocio/progreso calculados y buscables (`infiniti_business_state`, `infiniti_progress_pct`) según D-09; no sobrescribir los estados nativos calculados de Odoo.
+  - Extender `mrp.production` con estado de negocio/progreso/avance derivado de sus workorders y cantidad producida; etiquetas Pendiente, Planificada, Asignada, En proceso, Finalizada, Cancelada con la precedencia acordada.
+- **Asignación y seguimiento:**
+  - Acciones de asignar/reasignar responsable (individual y masiva), validando empleado activo y empresa; un empleado puede tener varias workorders; filtros y agrupaciones por empleado, centro y estado; vistas **Mis trabajos** / **Pendientes y en ejecución por centro**.
+  - Inicio/fin: usar botones estándar `button_start`/`button_finish`/`action_mark_as_done` o acciones equivalentes según D-10; registrar inicio/duración, actualizar avance y permitir cancelación; impedir transiciones inválidas (p. ej. cerrar con operaciones obligatorias pendientes).
+  - Vistas lista/kanban/formulario y permisos de FIX-015/D-11.
+- **Pruebas y documentación:** persistencia de asignación, múltiples órdenes por empleado, filtros por empleado/centro, transiciones de estado y avance, usuario sin permisos de administración; documentar en `docs/02`, `docs/07` y `docs/09`.
+
+**Criterios de aceptación:**
+
+- [ ] RF-12: se asigna un empleado responsable persistente por orden de trabajo.
+- [ ] RF-13: un mismo empleado puede tener varias workorders asignadas.
+- [ ] RF-14: los trabajos se filtran por empleado y por centro.
+- [ ] RF-15: se registra inicio y finalización de operaciones con fecha/duración.
+- [ ] RF-16: el avance de la fabricación es consultable (estado de negocio y porcentaje/cantidad).
+- [ ] Los estados nativos de Odoo siguen funcionando (planificar, iniciar, finalizar, cancelar).
+
+**Archivos previstos:** extensiones de `mrp.workorder`/`mrp.production`/`hr.employee`, vistas/menús, acciones, `security/`, tests, `docs/`.
+
+---
+
+## FIX-014 — Consumos, cierre de fabricación, inventario terminado y entrega trazable
+
+**Estado:** Propuesto. **Decisiones previas:** D-03, D-05, D-09, D-13. **Depende de:** FIX-009 a FIX-013.
+
+**Objetivo:** cerrar la fabricación tras completar las operaciones requeridas registrando los consumos de materiales, ingresar el mueble terminado en inventario y mantener la trazabilidad completa hasta la entrega del pedido.
+
+**Alcance propuesto:**
+
+- **Consumos de materiales:** al cerrar la MO, consumir los componentes del BOM/snapshot desde los productos de FIX-008 con las UoM definidas (materiales en m²/tableros, canto en m, herrajes en ud), validando redondeos, faltantes y ajustes reales antes de validar (según D-13). No permitir cerrar con operaciones obligatorias pendientes.
+- **Cierre e inventario terminado:** botón estándar de cierre de MO (`button_mark_done`/acción equivalente) con generación del movimiento de producto terminado y actualización de existencias; lotes/seriales solo si D-13 lo requiere; estado de la configuración actualizado (pedido/finalizado).
+- **Retazos:** si D-13 lo decide, actualizar `infiniti.offcut` con los sobrantes resultantes del snapshot o enlazarlos a ubicación/inventario; documentar si no forman parte de la valoración.
+- **Entrega y trazabilidad:** entrega estándar del pedido (picking de `sale_stock`/`sale_mrp`) con política de entrega parcial/backorder definida; botones/enlaces de trazabilidad pedido ↔ configuración ↔ snapshot/documento PDF ↔ MO ↔ workorders/empleado/tiempos ↔ consumos ↔ producto terminado ↔ entrega; comprobación de que cancelar/duplicar no deja movimientos inconsistentes.
+- **Pruebas y documentación:** flujo E2E completo con el escritorio de ejemplo (pedido 140 cm nogal melamina 18 mm): confirmar → MO + despiece → operaciones por centros → asignar → iniciar/finalizar → consumo → stock terminado → entrega; verificación de existencias y trazabilidad; documentar en `docs/02`, `docs/07`, `docs/09` y guía.
+
+**Criterios de aceptación:**
+
+- [ ] RF-17: la fabricación se finaliza solo tras completar las operaciones requeridas y registrando consumos.
+- [ ] Los consumos descuentan existencias de los productos de materiales/cantos/herrajes según BOM y snapshot.
+- [ ] El mueble terminado ingresa al inventario y se mueve a la entrega del pedido.
+- [ ] La trazabilidad venta → configuración → despiece → fabricación → operaciones → consumos → inventario → entrega es consultable.
+- [ ] Los criterios de aceptación de la especificación (materiales/productos, variantes/despiece, pedido→MO, despiece histórico, consumos, centros, empleados/avance, existencias y trazabilidad) quedan cubiertos por pruebas.
+
+**Archivos previstos:** extensiones de `mrp.production`, `stock.move`, `sale.order`/picking (si aplica), modelos de trazabilidad, vistas/informes, migración, tests E2E, `docs/`.
+
+---
+
+## FIX-015 — Seguridad, grupos, migraciones y pruebas E2E del flujo de fabricación
+
+**Estado:** Propuesto. **Decisiones previas:** D-11, D-12 (y D-01). **Depende de:** FIX-008 a FIX-014.
+
+**Objetivo:** cerrar la integración con permisos mínimos, soporte de actualización desde la versión actual y pruebas automatizadas y manuales del flujo completo, incluyendo el despliegue Docker.
+
+**Alcance propuesto:**
+
+- **Permisos y seguridad:**
+  - Mantener catálogo y configuración del **Configurador** solo en `base.group_system`; crear grupos de producción (responsable/supervisor y operario) con record rules para workorders, documentos de despiece, adjuntos y MOs según D-11; impedir que operarios accedan a precios/costes o configuración comercial no necesaria.
+  - Proteger endpoints internos con `X-Configurator-Token` y no exponer nuevas rutas por Nginx público; validar permisos de lectura/escritura de PDF/adjuntos; revisar que el navegador no reciba costes ni credenciales.
+  - Definir y aplicar la política de multiempresa (una empresa documentada o `company_id` + record rules si D-11 elige varias); moneda/impuestos de Odoo sin cambios; lenguaje/etiquetas traducibles donde aplique.
+- **Addon, datos y migraciones:**
+  - Estructura de addon(s) según D-12; manifiestos/dependencias (`sale_management`, `sale_stock`, `sale_mrp`, `stock`, `mrp`, `hr`), versión y migraciones idempotentes desde v1.5.0; semilla de centros/mapeo/productos sin pisar configuración existente; actualizar `docker-compose.yml` (`-i ...`) y documentación de despliegue.
+  - Probar tanto instalación nueva como actualización `-u` sobre la base Docker actual, con copia/seguridad.
+- **Pruebas:**
+  - Tests unitarios core/BFF nuevos (`manufacturing`, snapshot, totales, idempotencia) y regresión de los 90 actuales; pruebas de modelos/permisos en Odoo (unitarias o script RPC de integración); smoke E2E real con pedido, MO, PDF, workorders, empleado, inicio/fin, consumo, inventario y entrega.
+  - Documentar evidencia y comandos de la puerta de calidad (`npm run typecheck`, `npm test`, `npm run build`, `npm run server:build`, `docker compose ...`, pruebas Odoo).
+
+**Criterios de aceptación:**
+
+- [ ] Un usuario no administrador no accede al catálogo/configuración ni a la API interna; un operario solo ve/opera lo permitido por su grupo.
+- [ ] La instalación nueva y la actualización desde v1.5.0 son reproducibles e idempotentes.
+- [ ] El flujo E2E completo pasa en Docker contra Odoo 19 Community sin módulos Enterprise ni terceros.
+- [ ] Los tests existentes y nuevos están en verde y la documentación de seguridad/despliegue está actualizada.
+
+**Archivos previstos:** `security/`, manifiestos, migraciones, `docker-compose.yml`, tests core/BFF/Odoo, scripts de verificación, `docs/06`, `docs/07`, `docs/08`, `docs/09`.
+
+---
+
+## FIX-016 — Guía de fabricación bajo demanda y capturas reales en Odoo
+
+**Estado:** Propuesto. **Decisiones previas:** todas (D-01 a D-13) al documentar el flujo final. **Depende de:** FIX-008 a FIX-015.
+
+**Objetivo:** documentar con capturas reales el procedimiento de administración y operación de la fabricación bajo demanda: catálogo de materiales, productos/BOM, centros y mapeo, pedido → MO, despiece PDF, asignación, avance, consumos, inventario y entrega.
+
+**Alcance propuesto:**
+
+- Nueva guía `docs/guias/guia-fabricacion-odoo.md` con índice, procedimiento paso a paso para administrador y taller, estados y filtros, errores frecuentes, checklist y regeneración de capturas; cubrir el flujo de ejemplo de la especificación (escritorio 140 cm nogal melamina 18 mm).
+- Script reproducible `scripts/capturas-guia-fabricacion.mjs` + `npm run docs:screenshots:fabricacion` (misma línea que `docs:screenshots:odoo`: `playwright-core` con Edge/Chrome/Chromium, login administrador, capturas 1440×900 sin credenciales ni datos personales en `docs/guias/img/fabricacion/`).
+  - El script debe usar datos de prueba controlados o un entorno de integración; si crea pedidos/MOs de prueba, documentar que modifica la base de integración (a diferencia de la guía de catálogo, que es solo lectura).
+- Enlazar la guía y comando desde `README.md`, `docs/07-despliegue-docker.md`, `docs/08-next-steps.md` y el cierre de `docs/09-decisiones-fabricacion-odoo.md` (convertir decisiones aceptadas en ADR-002).
+- Actualizar `docs/03-architecture.md` (nuevos módulos/modelos/capas), `docs/06` (ADR-001 o referencia a ADR-002), `docs/02` y `docs/05` con reglas/criterios de fabricación implementados.
+
+**Criterios de aceptación:**
+
+- [ ] La guía permite a un administrador configurar y a un operario ejecutar el flujo completo de fabricación.
+- [ ] Las capturas son reales contra Odoo 19 Community y se regeneran con un comando reproducible.
+- [ ] La documentación enlaza las decisiones aprobadas y refleja la arquitectura, seguridad, despliegue y operación reales.
+- [ ] No se incluyen credenciales, tokens ni datos personales en capturas ni documentación.
+
+**Archivos previstos:** `docs/guias/guia-fabricacion-odoo.md`, `scripts/capturas-guia-fabricacion.mjs`, `docs/guias/img/fabricacion/`, `package.json`, `README.md`, `docs/02`, `docs/03`, `docs/05`, `docs/06`, `docs/07`, `docs/09`.
+
+---
+
+## Cobertura de requisitos funcionales de la especificación
+
+| RF | Requisito resumido | Fixes |
+| --- | --- | --- |
+| RF-01 | Toda variante fabricable tiene despiece asociado | FIX-009, FIX-010 |
+| RF-02 | Despiece consultable desde la fabricación | FIX-010 |
+| RF-03 | Al generar fabricación se recupera el despiece | FIX-010, FIX-011 |
+| RF-04 | Copia inmutable adjunta (preferentemente PDF) | FIX-010 |
+| RF-05 | Cambios posteriores no modifican el histórico | FIX-010 |
+| RF-06 | Materiales enlazados a productos de inventario | FIX-008, FIX-009 |
+| RF-07 | Identificar tipo de material requerido | FIX-008, FIX-009, FIX-012 |
+| RF-08 | Operaciones dirigidas al centro correspondiente | FIX-012 |
+| RF-09 | Fabricación con varios centros | FIX-012 |
+| RF-10 | Consultar trabajos pendientes/en ejecución por centro | FIX-012, FIX-013, FIX-016 |
+| RF-11 | Relación operaciones ↔ fabricación origen | FIX-012, FIX-013 |
+| RF-12 | Empleado responsable por trabajo | FIX-013 |
+| RF-13 | Varias órdenes asignadas a un empleado | FIX-013 |
+| RF-14 | Filtrar trabajos por empleado y centro | FIX-013, FIX-016 |
+| RF-15 | Registrar inicio y finalización | FIX-013 |
+| RF-16 | Consultar avance de fabricación | FIX-013, FIX-014 |
+| RF-17 | Finalizar tras operaciones y registrar consumos | FIX-014 |
+
+---
+
 ## Orden recomendado
 
 1. **FIX-001**, **FIX-002**, **FIX-003**, **FIX-004**, **FIX-005**, **FIX-006** y **FIX-007** están completados: instructivo con capturas reales, catálogo de Odoo (materiales, tipos, colores, arquetipos, tableros con varias variantes/lotes y cantos, todo administrado solo por administradores), motor de corte por coste/desperdicio, tema visual alineado con el Website de Odoo y asistente de 6 pasos mejorado con validación por paso.
 2. **No hay tareas pendientes del backlog FIX-001–FIX-007.** La tabla «Componentes y cantos» ya cubre la demanda que muestra Cutting Optimization Pro (medidas, cantidad, material, fibra, etiqueta, tipo de canto y bordes); no se requiere integración adicional.
+3. **Siguiente versión (FIX-008 a FIX-016):** resolver primero las decisiones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md) (mínimo D-01, D-03, D-04, D-12 y D-11 para arrancar FIX-008). Después, orden recomendado:
+   - **FIX-008** → **FIX-009** (base de productos, variante/BOM y snapshot) → **FIX-010** (despiece/PDF histórico) → **FIX-011** (pedido → MO y disponibilidad).
+   - **FIX-012** puede prepararse en paralelo tras FIX-009 y resolverse antes de **FIX-013** (centros/operaciones → empleados/estados/avance) → **FIX-014** (consumos, cierre, inventario y entrega).
+   - **FIX-015** (seguridad, migraciones y E2E) se aplica de forma transversal y cierra la fase; **FIX-016** (guía y capturas) se genera al final con el flujo ya verificado.

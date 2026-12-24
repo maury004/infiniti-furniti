@@ -156,6 +156,7 @@ Hono sobre Node >= 22, con la misma origen pública que la SPA:
 - [x] **4. Comercio:** BFF de catálogo y carrito + addon Odoo `infiniti_configurator` + integración Docker.
 - [x] **5. Verificación en vivo:** `docker compose up` ejecutado contra Odoo 19 real, addon instalado/actualizado, pedido `S00001` creado con impuestos, `/shop/cart` e idempotencia comprobados. Ajustes aplicados para Odoo 19 (manifiesto, `models.Constraint`, API de carrito).
 - [ ] **6. Fase 2:** inventario de retazos en UI, GLB/USDZ, comparativa de dos muebles, rate limit/CSP de producción.
+- [ ] **7. Fabricación bajo demanda (propuesta, siguiente versión):** variantes/BOM, productos de inventario, despiece histórico en PDF, centros/operaciones por material, empleados, estados y consumos en Odoo 19 Community. Listado en [`08-next-steps.md`](./08-next-steps.md) (`FIX-008` a `FIX-016`) y decisiones previas en [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md).
 
 ## Estado actual del repositorio
 
