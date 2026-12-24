@@ -1,7 +1,6 @@
 import { lazy, Suspense, useMemo } from "react";
 import {
   buildBom,
-  optimizeFurnitureCuts,
   solveGeometry,
   validateConfig,
   type ConfiguratorState,
@@ -33,17 +32,12 @@ export function ConfiguratorWorkspace() {
     const validation = validateConfig(config, catalog);
     const model = solveGeometry(config, catalog);
     const bom = buildBom(model, catalog, config);
-    const cutPlan = optimizeFurnitureCuts(bom.pieces, {
-      pricing: catalog.pricing,
-      offcuts: catalog.offcuts,
-      materials: catalog.materials,
-    });
-    return { validation, model, bom, cutPlan };
+    return { validation, model, bom };
   }, [catalog, config]);
 
   if (!catalog || !config || !derived) return null;
 
-  const { validation, model, bom, cutPlan } = derived;
+  const { validation, model, bom } = derived;
   const units = config.units;
   const { dimensions } = config;
 
@@ -96,8 +90,6 @@ export function ConfiguratorWorkspace() {
             catalog={catalog}
             config={config}
             bom={bom}
-            cutPlan={cutPlan}
-            validation={validation}
             onImport={(raw) => {
               if (!raw || typeof raw !== "object") return false;
               return setConfig(raw as ConfiguratorState);

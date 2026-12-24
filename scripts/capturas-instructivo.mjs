@@ -134,7 +134,7 @@ async function waitForAppReady(page) {
         document.querySelector("canvas") &&
           document.querySelector(".cart-bar .btn--cart") &&
           document.documentElement.dataset.themeVersion &&
-          document.querySelectorAll(".sheet__piece").length > 0
+          document.querySelector(".inspector .summary-price")
       );
     },
     null,
@@ -259,13 +259,6 @@ async function scrollControlsToBottom(page) {
     element.scrollTop = element.scrollHeight;
   });
   await settle(page, 150);
-}
-
-async function scrollCutplanTableToRight(page) {
-  await page.locator(".cutplan__table-wrap").evaluate((element) => {
-    element.scrollLeft = element.scrollWidth;
-  });
-  await settle(page, 250);
 }
 
 function resolveCatalogIds(catalog) {
@@ -393,15 +386,11 @@ async function captureUnderStairsFlow(browser, catalog, labels, log, errors) {
   await settle(page, 400);
   await screenshot(page, "08-unidades-mm.png", { log });
 
-  // Despiece 2D (en mm) y tabla de componentes y cantos.
-  await scrollInspectorTo(page, "#cutplan-title", -14);
-  await screenshot(page, "09-despiece.png", { log });
-
-  await scrollInspectorTo(page, "#cutplan-demand-title", 120);
-  await screenshot(page, "10-componentes-cantos.png", { log });
-  await scrollCutplanTableToRight(page);
-  await screenshot(page, "10b-componentes-cantos-bordes.png", { log });
-  await scrollInspectorToTop(page);
+  // Despiece: el cliente no ve piezas/cortes; solo el fabricante los consulta en Odoo.
+  const clientInspectorText = await page.locator(".inspector").innerText();
+  if (/Despiece y cortes|Componentes y cantos|cutplan/i.test(clientInspectorText)) {
+    throw new Error("El despiece del fabricante no debe ser visible en el configurador del cliente.");
+  }
 
   // Volver a cm, paso Resumen y añadir al carrito real de Odoo.
   await page.getByRole("button", { name: "cm", exact: true }).click();
@@ -428,7 +417,11 @@ async function captureUnderStairsFlow(browser, catalog, labels, log, errors) {
   await settle(page, 900);
   const cartText = await page.evaluate(() => document.body.innerText.replace(/\s+/g, " "));
   const productName = catalog.product?.name?.split("]").pop()?.trim() ?? "Mueble a medida";
-  if (!cartText.includes(productName) && !/carrito|cart/i.test(cartText)) {
+  if (
+    !cartText.includes(productName) &&
+    !cartText.includes("Mueble configurado") &&
+    !/carrito|cart/i.test(cartText)
+  ) {
     throw new Error(`La página /shop/cart no parece contener el carrito: ${cartText.slice(0, 200)}`);
   }
   await screenshot(page, "12-shop-cart.png", { log });
@@ -457,7 +450,7 @@ async function captureMobile(browser, log, errors) {
   await context.close();
 }
 
-async function captureBenchFlow(browser, catalog, labels, log, errors) {
+async function captureBenchFlow(browser, labels, log, errors) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
@@ -501,29 +494,16 @@ async function captureBenchFlow(browser, catalog, labels, log, errors) {
   await chooseMaterial(page, "hardware", labels.bench.hardwareId);
   await settle(page, 450);
 
-  // Paso 6 — resumen válido y despiece con el tablero del material principal.
+  // Paso 6 — resumen válido; el despiece no se expone al cliente.
   await nextStep(page);
   await page.locator(".issues-empty").waitFor({ state: "visible", timeout: 5_000 });
   await settle(page, 450);
   await screenshot(page, "15-banco-resumen.png", { log });
 
-  await scrollInspectorTo(page, "#cutplan-title", -14);
-  const inspectorText = (await page.locator(".inspector").innerText()).replace(/\s+/g, " ");
-  const primaryMaterial = catalog.materials.find((material) => material.id === labels.bench.primaryId);
-  if (primaryMaterial) {
-    const expectedBoards =
-      Array.isArray(primaryMaterial.boardSizes) && primaryMaterial.boardSizes.length > 0
-        ? primaryMaterial.boardSizes.map((size) => `${size.widthMm} × ${size.heightMm}`)
-        : primaryMaterial.boardWidthMm && primaryMaterial.boardHeightMm
-          ? [`${primaryMaterial.boardWidthMm} × ${primaryMaterial.boardHeightMm}`]
-          : [];
-    if (expectedBoards.length > 0 && !expectedBoards.some((board) => inspectorText.includes(board))) {
-      throw new Error(
-        `El despiece del banco no muestra ninguno de los tableros de ${primaryMaterial.label}: ${expectedBoards.join(", ")}.`
-      );
-    }
+  const inspectorText = await page.locator(".inspector").innerText();
+  if (/Despiece y cortes|Componentes y cantos|cutplan/i.test(inspectorText)) {
+    throw new Error("El despiece del fabricante no debe ser visible en el configurador del cliente.");
   }
-  await screenshot(page, "16-banco-despiece.png", { log });
 
   const cartDisabled = await page.locator(".btn--cart").isDisabled();
   if (cartDisabled) {
@@ -553,7 +533,7 @@ async function main() {
   try {
     await captureUnderStairsFlow(browser, catalog, labels, log, errors);
     await captureMobile(browser, log, errors);
-    await captureBenchFlow(browser, catalog, labels, log, errors);
+    await captureBenchFlow(browser, labels, log, errors);
   } finally {
     await browser.close();
   }

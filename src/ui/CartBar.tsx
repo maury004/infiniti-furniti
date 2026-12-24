@@ -41,7 +41,7 @@ export function CartBar({
           <div className="cart-bar__price-row">
             <strong className="cart-bar__price">{formatMoney(totals.totalCents, currency)}</strong>
             <span className="cart-bar__meta">
-              {formatKg(totals.weightKg)} · {bom.panelCount} piezas · {config.interior.drawersCount}{" "}
+              {formatKg(totals.weightKg)} · {config.interior.drawersCount}{" "}
               {config.interior.drawersCount === 1 ? "cajón" : "cajones"}
             </span>
           </div>

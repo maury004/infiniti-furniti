@@ -1,18 +1,13 @@
 import { useRef, useState } from "react";
-import type { Catalog, ConfiguratorState, validateConfig } from "../core";
-import { CutPlan2D } from "./CutPlan2D";
-import { formatKg, formatMoney, formatNumber, type Units } from "./format";
+import type { Catalog, ConfiguratorState } from "../core";
+import { formatKg, formatMoney, formatNumber } from "./format";
 
-type CutPlan = Parameters<typeof CutPlan2D>[0]["cutPlan"];
 type Bom = ReturnType<typeof import("../core").buildBom>;
-type ValidationResult = ReturnType<typeof validateConfig>;
 
 interface InspectorProps {
   catalog: Catalog;
   config: ConfiguratorState;
   bom: Bom;
-  cutPlan: CutPlan;
-  validation: ValidationResult;
   onImport: (raw: unknown) => boolean;
   onExport: () => string;
 }
@@ -21,8 +16,6 @@ export function Inspector({
   catalog,
   config,
   bom,
-  cutPlan,
-  validation,
   onImport,
   onExport,
 }: InspectorProps) {
@@ -71,7 +64,7 @@ export function Inspector({
     <div className="inspector-stack">
       <section className="card summary-card" aria-labelledby="summary-title">
         <header className="card-head">
-          <h2 id="summary-title">Resumen de fabricación</h2>
+          <h2 id="summary-title">Resumen del mueble</h2>
           <span className="pill">{catalog.version}</span>
         </header>
         <div className="summary-price">
@@ -79,14 +72,6 @@ export function Inspector({
           <span>sin impuestos</span>
         </div>
         <dl className="stat-grid">
-          <div>
-            <dt>Piezas</dt>
-            <dd>{bom.panelCount}</dd>
-          </div>
-          <div>
-            <dt>Superficie</dt>
-            <dd>{formatNumber(bom.totalAreaM2, 2)} m²</dd>
-          </div>
           <div>
             <dt>Peso estimado</dt>
             <dd>{formatKg(totals.weightKg)}</dd>
@@ -147,26 +132,6 @@ export function Inspector({
           </ul>
         </section>
       )}
-
-      <section className="card" aria-labelledby="cutplan-title">
-        <header className="card-head">
-          <h2 id="cutplan-title">Despiece y cortes</h2>
-          <span className="pill pill--soft">
-            {cutPlan.summary.sheetCount} {cutPlan.summary.sheetCount === 1 ? "tablero" : "tableros"}
-          </span>
-        </header>
-        <CutPlan2D
-          cutPlan={cutPlan}
-          catalog={catalog}
-          units={config.units as Units}
-          pieces={bom.pieces}
-        />
-        {validation.warnings.length > 0 && (
-          <p className="fineprint">
-            {validation.warnings.length} aviso(s) de configuración; revisa el panel de controles.
-          </p>
-        )}
-      </section>
 
       <section className="card" aria-labelledby="project-title">
         <header className="card-head">
