@@ -1,6 +1,6 @@
 # 09 — Decisiones previas a la fabricación bajo demanda en Odoo
 
-- **Estado:** aceptada e implementada (2026-12-24) como base de ADR-002; se aplicaron las recomendaciones de D-01 a D-13 en el addon `infiniti_manufacturing` v1.0.0 y en `src/core`/BFF.
+- **Estado:** aceptada e implementada (2026-12-24) como base de ADR-002; se aplicaron las recomendaciones de D-01 a D-13 en el addon `infiniti_manufacturing` (v1.1.0 con tarifas/hora de centros, FIX-020) y en `src/core`/BFF.
 - **Fecha:** 2026-12-24.
 - **Alcance:** fabricación bajo demanda de muebles vendidos en Odoo 19 Community: variantes fabricables, BOM, despiece histórico en PDF, venta → orden de fabricación, centros/operaciones por tipo de material, empleados responsables, estados, consumos, inventario terminado y entrega trazable.
 - **Base funcional:** especificación de la siguiente versión recibida para este análisis (documento no versionado en Git).

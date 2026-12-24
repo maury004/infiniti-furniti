@@ -33,8 +33,8 @@ Módulos estándar de **Odoo 19 Community** usados: `sale_management`, `stock`, 
 
 Addons propios:
 
-- `infiniti_configurator` (v1.5.0): catálogo, configuraciones, carrito, tema y API interna.
-- `infiniti_manufacturing` (v1.0.0): enlace a inventario, variantes/BOM, despiece histórico, centros/operaciones, empleados, estados y retazos.
+- `infiniti_configurator` (v1.7.0): catálogo, configuraciones, carrito, tema, API interna y contenido del sitio web (FIX-021).
+- `infiniti_manufacturing` (v1.1.0): enlace a inventario, variantes/BOM, despiece histórico, centros/operaciones con tarifas/hora, empleados, estados y retazos.
 
 En una base ya existente con `infiniti_configurator`:
 
@@ -133,6 +133,8 @@ Ruta: **Configurador → Catálogo → Tipos de material**. En el formulario de 
 
 Semilla inicial: `melamine` y `textured_melamine` → `WC-MELAMINA` (30 min), `mdf_lacquered` → `WC-MDF` (35 min), `plywood` → `WC-MADERA` (40 min), `solid_wood` → `WC-MADERA` (45 min). Los tipos nuevos deben configurar su centro antes de usarse en una fabricación.
 
+**Tarifas/hora semilla (FIX-020):** `WC-MELAMINA` 12 USD/h, `WC-MDF` 14, `WC-MADERA` 16, `WC-METAL` 18, `WC-ENSAMBLAJE` 15 y `WC-ACABADOS` 13 USD/h. Se editan en el formulario estándar del centro (`costs_hour`) y alimentan el fee de fabricación del configurador y del PDF histórico; el fee fijo por arquetipo se ajusta en **Configurador → Arquetipos → Fabricación**.
+
 ### 4.3 Ajustes de fabricación
 
 Ruta: **Configurador → Ajustes**, bloque **Fabricación**.
@@ -174,7 +176,7 @@ Al pulsar **Añadir al carrito** en el configurador:
    - una línea por canto en `m`,
    - una línea por herraje en unidades (cantidad = número de cajones),
    - las operaciones de la sección 4.4.
-5. Se genera el **documento histórico de despiece** (`infiniti.despiece.document`) con versión, snapshot JSON, hash SHA-256, **imagen de referencia** (origen, MIME, hash) y **PDF** generado por informe QWeb de Odoo con la sección *Referencia visual del mueble*.
+5. Se genera el **documento histórico de despiece** (`infiniti.despiece.document`) con versión, snapshot JSON (incluye `costs.operations[]`), hash SHA-256, **imagen de referencia** (origen, MIME, hash) y **PDF** generado por informe QWeb de Odoo con las secciones *Referencia visual del mueble* y *Costos de fabricación (uso interno)* (materiales, operaciones con minutos y tarifa/hora, fee fijo, fee total, margen y precio sin impuestos).
 6. La línea del pedido usa la variante configurada almacenable, con el precio sin impuestos calculado por el BFF.
 
 ### Documento histórico e inmutabilidad
@@ -336,7 +338,7 @@ npm run docs:screenshots:fabricacion
 - Script: `scripts/capturas-guia-fabricacion.mjs`. Usa `playwright-core` con **Microsoft Edge, Google Chrome o Chromium** del sistema (o `PLAYWRIGHT_CHROMIUM_EXECUTABLE`).
 - Variables opcionales: `ODOO_BASE_URL` (`http://localhost:8080`), `ODOO_DB` (`odoo`), `ODOO_ADMIN_LOGIN`/`ODOO_ADMIN_PASSWORD` (`admin`/`admin` en integración).
 - El script **crea datos de prueba nuevos** en la base de integración: añade la configuración de ejemplo desde la UI real del configurador (botón **Añadir al carrito**, capturando la imagen 3D del mueble), confirma el pedido, planifica/asigna, crea/usa un empleado demo (`Operario de taller (demo)` si no existe), completa el flujo hasta **Finalizada** con retazos y verifica que el documento/MO tienen la imagen de referencia. No imprime ni guarda credenciales en las capturas.
-- Última ejecución verificada: pedido `S00017`, configuración `19`, `WH/MO/00008` finalizada al 100 %, 5 retazos, imagen `source=scene` (`image/jpeg`, hash `291b2c67…`) y adjunto de referencia en la MO.
+- Última ejecución verificada (FIX-020): pedido `S00023`, configuración `25`, `WH/MO/00009` finalizada al 100 %, 3 operaciones, 5 retazos, imagen `source=scene` (`image/jpeg`, hash `291b2c67…`, adjunto `939`), `totals_json`/`snapshot_json` con fee de fabricación `33,75 USD` y total `329,98 USD`, y PDF histórico de 71 KB con desglose interno de costos.
 - Salida en `docs/guias/img/fabricacion/` (1440×900, sin datos personales; 9 capturas):
   - `01-materiales-producto-inventario.png`
   - `02-centros-trabajo.png`

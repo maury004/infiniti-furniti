@@ -1,26 +1,44 @@
 # 11 — Contenido del sitio web Odoo: fábrica de muebles, insumos y accesorios
 
-- **Estado:** propuesta de contenido para **FIX-021 (Propuesto)** — listo para cargar en Odoo Website/eCommerce; pendiente de publicación en Odoo.
+- **Estado:** **Hecho** — contenido y funcionalidad publicados en Odoo Website/eCommerce (FIX-021, 2026-12-24); textos/precios/stock de ejemplo editables por el negocio.
 - **Fecha:** 2026-12-24.
-- **Objetivo:** definir el contenido del sitio web de la fábrica de muebles en Odoo, incluyendo la presentación de la fábrica, el configurador de muebles a medida y una tienda de **insumos y accesorios** organizada al estilo de referencias como Kywi/IKEA (cajas/cestos plegables, organización y ferretería), sin copiar textos de terceros.
+- **Objetivo:** definir y publicar el contenido del sitio web de la fábrica de muebles en Odoo, incluyendo la presentación de la fábrica, el configurador de muebles a medida y una tienda de **insumos y accesorios** organizada al estilo de referencias como Kywi/IKEA (cajas/cestos plegables, organización y ferretería), sin copiar textos de terceros, con enlaces cruzados entre páginas, productos y configuradores.
 - **Referencias de inspiración (solo estructura/comercial):**
   - Kywi — caja organizadora plegable 30×30 cm gris x1: <https://www.kywi.com.ec/caja-organizar-plegable-30x30cm-gris-x1/p>
   - IKEA — catálogo de cajas y cestos plegables: <https://www.ikea.com/es/es/cat/cajas-cestos-10550/f/cajas-cestos-plegable-f-feature--47467/>
-- **Relacionados:** [`docs/08-next-steps.md`](./08-next-steps.md) (FIX-021), [`docs/manual-tecnico.md`](./manual-tecnico.md), [`docs/guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md).
+- **Relacionados:** [`docs/08-next-steps.md`](./08-next-steps.md) (FIX-021), [`docs/manual-tecnico.md`](./manual-tecnico.md), [`docs/guias/guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md), [`docs/guias/guia-administracion-catalogo-odoo.md`](./guias/guia-administracion-catalogo-odoo.md).
+
+## 0. Implementación publicada y enlaces
+
+- **Addon:** `odoo/addons/infiniti_configurator/website_content.py` crea/actualiza de forma idempotente páginas, menú, categorías y productos; migración `19.0.1.7.0` y `post_init_hook` lo ejecutan automáticamente. Las páginas sembradas llevan `data-infiniti-seed="1"` para actualizarse sin pisar ediciones del editor web; los productos se identifican por SKU `ORG-*`, `HER-*`, `INS-*`.
+- **Plantillas:** `views/website_templates.xml` añade en **todas las fichas de producto** el bloque **¿Necesitas un mueble a medida?** con botones a `/configurador/`, `/muebles-a-medida`, `/shop` y a cada configurador por arquetipo (`/configurador/?arquetipo=<code>`), además del pie de página con enlaces a fábrica, configurador, tienda y legales.
+- **Páginas publicadas:** `/` (Inicio), `/fabrica`, `/muebles-a-medida`, `/guias`, `/contacto`, `/contacto-gracias` y legales `/privacidad`, `/terminos`, `/envios-devoluciones`, `/garantia`; metadatos SEO (`website_meta_title`/`description`) configurados.
+- **Menú principal:** Inicio · Fábrica · Muebles a medida · Tienda · Guías · Contacto · **Configurar mi mueble** (`/configurador/`).
+- **Enlaces entre arquetipos y definidor visual:** las tarjetas de arquetipos de `/muebles-a-medida` y la portada enlazan a `/configurador/?arquetipo=<code>` (el configurador abre con ese arquetipo preseleccionado y limpia el parámetro de la URL); el formulario de `infiniti.archetype` en Odoo incorpora el botón **Abrir en configurador visual** y la lista el acceso al mismo destino. El configurador incluye en su barra superior enlaces a Inicio, Muebles a medida y Tienda.
+- **Tienda publicada:** 4 categorías (`Organización y cajas`, `Tableros y cantos`, `Herrajes y mecanismos`, `Accesorios de organización`) y **8 productos** publicados con imagen generada, ficha/descripción HTML, especificaciones, SEO, precio e inventario inicial de ejemplo (25 ud en `WH/Stock`): caja plegable 30×30 gris, caja plegable 30×20 beige, caja con tapa 40×30×25, cesto plegable 40×30×25, set 3 cajas 30×30, organizador de cajón 5 compartimentos, corredera telescópica 45 cm y tablero de melamina 18 mm.
+- **Capturas reales:** `docs/guias/img/web/` (`01-inicio.png`, `02-muebles-a-medida.png`, `03-fabrica.png`, `04-contacto.png`, `05-tienda.png`, `06-producto-enlaces-configurador.png`), regenerables con `npm run docs:screenshots:web` (solo lectura, sin crear pedidos).
+
+![Inicio del sitio web con hero, configurador y productos destacados](./guias/img/web/01-inicio.png)
+
+![Muebles a medida con tarjetas de arquetipo y enlaces al configurador visual](./guias/img/web/02-muebles-a-medida.png)
+
+![Ficha de producto con bloque de enlaces a configuradores por arquetipo](./guias/img/web/06-producto-enlaces-configurador.png)
 
 ## 1. Arquitectura del sitio (Odoo Website + eCommerce)
 
-| Menú | Ruta propuesta | Tipo de página |
+| Menú | Ruta publicada | Tipo de página |
 | --- | --- | --- |
 | **Inicio** | `/` | Página Website con bloques (hero, beneficios, categorías, CTA configurador). |
 | **Fábrica** | `/fabrica` | Página informativa: historia, proceso, materiales, calidad, sostenibilidad. |
 | **Muebles a medida** | `/muebles-a-medida` | Página + botón/CTA al configurador (`/configurador/`). |
 | **Tienda / Insumos y accesorios** | `/shop` | Catálogo eCommerce con categorías y productos. |
-| **Organización y cajas** | `/shop/categoria/organizacion-cajas` | Categoría de productos (cajas/cestos plegables). |
-| **Tableros y cantos** | `/shop/categoria/tableros-cantos` | Categoría de insumos de madera. |
-| **Herrajes** | `/shop/categoria/herrajes` | Categoría de herrajes y mecanismos. |
-| **Proyectos / Guías** | `/guias` | Listado tipo blog/artículos de organización y bricolaje (opcional `website_blog`). |
-| **Contacto** | `/contacto` | Formulario de contacto/cotización + datos de fábrica. |
+| **Organización y cajas** | `/shop/category/organizacion-y-cajas-<id>` | Categoría de productos (cajas/cestos plegables). |
+| **Tableros y cantos** | `/shop/category/tableros-y-cantos-<id>` | Categoría de insumos de madera. |
+| **Herrajes y mecanismos** | `/shop/category/herrajes-y-mecanismos-<id>` | Categoría de herrajes y mecanismos. |
+| **Accesorios de organización** | `/shop/category/accesorios-de-organizacion-<id>` | Categoría de accesorios de organización. |
+| **Proyectos / Guías** | `/guias` | Página de guías y artículos de organización y bricolaje (sin `website_blog`; opcional migrar a blog). |
+| **Contacto** | `/contacto` | Formulario de contacto/cotización + datos de fábrica (redirige a `/contacto-gracias`). |
+| **Legales** | `/privacidad`, `/terminos`, `/envios-devoluciones`, `/garantia` | Páginas legales enlazadas desde el pie de página. |
 
 Menú principal sugerido: **Inicio · Fábrica · Muebles a medida · Tienda · Guías · Contacto** y botón destacado **Configurar mi mueble**.
 
@@ -179,7 +197,7 @@ Títulos sugeridos:
 
 Cada guía: introducción, pasos numerados, imágenes, enlaces internos a `/configurador/` y `/shop` y CTA final.
 
-## 8. Implementación en Odoo (notas para FIX-021)
+## 8. Implementación en Odoo (FIX-021)
 
 - **Páginas:** crear `website.page` o editar las existentes usando bloques estándar de Website (banner, text image, cards, product carousel, CTA, contact form); usar el tema del Website activo (colores/fuentes que ya consume el configurador).
 - **Tienda:** crear categorías `product.public.category` y productos en `product.template` con `is_published=True`, `sale_ok=True`, `website_id`, tipo almacenable o servicio según corresponda, precio, impuesto, `website_sequence`, imágenes y descripciones (cortas/largas) de este documento; activar filtros por atributos (color, medida, material) y productos destacados.
@@ -189,10 +207,19 @@ Cada guía: introducción, pasos numerados, imágenes, enlaces internos a `/conf
 - **Legal:** páginas de política de privacidad, términos, envíos/devoluciones y garantía.
 - **Multidioma/SEO local:** español por defecto; opcional inglés si el negocio lo requiere.
 
-## 9. Criterios de aceptación propuestos (FIX-021)
+## 9. Criterios de aceptación (FIX-021)
 
-- [ ] Páginas **Inicio**, **Fábrica**, **Muebles a medida** y **Contacto** publicadas en Odoo Website con los textos de este documento.
-- [ ] Tienda con categorías y al menos 8 productos de ejemplo (cajas/cestos plegables + insumos) publicados con ficha completa, imágenes, precio y stock según negocio.
-- [ ] Menú principal y CTAs al configurador (`/configurador/`) operativos; enlaces internos sin errores.
-- [ ] SEO básico (títulos, descripciones, URLs) y páginas legales enlazadas desde el footer.
-- [ ] A tener en cuenta: textos de ejemplo revisados por el negocio, sin copiar contenido literal de terceros; precios, stock, envíos y condiciones definitivos configurados en Odoo.
+- [x] Páginas **Inicio**, **Fábrica**, **Muebles a medida** y **Contacto** publicadas en Odoo Website con los textos de este documento.
+- [x] Tienda con categorías y al menos 8 productos de ejemplo (cajas/cestos plegables + insumos) publicados con ficha completa, imágenes, precio y stock inicial de ejemplo.
+- [x] Menú principal y CTAs al configurador (`/configurador/`) y a los configuradores por arquetipo (`/configurador/?arquetipo=<code>`) operativos; enlaces internos revisados sin errores (32 destinos, 0 fallos).
+- [x] SEO básico (títulos, descripciones, URLs) y páginas legales enlazadas desde el footer.
+- [x] Enlaces cruzados entre productos publicados, páginas de configurador y arquetipos hacia el definidor visual; botón de arquetipos en Odoo y deep link del configurador verificados.
+
+> **A tener en cuenta:** textos de ejemplo revisados por el negocio, sin copiar contenido literal de terceros; precios, stock, envíos y condiciones definitivos configurados en Odoo.
+
+## 10. Verificación real (FIX-021, 2026-12-24)
+
+- `-u infiniti_configurator` aplicó la migración `19.0.1.7.0` y publicó páginas, menú, categorías y 8 productos.
+- **Enlaces:** comprobación HTTP de 32 destinos internos (páginas, categorías, productos, configurador y `?arquetipo=`) con **0 fallos**; portada, fábrica, muebles a medida, guías, contacto, legales, tienda y fichas de producto responden `200`. Los productos publicados incluyen el bloque **¿Necesitas un mueble a medida?** y enlaces a `/configurador/`, `/muebles-a-medida`, `/shop` y ambos arquetipos activos.
+- **Deep link del configurador:** `GET /configurador/?arquetipo=custom_bench` carga **Banco / mueble bajo** con el arquetipo preseleccionado, limpia el parámetro de la URL, muestra **217,23 USD** (ejemplo C) y 0 errores de consola; los enlaces `Inicio · Muebles a medida · Tienda` de la barra superior están presentes.
+- **Capturas:** `npm run docs:screenshots:web` genera las 6 capturas reales en `docs/guias/img/web/` sin errores de consola y sin modificar Odoo.

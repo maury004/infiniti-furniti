@@ -20,11 +20,11 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`docs/05-acceptance-criteria.md`](./docs/05-acceptance-criteria.md) — criterios de aceptación.
 - [`docs/06-decision-arquitectura-odoo.md`](./docs/06-decision-arquitectura-odoo.md) — ADR-001: app independiente + BFF + Odoo.
 - [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
-- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-021`); FIX-008 a FIX-019 implementados y FIX-020/021 propuestos con definición y contenido.
+- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-021`); FIX-001 a FIX-021 implementados y verificados.
 - [`docs/09-decisiones-fabricacion-odoo.md`](./docs/09-decisiones-fabricacion-odoo.md) — decisiones D-01 a D-13 (ADR-002) aplicadas en la fabricación bajo demanda (variantes, BOM, inventario, PDF histórico, centros, empleados y estados).
-- [`docs/10-estimacion-costos-fabricacion.md`](./docs/10-estimacion-costos-fabricacion.md) — flujo de estimación de costos desde el arquetipo base con fee de fabricación y ejemplos (FIX-020 propuesto).
-- [`docs/11-contenido-sitio-web-odoo.md`](./docs/11-contenido-sitio-web-odoo.md) — contenido del sitio web Odoo (fábrica de muebles, insumos y accesorios tipo Kywi/IKEA) para FIX-021 propuesto.
-- [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con capturas reales de la parametrización, despiece, carrito y móvil.
+- [`docs/10-estimacion-costos-fabricacion.md`](./docs/10-estimacion-costos-fabricacion.md) — flujo implementado de estimación de costos desde el arquetipo base con fee de fabricación, tarifas/hora, ejemplos y verificación (FIX-020).
+- [`docs/11-contenido-sitio-web-odoo.md`](./docs/11-contenido-sitio-web-odoo.md) — contenido publicado del sitio web Odoo (fábrica de muebles, insumos y accesorios tipo Kywi/IKEA), enlaces a configuradores y capturas (FIX-021).
+- [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con 14 capturas reales de la parametrización, carrito y móvil (sin despiece visible al cliente).
 - [`docs/guias/guia-administracion-catalogo-odoo.md`](./docs/guias/guia-administracion-catalogo-odoo.md) — guía de administración del catálogo en Odoo (arquetipos, tipos de material, colores, materiales, tableros y cantos) con capturas reales del menú **Configurador**.
 - [`docs/guias/guia-fabricacion-odoo.md`](./docs/guias/guia-fabricacion-odoo.md) — guía de fabricación bajo demanda (productos de inventario, centros, BOM, despiece PDF, pedido → MO, empleados, estados, consumos y entrega) con capturas reales.
 
@@ -33,10 +33,10 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 ```text
 src/core/          Motor determinista TS puro: schema, theme, catalog, geometry, validation, wizard, bom, nesting, manufacturing + tests
 src/scene/         Escena R3F (PBR, cotas, silueta humana, apertura de cajones, liberación de recursos)
-src/ui/            Store Zustand, wizard/experto, inspector, visor de despiece 2D y barra de carrito
+src/ui/            Store Zustand (deep link ?arquetipo=), wizard/experto, imagen de arquetipo, inspector sin despiece, barra de carrito y tema
 src/integration/   Cliente HTTP tipado del BFF
 server/            BFF Hono: /api/health, /api/v1/theme, /api/v1/catalog, /api/v1/cart + snapshot de fabricación + cliente del addon + tests
-odoo/addons/infiniti_configurator/  Addon Odoo: catálogo, configuraciones, API interna con token, vistas y seed
+odoo/addons/infiniti_configurator/  Addon Odoo: catálogo, configuraciones, API interna con token, vistas, contenido web y seed
 odoo/addons/infiniti_manufacturing/ Addon Odoo: inventario, variantes/BOM, despiece PDF, centros, workorders, empleados, estados y retazos
 scripts/           Generadores reproducibles de capturas de las guías (instructivo, catálogo y fabricación)
 docker/            Configuración de Nginx (SPA + /api + Odoo)
@@ -47,7 +47,7 @@ Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
 
 ```bash
 npm install
-npm run test          # 97 tests (core + BFF)
+npm run test          # 101 tests (core + BFF)
 npm run typecheck
 npm run build         # SPA en dist/web (base /configurador/)
 
@@ -93,7 +93,15 @@ npm run docs:screenshots:fabricacion
 
 Ver [`docs/guias/guia-fabricacion-odoo.md`](./docs/guias/guia-fabricacion-odoo.md).
 
-> **Estado de verificación:** typecheck, tests (97/97), build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real con los addons `infiniti_configurator` v1.5.0 e `infiniti_manufacturing` v1.0.0 (catálogo con 7 materiales, 5 tipos de material, 7 colores, 2 arquetipos, 15 variantes/lotes de tablero y cantos; módulo **Configurador** solo para administradores; tema del Website, wizard de 6 pasos con validación por paso, carrito, impuestos, `/shop/cart` e idempotencia; pedidos `S00001`…`S00020` y flujo de fabricación `S00008`…`S00020` con `WH/MO/00001`…`WH/MO/00008`, despiece PDF histórico, imagen de referencia 3D/fallback 2D adjunta a configuración/MO/PDF, operaciones por centro, empleado, consumos, stock terminado, retazos y entrega; arquetipos con imagen de referencia verificados en el alta visual; despiece oculto al cliente y disponible para el fabricante en Odoo). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
+Para regenerar las capturas del sitio web Odoo (6 PNG reales en `docs/guias/img/web/`; solo lectura, verifica páginas, productos y enlaces a configuradores):
+
+```bash
+npm run docs:screenshots:web
+```
+
+Ver [`docs/11-contenido-sitio-web-odoo.md`](./docs/11-contenido-sitio-web-odoo.md).
+
+> **Estado de verificación:** typecheck, tests (101/101), build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real con los addons `infiniti_configurator` v1.7.0 e `infiniti_manufacturing` v1.1.0 (catálogo con 7 materiales, 5 tipos de material con duración/tarifa, 7 colores, 2 arquetipos con fee fijo 10 USD, 15 variantes/lotes de tablero y cantos; módulo **Configurador** solo para administradores; tema del Website, wizard de 6 pasos con validación por paso, carrito, impuestos, `/shop/cart` e idempotencia; pedidos `S00001`…`S00023` y flujo de fabricación `S00008`…`S00023` con `WH/MO/00001`…`WH/MO/00009`, despiece PDF histórico con costos internos, imagen de referencia 3D/fallback 2D adjunta a configuración/MO/PDF, operaciones por centro, empleado, consumos, stock terminado, retazos y entrega; arquetipos con imagen de referencia y botón **Abrir en configurador visual**; sitio web con 10 páginas, 4 categorías y 8 productos publicados, enlaces productos↔configurador y arquetipos→configurador visual con deep link `?arquetipo=`; despiece oculto al cliente y disponible para el fabricante en Odoo). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
 
 ## Publicación en GitHub
 

@@ -26,12 +26,12 @@
 | [FIX-017](#fix-017--imagen-de-referencia-del-mueble-a-fabricar) | Imagen de referencia del mueble a fabricar | Core / Scene / BFF / Odoo / PDF / Docs | Alta | Hecho |
 | [FIX-018](#fix-018--imagen-de-referencia-en-el-alta-visual-de-arquetipos) | Imagen de referencia en el alta visual de arquetipos | Odoo / Catálogo / UI | Alta | Hecho |
 | [FIX-019](#fix-019--despiece-exclusivo-del-fabricante-oculto-al-cliente) | Despiece exclusivo del fabricante (oculto al cliente) | UI / Core / Odoo / Docs | Alta | Hecho |
-| [FIX-020](#fix-020--flujo-de-estimación-de-costos-con-fee-de-fabricación-y-ejemplos) | Flujo de estimación de costos con fee de fabricación y ejemplos | Core / BFF / Odoo / Docs | Alta | Propuesto |
-| [FIX-021](#fix-021--contenido-del-sitio-web-odoo-fábrica-insumos-y-accesorios) | Contenido del sitio web Odoo (fábrica, insumos y accesorios) | Odoo Website / Contenido | Media | Propuesto |
+| [FIX-020](#fix-020--flujo-de-estimación-de-costos-con-fee-de-fabricación-y-ejemplos) | Flujo de estimación de costos con fee de fabricación y ejemplos | Core / BFF / Odoo / Docs | Alta | Hecho |
+| [FIX-021](#fix-021--contenido-del-sitio-web-odoo-fábrica-insumos-y-accesorios) | Contenido del sitio web Odoo (fábrica, insumos y accesorios) | Odoo Website / Contenido | Media | Hecho |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
 
-> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **implementados** (addon `infiniti_manufacturing` v1.0.0, snapshot de fabricación en `src/core`/BFF, pruebas y guía con capturas). Las decisiones D-01 a D-13 quedaron resueltas con las recomendaciones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). **FIX-017** también quedó **implementado**: imagen de referencia del mueble a fabricar (captura 3D/fallback 2D, almacenamiento inmutable, PDF y orden de fabricación). **FIX-018** y **FIX-019** quedaron **implementados** (imagen de referencia en el alta visual de arquetipos y despiece exclusivo del fabricante); **FIX-020** y **FIX-021** quedan **propuestos y definidos** en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md) y [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md).
+> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **implementados** (addon `infiniti_manufacturing` v1.1.0, snapshot de fabricación en `src/core`/BFF, pruebas y guía con capturas). Las decisiones D-01 a D-13 quedaron resueltas con las recomendaciones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). **FIX-017** también quedó **implementado**: imagen de referencia del mueble a fabricar (captura 3D/fallback 2D, almacenamiento inmutable, PDF y orden de fabricación). **FIX-018**, **FIX-019**, **FIX-020** y **FIX-021** quedaron **implementados** el 2026-12-24: imagen de referencia en arquetipos, despiece exclusivo del fabricante, flujo de costos con fee de fabricación en core/BFF/Odoo y sitio web Odoo con páginas, tienda de insumos y enlaces cruzados a los configuradores; detalles en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md) y [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md).
 
 ---
 
@@ -63,7 +63,7 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 - **Guía:** `docs/guias/instructivo-parametrizacion.md` con índice de 17 secciones, explicación por paso (1 Arquetipo, 2 Dimensiones, 3 Maletero, 4 Interior, 5 Materiales y herrajes, 6 Resumen), modo Asistente/Experto, unidades cm/mm, visor 3D con cotas y escala humana, despiece 2D con tabla de componentes/cantos/bordes, precio/peso, **Añadir al carrito**, verificación en `/shop/cart`, uso en móvil, dos ejemplos completos (`under_stairs_cabinet` 180×50×190/110 cm con maletero 35 cm, 3 repisas, 2 cajones; `custom_bench` 140×40×45 cm con 1 repisa y 1 cajón) con JSON importable, tabla de rangos/errores y procedimiento de regeneración.
 - **Script:** `scripts/capturas-instructivo.mjs` (npm `docs:screenshots`, devDependency `playwright-core`) usa Edge/Chrome/Chromium del sistema (`PLAYWRIGHT_CHROMIUM_EXECUTABLE` opcional, `INSTRUCTIVO_BASE_URL` por defecto `http://localhost:8080`). Espera `/api/health`, catálogo y tema reales, abre un contexto limpio, interactúa con los controles reales (incluido el radio por `input[name="material-primaryId|material-secondaryId|hardware"][value=…]`), comprueba validez, tableros esperados en el despiece y errores de consola.
-- **Capturas (18 PNG en `docs/guias/img/`):** `01-arquetipo`, `02-dimensiones`, `03-maletero`, `04-interior`, `05-materiales`, `05b-materiales-herraje`, `06-resumen`, `07-experto`, `08-unidades-mm`, `09-despiece`, `10-componentes-cantos`, `10b-componentes-cantos-bordes`, `11-carrito`, `12-shop-cart`, `13-movil`, `14-movil-parametros`, `15-banco-resumen`, `16-banco-despiece`. Escritorio 1440×900 y móvil 390×844, sin credenciales, tokens ni datos personales.
+- **Capturas (14 PNG en `docs/guias/img/`):** `01-arquetipo`, `02-dimensiones`, `03-maletero`, `04-interior`, `05-materiales`, `05b-materiales-herraje`, `06-resumen`, `07-experto`, `08-unidades-mm`, `11-carrito`, `12-shop-cart`, `13-movil`, `14-movil-parametros`, `15-banco-resumen`. Escritorio 1440×900 y móvil 390×844, sin credenciales, tokens ni datos personales; el despiece no se muestra al cliente (eliminadas las antiguas capturas de despiece).
 - **Verificación real (Odoo 19 + Docker):** ejecución completa de `npm run docs:screenshots` con código 0 y sin errores de consola; catálogo `odoo-20261221034152924295` (7 materiales, USD) y tema `odoo-theme-1a80d3758f79`. `/shop/cart` verificado con el pedido borrador nuevo de la última ejecución (`S00004`, línea `555,24 US$` + impuestos = `638,53 US$`). Ambas configuraciones de ejemplo válidas; el despiece del banco muestra `2070 × 2800` (grafito) y `2400 × 3050` (roble). Sin cambios en `src/`, `server/` ni `odoo/`.
 - **README:** guía enlazada en Documentación y comando `npm run docs:screenshots` documentado en la puesta en marcha Docker. No se añadió enlace “¿Cómo funciona?” en la UI (el Markdown está fuera del bundle Vite/Nginx; la especificación lo indicaba como “si aplica”).
 
@@ -710,35 +710,50 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 ## FIX-020 — Flujo de estimación de costos con fee de fabricación y ejemplos
 
-**Estado:** Propuesto y definido (2026-12-24). **Prioridad:** Alta. **Área:** Core / BFF / Odoo / Docs.
+**Estado:** Hecho (2026-12-24). **Prioridad:** Alta. **Área:** Core / BFF / Odoo / Docs.
 
-**Objetivo:** definir e implementar el flujo de estimación de costos del mueble a partir del arquetipo base, incluyendo **fee de fabricación** (centros/operaciones + fee fijo configurable), con desglose para el fabricante y ejemplos de costos.
+**Objetivo:** implementar el flujo de estimación de costos del mueble a partir del arquetipo base, incluyendo **fee de fabricación** (centros/operaciones + fee fijo configurable), con desglose para el fabricante y ejemplos de costos.
 
-**Definición y ejemplos:** [`docs/10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md) — incluye flujo completo, fórmulas, datos a añadir, cuatro ejemplos numéricos con el catálogo semilla (armario 120×45×180/100, armario 180×50×190/110, banco 140×40×45 y banco con MDF + contrachapado) y decisiones abiertas (modelo de fee, consumo real de tableros/retazos, visibilidad del desglose, margen, contabilidad e histórico).
+**Definición, ejemplos e implementación:** [`docs/10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md).
+
+**Implementado:**
+
+- **Core:** `bom.ts` calcula `fabricationOperationsCents` (tipos de material × duración × tarifa/hora + ensamblaje + acabados si hay canto), `fabricationFeeFixedCents`, `fabricationFeeCents`, `costTotalCents`, margen y total; `fabricationOperations[]` desglosa cada operación. `manufacturing.ts` congela `costs` (con `operations[]` y moneda) en el snapshot determinista.
+- **Catálogo/BFF/Odoo:** `/infiniti/api/v1/catalog` expone tarifas/duraciones por tipo de material, tarifas de ensamblaje/acabados y `fabricationFeeFixedCents` por arquetipo; el BFF recalcula el precio con fee y lo envía a Odoo. Addon `infiniti_configurator` v1.7.0 (migración `19.0.1.7.0`) añade `fabrication_fee_fixed`; `infiniti_manufacturing` v1.1.0 (migración `19.0.1.1.0`) completa tarifas/hora de centros. Semilla local: fee fijo 10 USD/arquetipo, tarifas 12/14/16/18/15/13 USD/h y duraciones 30/35/40/45/45/30 min.
+- **Fabricante:** el PDF histórico añade **Costos de fabricación (uso interno)** con materiales, operaciones (min × tarifa/hora), fee fijo, margen y precio; `snapshot_json` y `totals_json` conservan el desglose. El cliente ve solo el desglose comercial agregado sin operaciones ni despiece.
+- **Verificación:** `npm test` **101/101** (nuevos tests de fee, operaciones multi-tipo, snapshot y BFF); ejemplos A–D documentados contra el catálogo semilla; UI real muestra **329,98 USD** (A), **500,80 USD** (B) y **217,23 USD** (C); pedido `S00023`/configuración `25`/`WH/MO/00009` guarda fee `33,75 USD` y PDF con costos; capturas del instructivo y administración regeneradas (`06-resumen.png`).
 
 **Criterios de aceptación:**
 
-- [ ] El cálculo parte del arquetipo base y del catálogo Odoo, sin valores fijos en el frontend.
-- [ ] El precio final incluye el fee de fabricación configurable y es determinista en core/BFF/Odoo.
-- [ ] El cliente solo ve precio final (y desglose comercial aprobado); el fabricante ve materiales, operaciones, fee y margen.
-- [ ] Tests core/BFF/Odoo, ejemplos documentados y capturas actualizadas.
+- [x] El cálculo parte del arquetipo base y del catálogo Odoo, sin valores fijos en el frontend.
+- [x] El precio final incluye el fee de fabricación configurable y es determinista en core/BFF/Odoo.
+- [x] El cliente solo ve precio/desglose comercial agregado; el fabricante ve materiales, operaciones, fee y margen en Odoo/MO/PDF.
+- [x] Tests core/BFF/Odoo, ejemplos documentados y capturas actualizadas.
 
 ---
 
 ## FIX-021 — Contenido del sitio web Odoo: fábrica, insumos y accesorios
 
-**Estado:** Propuesto y con contenido generado (2026-12-24). **Prioridad:** Media. **Área:** Odoo Website / eCommerce / Contenido.
+**Estado:** Hecho (2026-12-24). **Prioridad:** Media. **Área:** Odoo Website / eCommerce / Contenido / UI.
 
-**Objetivo:** generar y publicar en Odoo Website/eCommerce el contenido del sitio de la fábrica de muebles, incluyendo presentación de la fábrica, página del configurador a medida y tienda de **insumos y accesorios** con cajas/cestos plegables y organización tipo Kywi/IKEA.
+**Objetivo:** publicar en Odoo Website/eCommerce el contenido del sitio de la fábrica de muebles, incluyendo presentación de la fábrica, página del configurador a medida, tienda de **insumos y accesorios** tipo Kywi/IKEA y enlaces cruzados entre páginas, productos, arquetipos y configuradores.
 
-**Contenido generado:** [`docs/11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md) — mapa del sitio, textos de Inicio, Fábrica, Muebles a medida, Contacto, categorías, 8 productos de ejemplo con ficha técnica/SEO (incluida caja plegable 30×30 cm gris x1 y cesto plegable), guías/blog y notas de implementación en Odoo Website/eCommerce.
+**Contenido, implementación y verificación:** [`docs/11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md).
+
+**Implementado:**
+
+- **Páginas publicadas:** Inicio (`/`), Fábrica (`/fabrica`), Muebles a medida (`/muebles-a-medida`), Guías (`/guias`), Contacto (`/contacto`), gracias (`/contacto-gracias`) y legales (`/privacidad`, `/terminos`, `/envios-devoluciones`, `/garantia`), con SEO, menú principal y pie de página propio.
+- **Tienda:** 4 categorías y 8 productos publicados (cajas/cestos plegables, set de 3 cajas, organizador de cajón, corredera telescópica y tablero de melamina) con imágenes generadas, ficha HTML, especificaciones, SEO, precio de ejemplo y stock inicial (25 ud).
+- **Enlaces cruzados:** cada ficha de producto incluye bloque **¿Necesitas un mueble a medida?** con enlaces a `/configurador/`, `/muebles-a-medida`, `/shop` y a cada configurador por arquetipo (`/configurador/?arquetipo=<code>`); las tarjetas de arquetipos enlazan al configurador visual con el arquetipo preseleccionado; Odoo añade el botón **Abrir en configurador visual** en el formulario y lista de arquetipos; la barra superior del configurador enlaza a Inicio, Muebles a medida y Tienda.
+- **Deep link del configurador:** `?arquetipo=<code>` (o `?archetype=`) preselecciona el arquetipo activo, carga sus valores recomendados y limpia el parámetro de la URL.
+- **Verificación:** 32 enlaces internos revisados con 0 fallos; `GET /configurador/?arquetipo=custom_bench` muestra Banco / mueble bajo y **217,23 USD** sin errores de consola; capturas reales en `docs/guias/img/web/` con `npm run docs:screenshots:web`.
 
 **Criterios de aceptación:**
 
-- [ ] Páginas Inicio, Fábrica, Muebles a medida y Contacto publicadas en Odoo Website con los textos generados.
-- [ ] Tienda con categorías y al menos 8 productos de ejemplo publicados con ficha, imágenes, precio y stock configurados.
-- [ ] Menú y CTAs al configurador (`/configurador/`) operativos; SEO básico y páginas legales enlazadas.
-- [ ] Textos revisados por el negocio, sin copiar literalmente contenido de terceros; precios/stock/envíos definitivos configurados en Odoo.
+- [x] Páginas Inicio, Fábrica, Muebles a medida y Contacto publicadas en Odoo Website con los textos generados.
+- [x] Tienda con categorías y al menos 8 productos de ejemplo publicados con ficha, imágenes, precio y stock inicial configurados.
+- [x] Menú y CTAs al configurador y a los configuradores por arquetipo operativos; enlaces internos sin errores.
+- [x] SEO básico y páginas legales enlazadas; textos de ejemplo sin copiar literalmente contenido de terceros (revisión comercial final y datos definitivos a cargo del negocio).
 
 ---
 
@@ -788,4 +803,5 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 4. **FIX-017 — Imagen de referencia del mueble a fabricar:** implementado y verificado el 2026-12-24. Captura 3D/fallback 2D en el configurador, almacenamiento inmutable en documento/MO, PDF con imagen y evidencia E2E (`S00017` / `WH/MO/00008`).
 5. **FIX-018 — Imagen de referencia en el alta visual de arquetipos:** implementado y verificado el 2026-12-24 (`infiniti.archetype.reference_image`, `referenceImageDataUrl` en catálogo, tarjeta del cliente; creación visual de arquetipo temporal y limpieza).
 6. **FIX-019 — Despiece exclusivo del fabricante:** implementado el 2026-12-24; el cliente no ve piezas/cortes/componentes en el configurador, mientras el cálculo interno y el despiece histórico/PDF en Odoo siguen activos para costos y fabricación.
-7. **Próxima iteración — FIX-020 y FIX-021 (Propuestos y definidos):** flujo de estimación de costos con fee de fabricación y ejemplos en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md); contenido del sitio web Odoo (fábrica, insumos y accesorios) en [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md).
+7. **FIX-020 — Flujo de estimación de costos con fee de fabricación:** implementado y verificado el 2026-12-24 (fee fijo + tarifas/hora de centros, snapshot con operaciones y PDF de costos, ejemplos A–D, tests 101/101, pedido `S00023`). Ver [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md).
+8. **FIX-021 — Contenido del sitio web Odoo:** implementado y verificado el 2026-12-24 (páginas, menú, tienda con 4 categorías/8 productos, enlaces productos↔configurador y arquetipos↔configurador visual, capturas `docs/guias/img/web/`). Ver [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md).

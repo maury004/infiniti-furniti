@@ -2,12 +2,12 @@
 
 Guía para administradores del configurador: cómo parametrizar en Odoo los **arquetipos de mueble**, los **tipos de material**, los **colores** y el resto del catálogo que alimenta el asistente de 6 pasos.
 
-Las capturas de esta guía se generan automáticamente contra el despliegue Docker real (`Odoo 19`) con `npm run docs:screenshots:odoo` y muestran el catálogo de ejemplo del addon `infiniti_configurator` v1.5.0 (0 errores de consola, sin modificar datos).
+Las capturas de esta guía se generan automáticamente contra el despliegue Docker real (`Odoo 19`) con `npm run docs:screenshots:odoo` y muestran el catálogo de ejemplo del addon `infiniti_configurator` v1.7.0 (0 errores de consola, sin modificar datos).
 
 - **URL local de integración:** <http://localhost:8080/odoo>
 - **Configurador:** <http://localhost:8080/configurador/>
 - **Credenciales del entorno de integración:** `admin` / `admin` (cambiar siempre en producción; solo son para pruebas locales).
-- **Guía relacionada (usuario final):** [`instructivo-parametrizacion.md`](./instructivo-parametrizacion.md) — recorrido paso a paso por el asistente, el despiece y el carrito.
+- **Guía relacionada (usuario final):** [`instructivo-parametrizacion.md`](./instructivo-parametrizacion.md) — recorrido paso a paso por el asistente, resumen y carrito (el despiece no se muestra al cliente).
 - **Referencia técnica:** [`docs/02-domain-rules.md`](../02-domain-rules.md), [`docs/03-architecture.md`](../03-architecture.md) y [`docs/07-despliegue-docker.md`](../07-despliegue-docker.md).
 
 ## Índice
@@ -186,6 +186,7 @@ Ruta: **Configurador → Arquetipos**.
 | **Icono** | Símbolo corto para la tarjeta (semilla: `◺` y `▭`). |
 | **Geometría** | `sloped_cabinet` (**Armario inclinado**, admite alturas distintas) o `flat_bench` (**Mueble recto / banco**, altura uniforme). |
 | **Imagen de referencia** | Opcional (PNG/JPEG/WebP, redimensionada por Odoo a 960×720 máx.). Se guarda en `infiniti.archetype.reference_image` y se publica como `referenceImageDataUrl` en el catálogo; el configurador muestra la imagen en la tarjeta del arquetipo en lugar del icono. Si se deja vacía se usa el icono. |
+| **Fee fijo de fabricación** (`fabrication_fee_fixed`) | Fee fijo en la moneda de la empresa que se suma al costo de fabricación del arquetipo antes del margen (semilla: 10,00 USD). Se rechaza si es negativo; `0` lo desactiva. Se combina con las tarifas/hora de los centros y las duraciones de operación (ver [`docs/10-estimacion-costos-fabricacion.md`](../10-estimacion-costos-fabricacion.md)). |
 | **Activo** | Los inactivos no se listan en el asistente; los estados existentes se normalizan al arquetipo activo. |
 | **Secuencia** y **Descripción** | Orden y texto de ayuda en la tarjeta del asistente. |
 | **Material principal/secundario recomendado** y **Herraje recomendado** | Valores que carga **Cargar valores recomendados**; deben cumplir las restricciones del arquetipo. |
@@ -221,8 +222,8 @@ Ancho, fondo, alto, alto de maletero, repisas, cajones y holgura tienen mínimo 
 2. Rellena nombre, código, icono, geometría y descripción; elige los materiales/herraje recomendados.
 3. Opcionalmente sube una **Imagen de referencia** (render o foto del mueble): se guarda con el arquetipo y el cliente la verá en la tarjeta del paso 1 tras expirar la caché del BFF. Si no hay imagen, se muestra el icono.
 4. Define **Valores recomendados** dentro de los **Límites** que vas a permitir.
-5. Opcionalmente, restringe tipos y/o colores permitidos.
-6. Guarda, espera a que expire la caché del BFF (5 s) y recarga el configurador: la nueva tarjeta aparece en el paso 1 sin recompilar la SPA.
+5. Opcionalmente, restringe tipos y/o colores permitidos y ajusta el **Fee fijo de fabricación** en el bloque **Fabricación** (0 para no aplicar fee fijo).
+6. Guarda, espera a que expire la caché del BFF (5 s) y recarga el configurador: la nueva tarjeta aparece en el paso 1 sin recompilar la SPA. El botón **Abrir en configurador visual** del formulario (y el acceso de la lista) abre `/configurador/?arquetipo=<code>` con el arquetipo preseleccionado; las tarjetas publicadas en `/muebles-a-medida` y `/` usan el mismo enlace.
 7. Si desactivas o eliminas un arquetipo, deja de listarse; los estados guardados en el navegador o importados se normalizan al primer arquetipo activo antes de validarse.
 
 ---
@@ -276,6 +277,8 @@ Checklist rápida antes de dar un cambio por bueno:
 - [ ] El material tiene tipo, color, espesor, precio, densidad, tablero y canto correctos.
 - [ ] El arquetipo tiene recomendados dentro de límites y restricciones coherentes con sus recomendados.
 - [ ] El arquetipo tiene imagen de referencia (si aplica) y el configurador la muestra en la tarjeta del cliente.
+- [ ] El arquetipo tiene fee fijo de fabricación revisado y el configurador muestra el desglose con **Fee de fabricación** y **Costo total**.
+- [ ] El botón **Abrir en configurador visual** (o el enlace de `/muebles-a-medida`) carga `/configurador/?arquetipo=<code>` con el arquetipo preseleccionado.
 - [ ] El configurador muestra la tarjeta, las etiquetas, el filtrado y los límites esperados tras refrescar.
 - [ ] Una configuración de prueba valida y añade al carrito correctamente.
 

@@ -1,6 +1,6 @@
 # 10 — Flujo de estimación de costos del mueble y fee de fabricación
 
-- **Estado:** propuesta para **FIX-020 (Propuesto)** — definición funcional y ejemplos; pendiente de implementación en core/Odoo.
+- **Estado:** **Hecho** — **FIX-020** implementado y verificado el 2026-12-24 en core/BFF/Odoo; flujo funcional, ejemplos y evidencias. Los valores de tarifas/fee son configurables en Odoo (los de ejemplo son la semilla local).
 - **Fecha:** 2026-12-24.
 - **Alcance:** estimación de costos a partir del **arquetipo base** del configurador, incluyendo materiales, canto, herrajes, desperdicio/retazos y **fee de fabricación**; ejemplos con el catálogo semilla de Odoo 19 (USD).
 - **Relacionados:** [`docs/08-next-steps.md`](./08-next-steps.md) (FIX-020), [`docs/02-domain-rules.md`](./02-domain-rules.md), [`docs/manual-tecnico.md`](./manual-tecnico.md), [`docs/guias/guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md).
@@ -11,13 +11,13 @@ Definir un flujo único y auditable para estimar el costo de un mueble configura
 
 ## 2. Entradas del flujo
 
-1. **Arquetipo base** (`infiniti.archetype`): geometría, dimensiones recomendadas y límites, materiales/herraje recomendados, restricciones de catálogo y —a definir en FIX-020— parámetros de fee (fee fijo del arquetipo y/o tarifas por operación).
+1. **Arquetipo base** (`infiniti.archetype`): geometría, dimensiones recomendadas y límites, materiales/herraje recomendados, restricciones de catálogo y —definidos e implementados en FIX-020— parámetros de fee (`fabrication_fee_fixed` y tarifas/hora de centros).
 2. **Configuración del cliente** (`ConfiguratorState`): dimensiones, maletero, repisas, cajones, holgura, material principal/secundario, herraje y unidades.
 3. **Catálogo Odoo** (`/infiniti/api/v1/catalog`): precio/m² de materiales, precio/m de cantos, precio/ud de herrajes, tamaños/lotes de tablero y coste por tablero (`cost_per_board`, opcional), retazos disponibles, margen y moneda.
 4. **Ingeniería determinista** (`src/core/`): `solveGeometry` → piezas; `buildBom` → demanda de material/canto/herraje, peso y costos actuales; `optimizeFurnitureCuts` → plan de corte, tableros usados, desperdicio y retazos; `buildManufacturingSnapshot` → operaciones sugeridas (tipos de material) y componentes por UoM.
 5. **Parámetros de taller Odoo**: `mrp.workcenter.costs_hour` (tarifa por hora de cada centro), duración estimada por operación (`infiniti.material.type.operation_duration_minutes`, `infiniti.settings.assembly_duration_minutes` y `finishing_duration_minutes`) y eventual fee fijo del arquetipo.
 
-## 3. Flujo propuesto de cálculo
+## 3. Flujo implementado de cálculo
 
 ```text
 Arquetipo base + estado del cliente
@@ -38,7 +38,7 @@ Arquetipo base + estado del cliente
 
 ### 3.1 Costos directos de materiales
 
-- **Tableros:** el precio por m² del material multiplica la superficie consumida. El flujo objetivo debe tomar el **consumo real del plan de corte** (`snapshot.components` de tipo `material`: área de tableros nuevos y retazos usados, incluido kerf/desperdicio) y no solo el área neta de piezas, para que el desperdicio y el uso de retazos queden reflejados en el costo. Los ejemplos de la sección 5 usan de momento el costo actual del BOM por área de pieza (coherente con la cotización vigente) como línea base comparable; la migración a consumo real se evaluará en la implementación de FIX-020.
+- **Tableros:** el precio por m² del material multiplica la superficie consumida. La implementación FIX-020 mantiene la base de costo actual del BOM por **área neta de piezas** (coherente con la cotización vigente y los ejemplos de la sección 5). Tomar el consumo real de tableros/retazos del plan de corte (`sheets`/`components` de tipo `material`, incluido kerf/desperdicio) queda como mejora futura a evaluar cuando el negocio defina la valoración de retazos.
 - **Canto:** metros lineales de canto de los bordes canteados × precio por metro del tipo de canto (o precio global de Ajustes si falta).
 - **Herrajes:** cantidad (p. ej. nº de cajones × kit) × precio unitario del herraje.
 - **Retazos/desperdicio:** los retazos reutilizables del plan de corte y los sobrantes creados al cerrar MO afectan la valoración de inventario; definir si el costo usa el área de tablero nuevo, el retazo valorizado o un promedio ponderado.
@@ -56,7 +56,7 @@ fee_fabricacion = fee_fijo_arquetipo
 
 - **Coste por hora de centro:** usar `mrp.workcenter.costs_hour` estándar de Odoo (o un campo equivalente en `infiniti.settings` si no se desea depender de costos de MRP).
 - **Duración:** la que ya generan los tipos de material y Ajustes de fabricación; el snapshot registra los tipos presentes y las operaciones, por lo que el cálculo es determinista.
-- **Fee fijo del arquetipo:** nuevo campo propuesto `infiniti.archetype.fabrication_fee_fixed` (moneda de la empresa) para preparación/administración base; por defecto `0` si el negocio prefiere solo tarifas por hora.
+- **Fee fijo del arquetipo:** campo `infiniti.archetype.fabrication_fee_fixed` (moneda de la empresa) para preparación/administración base; por defecto semilla `10,00` USD y `0` si el negocio prefiere solo tarifas por hora.
 - **Fee de fabricación en el precio:** se suma antes del margen (el margen comercial ya incluye el fee como parte del costo total) o, alternativamente, se podría facturar como ítem separado; recomendación: **incluirlo en el precio unitario del mueble** y conservar su detalle en el registro interno/fabricante.
 
 ### 3.3 Precio, impuestos y permisos
@@ -65,20 +65,21 @@ fee_fabricacion = fee_fijo_arquetipo
 - El **cliente** ve el precio orientativo (y, si el negocio lo decide, un desglose comercial; nunca piezas/cortes/despiece). El **fabricante** ve el desglose de costos, operaciones, fee, margen y despiece en Odoo.
 - Todos los importes se manejan en **centavos enteros** y el BFF recalcula siempre; el navegador no fija precios ni costos.
 
-## 4. Datos y configuración a añadir (propuesta FIX-020)
+## 4. Datos y configuración implementados (FIX-020)
 
 | Dónde | Campo / dato | Uso |
 | --- | --- | --- |
-| `infiniti.archetype` | `fabrication_fee_fixed` | Fee fijo por arquetipo (opcional, moneda empresa). |
-| `mrp.workcenter` | `costs_hour` (existente) | Tarifa por hora de cada centro; cargar valores reales en Odoo. |
-| `infiniti.material.type` | `operation_duration_minutes`, `workcenter_id` (existentes) | Duración/centro por tipo de material. |
-| `infiniti.settings` | `assembly_duration_minutes`, `finishing_duration_minutes` (existentes) | Duración de operaciones globales. |
-| `Catalog`/snapshot | Costos de fee/tarifas y `costBreakdown` | Permitir que `src/core` y el BFF calculen el precio final y el fabricante audite el desglose. |
-| `infiniti.configuration` / `infiniti.despiece.document` | `cost_breakdown_json` opcional | Histórico de costos congelado por configuración/MO. |
+| `infiniti.archetype` | `fabrication_fee_fixed` | Fee fijo por arquetipo (opcional, moneda empresa). Semilla local: 10,00 USD; editable en **Configurador → Arquetipos → Fabricación**. |
+| `mrp.workcenter` | `costs_hour` | Tarifa por hora de cada centro; semilla local: `WC-MELAMINA` 12, `WC-MDF` 14, `WC-MADERA` 16, `WC-METAL` 18, `WC-ENSAMBLAJE` 15, `WC-ACABADOS` 13 USD/h. Editable en **Fabricación → Configuración → Centros de trabajo**. |
+| `infiniti.material.type` | `operation_duration_minutes`, `workcenter_id` | Duración y centro por tipo de material; semilla 30/35/40/45 min según tipo. |
+| `infiniti.settings` | `assembly_duration_minutes`, `finishing_duration_minutes` y centros | Duración de operaciones globales (45 y 30 min) y centros `WC-ENSAMBLAJE`/`WC-ACABADOS`. |
+| `Catalog` (`/api/v1/catalog`) | `materialTypes[].operationDurationMinutes/costPerHourCents`, `pricing.assembly*`/`finishing*`, `archetypes[].fabricationFeeFixedCents` | El catálogo entrega tarifas/duraciones al MVP sin valores fijos en el frontend. |
+| `src/core` (`schema.ts`, `bom.ts`, `manufacturing.ts`) | `fabricationOperationsCents`, `fabricationFeeFixedCents`, `fabricationFeeCents`, `costTotalCents`, `costs.operations[]` | Cálculo determinista del fee y desglose por operación en centavos. |
+| `infiniti.configuration` / `infiniti.despiece.document` | `totals_json`, `snapshot_json` (bloque `costs` con `operations[]`), PDF QWeb | Histórico congelado de costos por configuración y documento; PDF del fabricante con sección **Costos de fabricación (uso interno)**. |
 
 ## 5. Ejemplos de costos (catálogo semilla, USD)
 
-**Supuestos de ejemplo** (ilustrativos, a confirmar por el negocio antes de implementar):
+**Supuestos de la semilla local** (configurables en Odoo; valores de integración, no definitivos de negocio):
 
 - Moneda USD; precios de materiales/cantos/herrajes del catálogo semilla del entorno de integración; margen actual 30 %.
 - Tarifas de centro ilustrativas: Melamina **12 USD/h**, MDF lacado **14 USD/h**, Madera/contrachapado **16 USD/h**, Ensamblaje **15 USD/h**, Acabados **13 USD/h**.
@@ -98,21 +99,29 @@ Desglose del fee de centros en el caso **D** (tiene dos tipos de material):
 - Corte MDF (35 min × 14 USD/h) = 8,17 USD; Corte contrachapado (40 min × 16 USD/h) = 10,67 USD; Ensamblaje (45 min × 15 USD/h) = 11,25 USD; Acabados (30 min × 13 USD/h) = 6,50 USD → **36,59 USD**.
 - Casos A/B/C (solo tipo melamina): 6,00 + 11,25 + 6,50 = **23,75 USD**.
 
-> **Lectura:** el fee de fabricación y su margen incrementan el precio sin impuestos en **43,88 USD** (A/B/C) o **60,57 USD** (D) respecto de la fórmula actual sin fee. Los valores de tarifas y fee fijo son parámetros de ejemplo: el negocio debe confirmar tarifas reales y si el fee fijo va por arquetipo, por pedido o no aplica.
+> **Lectura:** el fee de fabricación y su margen incrementan el precio sin impuestos en **43,88 USD** (A/B/C) o **60,57 USD** (D) respecto de la fórmula anterior sin fee. Los valores de tarifas y fee fijo son parámetros configurables en Odoo (semilla local); el negocio debe ajustar tarifas reales/hora y decidir si mantiene el fee fijo por arquetipo, por pedido o lo desactiva (`0`).
 
-## 6. Decisiones a confirmar antes de implementar FIX-020
+## 6. Decisiones aplicadas en FIX-020
 
-1. **Modelo del fee:** ¿fee fijo por arquetipo + tarifas por hora de centro (propuesto), solo tarifas por hora, porcentaje del material o fee por m²/pieza?
-2. **Base de costo de tableros:** ¿consumo real de tableros/retazos del plan de corte (incluye desperdicio) o área neta de piezas como hoy? ¿Cómo se valoran los retazos reutilizados?
-3. **Visibilidad:** ¿el cliente ve solo el precio final o también un desglose comercial (materiales/margen/fee)? El despiece y el detalle de operaciones quedan siempre para el fabricante.
-4. **Margen:** ¿se mantiene `precio = costo_total × (1 + margen%)` o se cambia a margen sobre precio de venta?
-5. **Contabilidad/analítica:** ¿el fee se registra como ingreso/costo separado en Odoo o solo se incorpora al precio del producto configurado?
-6. **Histórico:** ¿congelar el desglose de costos en `infiniti.despiece.document` junto al snapshot para auditoría de la MO?
+1. **Modelo del fee:** fee fijo por arquetipo (`fabrication_fee_fixed`) + tarifas por hora de centro (`mrp.workcenter.costs_hour`) × duración de operaciones (tipo de material, ensamblaje y acabados si hay canto).
+2. **Base de costo de tableros:** área neta de piezas del BOM (base actual); consumo real de tableros/retazos y valoración de retazos quedan como mejora futura.
+3. **Visibilidad:** el cliente ve el precio final y un desglose comercial agregado (materiales, canto, herrajes, fee, margen) sin operaciones por centro ni despiece; el fabricante ve operaciones/centros, fee, margen, snapshot y PDF interno en Odoo.
+4. **Margen:** se mantiene `precio = costo_total × (1 + margen% / 100)`, redondeado a centavos.
+5. **Contabilidad/analítica:** el fee se incorpora al precio unitario del producto configurado; no se generan asientos separados en esta fase.
+6. **Histórico:** el desglose se congela en `snapshot_json` (`costs.operations[]`), `totals_json` de la configuración y el PDF histórico; los cambios posteriores de tarifas no alteran documentos existentes.
 
-## 7. Criterios de aceptación propuestos
+## 7. Criterios de aceptación (FIX-020)
 
-- [ ] El cálculo parte del arquetipo base y del catálogo Odoo, sin valores fijos en el frontend.
-- [ ] El precio final incluye fee de fabricación configurable y es reproducible/determinista en core, BFF y Odoo.
-- [ ] El cliente solo ve el precio final (y desglose comercial si se aprueba), nunca piezas/cortes/operaciones internas.
-- [ ] El fabricante dispone del desglose completo (materiales, operaciones/centros, fee, margen) en Odoo/MO.
-- [ ] Existen ejemplos documentados y probados contra el catálogo semilla; tests core/BFF/Odoo y documentación actualizados.
+- [x] El cálculo parte del arquetipo base y del catálogo Odoo, sin valores fijos en el frontend.
+- [x] El precio final incluye fee de fabricación configurable y es reproducible/determinista en core, BFF y Odoo.
+- [x] El cliente solo ve el precio final y desglose comercial agregado, nunca piezas/cortes/operaciones internas.
+- [x] El fabricante dispone del desglose completo (materiales, operaciones por centro/tipo, fee, margen) en Odoo/MO/PDF.
+- [x] Existen ejemplos documentados y probados contra el catálogo semilla; tests core/BFF/Odoo y documentación actualizados.
+
+## 8. Implementación y verificación (FIX-020, 2026-12-24)
+
+- **Core:** `MaterialTypeSpecSchema` añade `operationDurationMinutes`/`costPerHourCents`; `ArchetypeSpecSchema` añade `fabricationFeeFixedCents`; `PricingConfigSchema` añade duraciones/tarifas de ensamblaje y acabados. `bom.ts` calcula `fabricationOperationsCents`, `fabricationFeeFixedCents`, `fabricationFeeCents`, `costTotalCents` y `fabricationOperations[]`; `manufacturing.ts` congela `costs` con `operations[]` y moneda en el snapshot determinista.
+- **BFF/Odoo:** `controllers/api.py` serializa tarifas/duraciones desde los centros/tipos de material y ajustes; el precio autoritativo enviado al carrito ya incluye el fee. Odoo actualiza manifiesto `infiniti_configurator` **1.7.0** (migración `19.0.1.7.0` que completa el fee fijo semilla) e `infiniti_manufacturing` **1.1.0** (migración `19.0.1.1.0` que completa tarifas/hora de centros). El PDF histórico incluye el bloque **Costos de fabricación (uso interno)**.
+- **UI:** el inspector del cliente muestra las filas **Subtotal materiales**, **Fee de fabricación**, **Costo total**, **Margen** y **Total sin impuestos**, sin despiece ni detalle de operaciones.
+- **Tests:** `npm run typecheck`, `npm test` (**101/101**: nuevos tests de fee, operaciones multi-tipo y snapshot; test BFF de precio/snapshot con fee), `npm run build` y `npm run server:build` en verde.
+- **Evidencia real:** `GET /api/v1/catalog` devuelve `fabricationFeeFixedCents=1000` en ambos arquetipos, tarifas de tipos de material y `pricing.assemblyCostPerHourCents=1500`/`finishingCostPerHourCents=1300`; configurador por defecto muestra **329,98 USD** (ejemplo A) y el arquetipo banco con deep link `?arquetipo=custom_bench` muestra **217,23 USD** (ejemplo C). Pedido E2E `S00023` / configuración `25` / `WH/MO/00009` (finalizada) guarda `totals_json` y `snapshot_json` con `fabricationFeeCents=3375`, `costTotalCents=25383`, `marginCents=7615`, `totalCents=32998` y operaciones `[melamina 600, ensamblaje 1125, acabados 650]`; PDF histórico de 71 KB con el desglose. Capturas del instructivo y de administración regeneradas (`06-resumen.png` muestra **500,80 USD** del ejemplo B con fee).
