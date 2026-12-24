@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_infiniti_despiece_document_system,infiniti.despiece.document.system,model_infiniti_despiece_document,base.group_system,1,1,1,1
+access_infiniti_despiece_document_manager,infiniti.despiece.document.manager,model_infiniti_despiece_document,group_infiniti_production_manager,1,0,0,0
+access_infiniti_despiece_document_operator,infiniti.despiece.document.operator,model_infiniti_despiece_document,group_infiniti_operator,1,0,0,0
+access_infiniti_configuration_manager,infiniti.configuration.manager,model_infiniti_configuration,group_infiniti_production_manager,1,0,0,0
+access_hr_employee_infiniti_manager,hr.employee.infiniti.manager,hr.model_hr_employee,group_infiniti_production_manager,1,0,0,0
+access_hr_employee_infiniti_operator,hr.employee.infiniti.operator,hr.model_hr_employee,group_infiniti_operator,1,0,0,0

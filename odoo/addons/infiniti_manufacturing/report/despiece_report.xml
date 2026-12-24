@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_despiece_document" model="ir.actions.report">
+        <field name="name">Despiece de fabricación</field>
+        <field name="model">infiniti.despiece.document</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">infiniti_manufacturing.report_despiece_document</field>
+        <field name="report_file">infiniti_manufacturing.report_despiece_document</field>
+        <field name="print_report_name">'Despiece - %s' % (object.name)</field>
+        <field name="binding_model_id" ref="model_infiniti_despiece_document"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_despiece_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <t t-set="data" t-value="o.report_data()"/>
+                    <t t-set="snapshot" t-value="data['snapshot']"/>
+                    <t t-set="totals" t-value="data['totals']"/>
+                    <t t-set="dimensions" t-value="data['dimensions']"/>
+                    <div class="page">
+                        <h2>Despiece de fabricación</h2>
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <p><strong>Mueble:</strong> <span t-out="snapshot.get('displayName') or o.name"/></p>
+                                <p><strong>Arquetipo:</strong> <span t-out="snapshot.get('archetypeLabel') or snapshot.get('archetype') or '-'"/></p>
+                                <p><strong>Dimensiones (cm):</strong>
+                                    <span t-out="dimensions.get('widthCm')"/> ×
+                                    <span t-out="dimensions.get('depthCm')"/> ×
+                                    <span t-out="dimensions.get('heightLeftCm')"/>
+                                    <t t-if="dimensions.get('heightLeftCm') != dimensions.get('heightRightCm')">
+                                        / <span t-out="dimensions.get('heightRightCm')"/>
+                                    </t>
+                                </p>
+                            </div>
+                            <div class="col-6">
+                                <p><strong>Configuración:</strong> <span t-out="o.config_uuid"/></p>
+                                <p><strong>Versión del despiece:</strong> v<span t-out="o.version"/></p>
+                                <p><strong>Versión de catálogo:</strong> <span t-out="snapshot.get('catalogVersion') or '-'"/></p>
+                                <p><strong>Fecha:</strong> <span t-out="o.create_date"/></p>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-3"><strong>Piezas:</strong> <span t-out="totals.get('panelCount')"/></div>
+                            <div class="col-3"><strong>Tableros:</strong> <span t-out="totals.get('boardCount')"/></div>
+                            <div class="col-3"><strong>Peso:</strong> <span t-out="totals.get('weightKg')"/> kg</div>
+                            <div class="col-3"><strong>Aprovechamiento:</strong> <span t-out="totals.get('utilizationPct')"/> %</div>
+                        </div>
+
+                        <h4>Materiales</h4>
+                        <table class="table table-sm o_main_table">
+                            <thead>
+                                <tr>
+                                    <th>Código</th>
+                                    <th>Material</th>
+                                    <th>Tipo</th>
+                                    <th>Color</th>
+                                    <th>Espesor (mm)</th>
+                                    <th>Tablero (mm)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="data['materials']" t-as="material">
+                                    <td><span t-out="material.get('code')"/></td>
+                                    <td><span t-out="material.get('label')"/></td>
+                                    <td><span t-out="material.get('typeLabel') or material.get('type')"/></td>
+                                    <td><span t-out="material.get('colorHex')"/></td>
+                                    <td><span t-out="material.get('thicknessMm')"/></td>
+                                    <td><span t-out="material.get('boardWidthMm')"/> × <span t-out="material.get('boardHeightMm')"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h4>Componentes y consumos previstos</h4>
+                        <table class="table table-sm o_main_table">
+                            <thead>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <th>Código</th>
+                                    <th>Componente</th>
+                                    <th>UoM</th>
+                                    <th class="text-end">Cantidad</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="data['components']" t-as="component">
+                                    <td><span t-out="component.get('kind')"/></td>
+                                    <td><span t-out="component.get('code')"/></td>
+                                    <td><span t-out="component.get('label')"/></td>
+                                    <td><span t-out="component.get('uom')"/></td>
+                                    <td class="text-end"><span t-out="component.get('quantity')"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h4>Piezas del despiece</h4>
+                        <table class="table table-sm o_main_table">
+                            <thead>
+                                <tr>
+                                    <th>Etiqueta</th>
+                                    <th>Material</th>
+                                    <th>Largo × Ancho × Espesor (mm)</th>
+                                    <th>Veta</th>
+                                    <th>Canto (mm)</th>
+                                    <th>Canto tipo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="data['pieces']" t-as="piece">
+                                    <td><span t-out="piece.get('label')"/></td>
+                                    <td><span t-out="piece.get('materialCode')"/></td>
+                                    <td><span t-out="piece.get('widthMm')"/> × <span t-out="piece.get('heightMm')"/> × <span t-out="piece.get('thicknessMm')"/></td>
+                                    <td><span t-out="piece.get('grain')"/></td>
+                                    <td><span t-out="piece.get('edgeLengthMm')"/></td>
+                                    <td><span t-out="piece.get('edgeBandId') or '-'"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h4>Tableros y retazos</h4>
+                        <table class="table table-sm o_main_table">
+                            <thead>
+                                <tr>
+                                    <th>Tablero</th>
+                                    <th>Material</th>
+                                    <th>Dimensiones (mm)</th>
+                                    <th>¿Retazo?</th>
+                                    <th>Ubicación</th>
+                                    <th class="text-end">Aprovechamiento (%)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="data['sheets']" t-as="sheet">
+                                    <td><span t-out="sheet.get('boardId')"/></td>
+                                    <td><span t-out="sheet.get('materialId')"/></td>
+                                    <td><span t-out="sheet.get('boardWidthMm')"/> × <span t-out="sheet.get('boardHeightMm')"/></td>
+                                    <td><span t-out="'Sí' if sheet.get('isRemnant') else 'No'"/></td>
+                                    <td><span t-out="sheet.get('boardLabel') or '-'"/> <span t-out="sheet.get('boardLot') or ''"/></td>
+                                    <td class="text-end"><span t-out="sheet.get('utilizationPct')"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <p class="small text-muted mt-4">
+                            Documento histórico generado a partir del snapshot de fabricación.
+                            Hash SHA-256: <span t-out="o.snapshot_hash"/>
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

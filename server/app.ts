@@ -1,9 +1,13 @@
+import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import {
   CartRequestSchema,
   DEFAULT_THEME,
+  ManufacturingSnapshotError,
   buildBom,
-  findArchetype,
+  buildManufacturingSnapshot,
+  canonicalJson,
+  describeManufacturingConfiguration,
   parseCatalog,
   parseTheme,
   solveGeometry,
@@ -113,11 +117,7 @@ function errorJson(
 }
 
 function describeConfiguration(state: ConfiguratorState, catalog: Catalog): string {
-  const { widthCm, depthCm, heightLeftCm, heightRightCm } = state.dimensions;
-  const archetype = findArchetype(catalog, state.archetype);
-  const name = archetype?.label ?? state.archetype;
-  const heights = heightLeftCm === heightRightCm ? `${heightLeftCm}` : `${heightLeftCm}/${heightRightCm}`;
-  return `${name} ${widthCm}×${depthCm}×${heights} cm`;
+  return describeManufacturingConfiguration(state, catalog);
 }
 
 export function buildApp(deps: AppDeps): Hono {
@@ -224,6 +224,25 @@ export function buildApp(deps: AppDeps): Hono {
       const model = solveGeometry(state, catalog);
       const bom = buildBom(model, catalog, state);
       const totals: QuoteTotals = bom.totals;
+      let manufacturingSnapshot: { json: string; hash: string };
+      try {
+        const snapshot = buildManufacturingSnapshot(state, catalog);
+        const snapshotJson = canonicalJson(snapshot);
+        manufacturingSnapshot = {
+          json: snapshotJson,
+          hash: createHash("sha256").update(snapshotJson, "utf8").digest("hex"),
+        };
+      } catch (error) {
+        if (error instanceof ManufacturingSnapshotError) {
+          return c.json(
+            errorJson("INVALID_CONFIGURATION", "No se pudo generar el despiece de fabricación.", [
+              { path: "cutPlan", message: error.message },
+            ]),
+            400
+          );
+        }
+        throw error;
+      }
 
       const forwardedHost = c.req.header("x-forwarded-host") ?? c.req.header("host");
       const forwardedProto = c.req.header("x-forwarded-proto") ?? new URL(c.req.url).protocol.replace(":", "");
@@ -242,6 +261,7 @@ export function buildApp(deps: AppDeps): Hono {
             panelCount: bom.panelCount,
             totalAreaM2: bom.totalAreaM2,
           },
+          manufacturingSnapshot,
         },
         { cookie, forwardedHost, forwardedProto }
       );

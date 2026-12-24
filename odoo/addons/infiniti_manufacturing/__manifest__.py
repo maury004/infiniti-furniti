@@ -1,0 +1,26 @@
+{
+  "name": "Infiniti Furniti Manufacturing",
+  "version": "1.0.0",
+  "author": "Infiniti Furniti",
+  "summary": "Fabricación bajo demanda de muebles configurados: variantes, BOM, despiece histórico, centros, empleados y consumos",
+  "category": "Manufacturing",
+  "depends": [
+    "infiniti_configurator",
+    "sale_management",
+    "sale_stock",
+    "sale_mrp",
+    "stock",
+    "mrp",
+    "hr",
+  ],
+  "data": [
+    "security/security.xml",
+    "security/ir.model.access.csv",
+    "report/despiece_report.xml",
+    "views/views.xml",
+  ],
+  "post_init_hook": "post_init_hook",
+  "installable": True,
+  "application": False,
+  "license": "LGPL-3",
+}

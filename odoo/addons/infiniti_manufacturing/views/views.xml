@@ -1,0 +1,407 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Catálogo: producto de inventario y mapeo de fabricación -->
+    <record id="view_infiniti_material_form_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.material.form.manufacturing</field>
+        <field name="model">infiniti.material</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_material_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='active']" position="after">
+                <field name="product_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_material_list_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.material.list.manufacturing</field>
+        <field name="model">infiniti.material</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_material_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='active']" position="after">
+                <field name="product_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_edgeband_form_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.edgeband.form.manufacturing</field>
+        <field name="model">infiniti.edgeband</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_edgeband_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='active']" position="after">
+                <field name="product_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_edgeband_list_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.edgeband.list.manufacturing</field>
+        <field name="model">infiniti.edgeband</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_edgeband_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='active']" position="after">
+                <field name="product_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_hardware_form_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.hardware.form.manufacturing</field>
+        <field name="model">infiniti.hardware</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_hardware_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='active']" position="after">
+                <field name="product_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_hardware_list_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.hardware.list.manufacturing</field>
+        <field name="model">infiniti.hardware</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_hardware_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='active']" position="after">
+                <field name="product_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_material_type_form_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.material.type.form.manufacturing</field>
+        <field name="model">infiniti.material.type</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_material_type_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='description']" position="before">
+                <group string="Fabricación">
+                    <group>
+                        <field name="workcenter_id"/>
+                        <field name="operation_name"/>
+                    </group>
+                    <group>
+                        <field name="operation_duration_minutes"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_material_type_list_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.material.type.list.manufacturing</field>
+        <field name="model">infiniti.material.type</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_material_type_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='active']" position="before">
+                <field name="workcenter_id"/>
+                <field name="operation_name" optional="hide"/>
+                <field name="operation_duration_minutes" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_settings_form_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.settings.form.manufacturing</field>
+        <field name="model">infiniti.settings</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_settings_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Fabricación">
+                    <group>
+                        <field name="manufactured_product_tmpl_id"/>
+                        <field name="configuration_attribute_id"/>
+                    </group>
+                    <group>
+                        <field name="assembly_workcenter_id"/>
+                        <field name="assembly_duration_minutes"/>
+                        <field name="finishing_workcenter_id"/>
+                        <field name="finishing_duration_minutes"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_configuration_form_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.configuration.form.manufacturing</field>
+        <field name="model">infiniti.configuration</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_configuration_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Fabricación" name="manufacturing">
+                    <group>
+                        <group>
+                            <field name="configured_product_id" readonly="1"/>
+                            <field name="configured_bom_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="despiece_document_id" readonly="1"/>
+                            <field name="manufacturing_snapshot_hash" readonly="1"/>
+                        </group>
+                    </group>
+                    <field name="production_ids" readonly="1">
+                        <list>
+                            <field name="name"/>
+                            <field name="state"/>
+                            <field name="infiniti_business_state"/>
+                            <field name="infiniti_progress_pct"/>
+                        </list>
+                    </field>
+                    <field name="manufacturing_snapshot_json" readonly="1"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_configuration_list_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.configuration.list.manufacturing</field>
+        <field name="model">infiniti.configuration</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_configuration_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field name="configured_product_id" optional="show"/>
+                <field name="despiece_document_id" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_offcut_form_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.offcut.form.manufacturing</field>
+        <field name="model">infiniti.offcut</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_offcut_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='config_uuid']" position="after">
+                <field name="production_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_infiniti_offcut_list_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">infiniti.offcut.list.manufacturing</field>
+        <field name="model">infiniti.offcut</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_offcut_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='available']" position="after">
+                <field name="production_id" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Documento histórico de despiece -->
+    <record id="view_infiniti_despiece_document_list" model="ir.ui.view">
+        <field name="name">infiniti.despiece.document.list</field>
+        <field name="model">infiniti.despiece.document</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name"/>
+                <field name="configuration_id"/>
+                <field name="config_uuid"/>
+                <field name="version"/>
+                <field name="product_id"/>
+                <field name="snapshot_hash" optional="hide"/>
+                <field name="create_date"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_infiniti_despiece_document_form" model="ir.ui.view">
+        <field name="name">infiniti.despiece.document.form</field>
+        <field name="model">infiniti.despiece.document</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_download_pdf" type="object" string="Descargar PDF" class="btn-primary"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="configuration_id"/>
+                            <field name="config_uuid"/>
+                            <field name="version"/>
+                        </group>
+                        <group>
+                            <field name="product_id"/>
+                            <field name="bom_id"/>
+                            <field name="snapshot_hash"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Snapshot JSON" name="snapshot">
+                            <field name="snapshot_json" readonly="1"/>
+                        </page>
+                        <page string="PDF" name="pdf">
+                            <field name="pdf_document" filename="name" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_infiniti_despiece_document" model="ir.actions.act_window">
+        <field name="name">Despieces históricos</field>
+        <field name="res_model">infiniti.despiece.document</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Aún no hay despieces históricos
+            </p>
+            <p>
+                Se genera una copia inmutable del despiece al añadir una configuración al carrito.
+            </p>
+        </field>
+    </record>
+
+    <menuitem id="menu_infiniti_despieces_catalog"
+              name="Despieces históricos"
+              parent="infiniti_configurator.menu_infiniti_root"
+              action="action_infiniti_despiece_document"
+              sequence="50"
+              groups="base.group_system"/>
+    <menuitem id="menu_infiniti_despieces_operations"
+              name="Despieces históricos"
+              parent="mrp.menu_mrp_manufacturing"
+              action="action_infiniti_despiece_document"
+              sequence="30"
+              groups="group_infiniti_production_manager,group_infiniti_operator"/>
+
+    <!-- Extensión de orden de fabricación -->
+    <record id="mrp_production_form_view_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">mrp.production.form.manufacturing</field>
+        <field name="model">mrp.production</field>
+        <field name="inherit_id" ref="mrp.mrp_production_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button class="oe_stat_button" name="action_view_despiece" type="object"
+                        icon="fa-file-pdf" string="Despiece"
+                        invisible="not infiniti_despiece_document_id"/>
+                <button class="oe_stat_button" name="action_view_infiniti_configuration" type="object"
+                        icon="fa-cogs" string="Configuración"
+                        invisible="not infiniti_configuration_id"/>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]" position="after">
+                <group>
+                    <group>
+                        <field name="infiniti_business_state" readonly="1"/>
+                        <field name="infiniti_progress_pct" readonly="1"/>
+                        <field name="infiniti_configuration_id" readonly="1"/>
+                    </group>
+                    <group>
+                        <field name="infiniti_despiece_document_id" readonly="1"/>
+                        <field name="infiniti_despiece_version" readonly="1"/>
+                        <field name="infiniti_despiece_hash" readonly="1"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mrp_production_tree_view_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">mrp.production.list.manufacturing</field>
+        <field name="model">mrp.production</field>
+        <field name="inherit_id" ref="mrp.mrp_production_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field name="infiniti_business_state" optional="show"/>
+                <field name="infiniti_progress_pct" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Extensión de órdenes de trabajo -->
+    <record id="view_mrp_production_work_order_search_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">mrp.workorder.search.manufacturing</field>
+        <field name="model">mrp.workorder</field>
+        <field name="inherit_id" ref="mrp.view_mrp_production_work_order_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='product_id']" position="after">
+                <field name="infiniti_employee_id"/>
+                <field name="infiniti_business_state"/>
+            </xpath>
+            <xpath expr="//filter[@name='late']" position="after">
+                <filter string="Mis trabajos" name="my_workorders"
+                        domain="[('infiniti_employee_id.user_id', '=', uid)]"/>
+                <filter string="Pendientes / planificadas / asignadas" name="infiniti_pending"
+                        domain="[('infiniti_business_state', 'in', ['pending', 'planned', 'assigned'])]"/>
+                <filter string="En proceso" name="infiniti_in_progress"
+                        domain="[('infiniti_business_state', '=', 'in_progress')]"/>
+                <filter string="Finalizadas" name="infiniti_done"
+                        domain="[('infiniti_business_state', '=', 'done')]"/>
+            </xpath>
+            <xpath expr="//search/group" position="inside">
+                <filter string="Empleado" name="infiniti_group_employee"
+                        context="{'group_by': 'infiniti_employee_id'}"/>
+                <filter string="Estado de negocio" name="infiniti_group_business_state"
+                        context="{'group_by': 'infiniti_business_state'}"/>
+                <filter string="Centro de trabajo" name="infiniti_group_workcenter"
+                        context="{'group_by': 'workcenter_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mrp_production_workorder_tree_editable_view_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">mrp.production.work.order.list.manufacturing</field>
+        <field name="model">mrp.workorder</field>
+        <field name="inherit_id" ref="mrp.mrp_production_workorder_tree_editable_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='workcenter_id']" position="after">
+                <field name="infiniti_employee_id" optional="show"/>
+                <field name="infiniti_business_state" widget="badge" optional="show"
+                       decoration-info="infiniti_business_state == 'in_progress'"
+                       decoration-success="infiniti_business_state == 'done'"
+                       decoration-danger="infiniti_business_state == 'cancelled'"
+                       decoration-warning="infiniti_business_state == 'assigned'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mrp_production_workorder_form_view_inherit_manufacturing" model="ir.ui.view">
+        <field name="name">mrp.production.work.order.form.manufacturing</field>
+        <field name="model">mrp.workorder</field>
+        <field name="inherit_id" ref="mrp.mrp_production_workorder_form_view_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='workcenter_id']" position="after">
+                <field name="infiniti_employee_id"/>
+                <field name="infiniti_business_state" readonly="1"/>
+                <field name="infiniti_progress_pct" readonly="1"/>
+                <field name="infiniti_assigned_at" readonly="1"/>
+                <field name="infiniti_assigned_by_id" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_infiniti_my_workorders" model="ir.actions.act_window">
+        <field name="name">Mis órdenes de trabajo</field>
+        <field name="res_model">mrp.workorder</field>
+        <field name="view_mode">list,kanban,form,calendar</field>
+        <field name="search_view_id" ref="mrp.view_mrp_production_work_order_search"/>
+        <field name="context">{'search_default_my_workorders': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No tienes órdenes de trabajo asignadas
+            </p>
+        </field>
+    </record>
+
+    <record id="action_infiniti_workorders_by_center" model="ir.actions.act_window">
+        <field name="name">Trabajos por centro</field>
+        <field name="res_model">mrp.workorder</field>
+        <field name="view_mode">list,kanban,form,calendar</field>
+        <field name="search_view_id" ref="mrp.view_mrp_production_work_order_search"/>
+        <field name="context">{'search_default_infiniti_group_workcenter': True}</field>
+    </record>
+
+    <menuitem id="menu_infiniti_my_workorders"
+              name="Mis órdenes de trabajo"
+              parent="mrp.menu_mrp_manufacturing"
+              action="action_infiniti_my_workorders"
+              sequence="20"
+              groups="group_infiniti_production_manager,group_infiniti_operator"/>
+    <menuitem id="menu_infiniti_workorders_by_center"
+              name="Trabajos por centro"
+              parent="mrp.menu_mrp_manufacturing"
+              action="action_infiniti_workorders_by_center"
+              sequence="21"
+              groups="group_infiniti_production_manager,group_infiniti_operator"/>
+</odoo>

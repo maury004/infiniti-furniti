@@ -12,6 +12,12 @@ export interface OdooCartPayload {
   unitPriceCents: number;
   displayName: string;
   totals: Record<string, unknown>;
+  manufacturingSnapshot: {
+    /** JSON canónico (claves ordenadas, sin espacios) del snapshot de fabricación. */
+    json: string;
+    /** SHA-256 hexadecimal del JSON canónico. */
+    hash: string;
+  };
 }
 
 export interface OdooCartResult {

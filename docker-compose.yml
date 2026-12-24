@@ -29,12 +29,13 @@ services:
       - -d
       - ${ODOO_DB:-odoo}
       - -i
-      - website_sale,infiniti_configurator
+      - website_sale,infiniti_configurator,infiniti_manufacturing
       - --without-demo
       - --proxy-mode
     volumes:
       - odoo-data:/var/lib/odoo
       - ./odoo/addons/infiniti_configurator:/mnt/extra-addons/infiniti_configurator:ro
+      - ./odoo/addons/infiniti_manufacturing:/mnt/extra-addons/infiniti_manufacturing:ro
     restart: unless-stopped
 
   server:

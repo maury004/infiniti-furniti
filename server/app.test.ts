@@ -212,6 +212,12 @@ describe("BFF", () => {
     expect(odoo.calls).toHaveLength(1);
     expect(odoo.calls[0]?.configUuid).toBe(key);
     expect(odoo.calls[0]?.unitPriceCents).toBe(body.totals.totalCents);
+    expect(odoo.calls[0]?.manufacturingSnapshot.hash).toMatch(/^[0-9a-f]{64}$/);
+    const snapshot = JSON.parse(odoo.calls[0]!.manufacturingSnapshot.json);
+    expect(snapshot.schemaVersion).toBe("1.0.0");
+    expect(snapshot.components.length).toBeGreaterThan(0);
+    expect(snapshot.pieces.length).toBeGreaterThan(0);
+    expect(snapshot.catalogVersion).toBe("test-1");
   });
 
   it("no llama a Odoo si la configuración es inválida", async () => {

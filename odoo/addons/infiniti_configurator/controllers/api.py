@@ -5,6 +5,7 @@ import logging
 import re
 
 from odoo import http
+from odoo.exceptions import UserError, ValidationError
 from odoo.http import Response, request
 
 _logger = logging.getLogger(__name__)
@@ -497,6 +498,9 @@ class InfinitiConfiguratorController(http.Controller):
 
         try:
             return self._add_to_cart(config_uuid, unit_price_cents, display_name, payload)
+        except (UserError, ValidationError) as error:
+            request.env.cr.rollback()
+            return _json({"error": str(error)}, 400)
         except Exception:
             _logger.exception("No se pudo añadir la configuración al carrito")
             request.env.cr.rollback()
@@ -558,10 +562,18 @@ class InfinitiConfiguratorController(http.Controller):
         else:
             config_rec = Config.create(config_vals)
 
+        cart_product = product
+        if "infiniti.manufacturing.service" in env:
+            cart_product = (
+                env["infiniti.manufacturing.service"]
+                .sudo()
+                .prepare_configuration(config_rec, payload)
+            )
+
         line = env["sale.order.line"].sudo().create(
             {
                 "order_id": order.id,
-                "product_id": product.id,
+                "product_id": cart_product.id,
                 "name": display_name,
                 "product_uom_qty": 1.0,
                 "infiniti_configuration_id": config_rec.id,
