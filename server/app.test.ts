@@ -220,6 +220,46 @@ describe("BFF", () => {
     expect(snapshot.catalogVersion).toBe("test-1");
   });
 
+  it("reenvía la imagen de referencia del mueble si el cliente la envía", async () => {
+    const odoo = fakeOdoo();
+    const app = buildApp({ config, odoo });
+    const referenceImage = {
+      dataUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z2b8AAAAASUVORK5CYII=",
+      source: "scene" as const,
+    };
+    const res = await app.request("/api/v1/cart", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": key,
+      },
+      body: JSON.stringify({ state: makeState(), referenceImage }),
+    });
+    expect(res.status).toBe(200);
+    expect(odoo.calls).toHaveLength(1);
+    expect(odoo.calls[0]?.referenceImage).toEqual(referenceImage);
+  });
+
+  it("rechaza una imagen de referencia con formato inválido", async () => {
+    const odoo = fakeOdoo();
+    const app = buildApp({ config, odoo });
+    const res = await app.request("/api/v1/cart", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": key,
+      },
+      body: JSON.stringify({
+        state: makeState(),
+        referenceImage: { dataUrl: "data:text/html;base64,PHNjcmlwdD4=", source: "scene" },
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
+    expect(odoo.calls).toHaveLength(0);
+  });
+
   it("no llama a Odoo si la configuración es inválida", async () => {
     const odoo = fakeOdoo();
     const app = buildApp({ config, odoo });

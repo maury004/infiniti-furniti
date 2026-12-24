@@ -16,6 +16,7 @@ import {
   fetchTheme,
   type CartResponse,
 } from "../integration/api";
+import { captureReferenceImage } from "./referenceImage";
 import { applyTheme } from "./theme";
 
 const STORAGE_KEY = "infiniti.configurator.state.v2";
@@ -191,7 +192,8 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
     const key = pendingKey ?? newIdempotencyKey();
     set({ cartStatus: "submitting", cartError: null, cartResult: null, pendingKey: key });
     try {
-      const result = await addConfigurationToCart(config, key);
+      const referenceImage = await captureReferenceImage(config, catalog).catch(() => null);
+      const result = await addConfigurationToCart(config, key, referenceImage ?? undefined);
       set((state) => {
         if (state.config !== config) {
           return { cartStatus: "idle", cartResult: null, pendingKey: null };

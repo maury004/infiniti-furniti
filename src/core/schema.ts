@@ -334,8 +334,21 @@ export const DEFAULT_THEME: Theme = {
   },
 };
 
+export const REFERENCE_IMAGE_MAX_DATA_URL_LENGTH = 1_400_000;
+
+export const ReferenceImageSchema = z.object({
+  dataUrl: z
+    .string()
+    .min(32)
+    .max(REFERENCE_IMAGE_MAX_DATA_URL_LENGTH)
+    .regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/),
+  source: z.enum(["scene", "fallback"]).default("scene"),
+});
+export type ReferenceImagePayload = z.infer<typeof ReferenceImageSchema>;
+
 export const CartRequestSchema = z.object({
   state: ConfiguratorStateSchema,
+  referenceImage: ReferenceImageSchema.optional(),
 });
 export type CartRequest = z.infer<typeof CartRequestSchema>;
 

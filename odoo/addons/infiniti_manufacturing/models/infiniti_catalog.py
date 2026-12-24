@@ -184,6 +184,11 @@ class InfinitiConfiguration(models.Model):
         "infiniti_configuration_id",
         string="Órdenes de fabricación",
     )
+    reference_image_preview = fields.Binary(
+        "Imagen de referencia",
+        related="despiece_document_id.reference_image",
+        readonly=True,
+    )
 
 
 class InfinitiOffcut(models.Model):

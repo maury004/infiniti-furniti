@@ -146,6 +146,9 @@
                             <field name="infiniti_progress_pct"/>
                         </list>
                     </field>
+                    <group string="Referencia visual del mueble">
+                        <field name="reference_image_preview" widget="image" readonly="1" options="{'size': [280, 210]}"/>
+                    </group>
                     <field name="manufacturing_snapshot_json" readonly="1"/>
                 </page>
             </xpath>
@@ -197,7 +200,7 @@
                 <field name="config_uuid"/>
                 <field name="version"/>
                 <field name="product_id"/>
-                <field name="snapshot_hash" optional="hide"/>
+                <field name="reference_image_source" optional="hide"/>
                 <field name="create_date"/>
             </list>
         </field>
@@ -224,6 +227,15 @@
                             <field name="bom_id"/>
                             <field name="snapshot_hash"/>
                             <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group string="Referencia visual del mueble">
+                        <field name="reference_image" widget="image" readonly="1" options="{'size': [360, 270]}"/>
+                        <group>
+                            <field name="reference_image_source" readonly="1"/>
+                            <field name="reference_image_mime" readonly="1"/>
+                            <field name="reference_image_hash" readonly="1"/>
+                            <field name="reference_image_filename" readonly="1"/>
                         </group>
                     </group>
                     <notebook>
@@ -276,6 +288,9 @@
                 <button class="oe_stat_button" name="action_view_despiece" type="object"
                         icon="fa-file-pdf" string="Despiece"
                         invisible="not infiniti_despiece_document_id"/>
+                <button class="oe_stat_button" name="action_view_reference_image" type="object"
+                        icon="fa-image" string="Referencia"
+                        invisible="not infiniti_reference_image_attachment_id"/>
                 <button class="oe_stat_button" name="action_view_infiniti_configuration" type="object"
                         icon="fa-cogs" string="Configuración"
                         invisible="not infiniti_configuration_id"/>
@@ -292,6 +307,9 @@
                         <field name="infiniti_despiece_version" readonly="1"/>
                         <field name="infiniti_despiece_hash" readonly="1"/>
                     </group>
+                </group>
+                <group string="Referencia visual del mueble a fabricar">
+                    <field name="infiniti_reference_image" widget="image" readonly="1" options="{'size': [280, 210]}"/>
                 </group>
             </xpath>
         </field>

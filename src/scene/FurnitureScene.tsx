@@ -1,7 +1,11 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
+import {
+  registerSceneReferenceCapture,
+  unregisterSceneReferenceCapture,
+} from "./captureRegistry";
 import type {
   Catalog,
   ConfiguratorState,
@@ -423,6 +427,7 @@ function CameraRig({ width, depth, height }: { width: number; depth: number; hei
 
 export function FurnitureScene({ model, catalog, units, viewport, themeVersion }: SceneProps) {
   const materials = useCatalogMaterials(catalog);
+  const captureRef = useRef<(() => string | null) | null>(null);
   const floorColor = readCssVar("--scene-floor", SCENE_FALLBACKS.floor);
   const widthM = model.boundsMm.widthMm * MM;
   const depthM = model.boundsMm.depthMm * MM;
@@ -434,6 +439,16 @@ export function FurnitureScene({ model, catalog, units, viewport, themeVersion }
     height: Math.max(heightM + 0.12, viewport.showHumanScale ? humanM + 0.25 : 0),
   };
 
+  useEffect(
+    () => () => {
+      if (captureRef.current) {
+        unregisterSceneReferenceCapture(captureRef.current);
+        captureRef.current = null;
+      }
+    },
+    []
+  );
+
   return (
     <div className="stage-canvas" role="img" aria-label="Vista 3D del mueble configurado">
       <Canvas
@@ -441,10 +456,25 @@ export function FurnitureScene({ model, catalog, units, viewport, themeVersion }
         dpr={[1, 2]}
         frameloop="demand"
         camera={{ position: [2.4, 1.7, 3.2], fov: 40, near: 0.05, far: 80 }}
-        gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-        onCreated={({ gl }) => {
+        gl={{
+          antialias: true,
+          alpha: true,
+          powerPreference: "high-performance",
+          preserveDrawingBuffer: true,
+        }}
+        onCreated={({ gl, scene, camera }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
+          const capture = () => {
+            try {
+              gl.render(scene, camera);
+              return gl.domElement.toDataURL("image/png");
+            } catch {
+              return null;
+            }
+          };
+          captureRef.current = capture;
+          registerSceneReferenceCapture(capture);
         }}
       >
         <hemisphereLight args={["#fff7ea", "#6f6a5c", 1.0]} />

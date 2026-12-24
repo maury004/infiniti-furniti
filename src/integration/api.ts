@@ -4,6 +4,7 @@ import {
   ThemeSchema,
   type Catalog,
   type ConfiguratorState,
+  type ReferenceImagePayload,
   type Theme,
 } from "../core";
 
@@ -120,9 +121,13 @@ export async function fetchTheme(): Promise<Theme> {
 
 export async function addConfigurationToCart(
   state: ConfiguratorState,
-  idempotencyKey: string
+  idempotencyKey: string,
+  referenceImage?: ReferenceImagePayload
 ): Promise<CartResponse> {
-  const payload = CartRequestSchema.parse({ state });
+  const payload = CartRequestSchema.parse({
+    state,
+    ...(referenceImage ? { referenceImage } : {}),
+  });
   const raw = (await requestJson("/v1/cart", {
     method: "POST",
     headers: {

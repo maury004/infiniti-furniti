@@ -261,6 +261,9 @@ export function buildApp(deps: AppDeps): Hono {
             panelCount: bom.panelCount,
             totalAreaM2: bom.totalAreaM2,
           },
+          ...(parsed.data.referenceImage
+            ? { referenceImage: parsed.data.referenceImage }
+            : {}),
           manufacturingSnapshot,
         },
         { cookie, forwardedHost, forwardedProto }

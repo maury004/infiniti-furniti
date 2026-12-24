@@ -38,6 +38,23 @@ class MrpProduction(models.Model):
         copy=False,
         readonly=True,
     )
+    infiniti_reference_image_attachment_id = fields.Many2one(
+        "ir.attachment",
+        string="Adjunto de imagen de referencia",
+        ondelete="set null",
+        copy=False,
+        readonly=True,
+    )
+    infiniti_reference_image = fields.Binary(
+        "Imagen de referencia",
+        related="infiniti_despiece_document_id.reference_image",
+        readonly=True,
+    )
+    infiniti_reference_image_mime = fields.Char(
+        "MIME de imagen de referencia",
+        related="infiniti_despiece_document_id.reference_image_mime",
+        readonly=True,
+    )
     infiniti_despiece_hash = fields.Char("Hash del despiece", copy=False, readonly=True)
     infiniti_despiece_version = fields.Integer("Versión del despiece", copy=False, readonly=True)
     infiniti_business_state = fields.Selection(
@@ -150,6 +167,17 @@ class MrpProduction(models.Model):
             "view_mode": "form",
             "target": "current",
         }
+
+    def action_view_reference_image(self):
+        self.ensure_one()
+        if self.infiniti_reference_image_attachment_id:
+            return {
+                "type": "ir.actions.act_url",
+                "url": "/web/content/%s?download=true"
+                % self.infiniti_reference_image_attachment_id.id,
+                "target": "self",
+            }
+        raise UserError(_("Esta orden de fabricación no tiene imagen de referencia adjunta."))
 
     def button_mark_done(self):
         for production in self:

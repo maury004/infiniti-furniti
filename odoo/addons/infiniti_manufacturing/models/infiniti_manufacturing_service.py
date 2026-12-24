@@ -3,12 +3,18 @@ import hashlib
 import hmac
 import json
 import logging
+import re
+from io import BytesIO
 
 from odoo import _, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
 
 _logger = logging.getLogger(__name__)
+
+_DATA_IMAGE_RE = re.compile(r"^data:(image/(?:png|jpeg|webp));base64,(.+)$", re.S)
+_IMAGE_EXTENSIONS = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+_MAX_REFERENCE_IMAGE_BYTES = 1_000_000
 
 
 class InfinitiManufacturingService(models.AbstractModel):
@@ -262,6 +268,110 @@ class InfinitiManufacturingService(models.AbstractModel):
             raise UserError(_("El snapshot de fabricación está incompleto."))
         return snapshot_json, snapshot_hash.lower(), snapshot
 
+    def _placeholder_reference_image(self, snapshot):
+        """Genera una imagen PNG de respaldo cuando el cliente no pudo capturar la escena 3D."""
+        try:
+            from PIL import Image, ImageDraw
+        except Exception:  # pragma: no cover - Pillow está disponible en la imagen Odoo
+            _logger.warning("Pillow no disponible: no se genera imagen de referencia de respaldo")
+            return {
+                "reference_image": False,
+                "reference_image_mime": False,
+                "reference_image_source": "placeholder",
+                "reference_image_hash": False,
+                "reference_image_filename": False,
+            }
+        width, height = 880, 660
+        image = Image.new("RGB", (width, height), (242, 240, 236))
+        draw = ImageDraw.Draw(image)
+        dims = snapshot.get("dimensions") or {}
+        width_cm = float(dims.get("widthCm") or 120)
+        height_left = float(dims.get("heightLeftCm") or 180)
+        height_right = float(dims.get("heightRightCm") or height_left)
+        max_height = max(height_left, height_right, 1.0)
+        scale = min(540.0 / max(width_cm, 1.0), 380.0 / max_height)
+        x0 = (width - width_cm * scale) / 2
+        x1 = x0 + width_cm * scale
+        base_y = 560.0
+        y_left = base_y - height_left * scale
+        y_right = base_y - height_right * scale
+        if snapshot.get("archetype") == "sloped_cabinet":
+            draw.polygon(
+                [(x0, base_y), (x1, base_y), (x1, y_right), (x0, y_left)],
+                fill=(214, 176, 132),
+                outline=(98, 78, 58),
+            )
+        else:
+            draw.rectangle(
+                [x0, min(y_left, y_right), x1, base_y],
+                fill=(214, 176, 132),
+                outline=(98, 78, 58),
+            )
+        interior = snapshot.get("interior") or {}
+        shelves = int(interior.get("shelvesCount") or 0)
+        for index in range(1, min(shelves, 8) + 1):
+            y = base_y - (base_y - max(y_left, y_right)) * index / (min(shelves, 8) + 1)
+            draw.line([(x0 + 8, y), (x1 - 8, y)], fill=(120, 98, 76), width=3)
+        drawers = int(interior.get("drawersCount") or 0)
+        for index in range(min(drawers, 8)):
+            top = base_y - 28 * (index + 1)
+            draw.rectangle([x0 + 12, top - 24, x1 - 12, top - 4], outline=(120, 98, 76), width=2)
+        draw.text((36, 28), "Mueble configurado - referencia de fabricacion", fill=(44, 42, 39))
+        draw.text((36, 52), "Sin captura 3D disponible (respaldo Odoo)", fill=(109, 104, 98))
+        buffer = BytesIO()
+        image.save(buffer, format="PNG")
+        raw = buffer.getvalue()
+        digest = hashlib.sha256(raw).hexdigest()
+        return {
+            "reference_image": base64.b64encode(raw),
+            "reference_image_mime": "image/png",
+            "reference_image_source": "placeholder",
+            "reference_image_hash": digest,
+            "reference_image_filename": "referencia-%s.png" % digest[:12],
+        }
+
+    def _parse_reference_image(self, payload, snapshot):
+        reference = payload.get("referenceImage")
+        if isinstance(reference, dict):
+            data_url = reference.get("dataUrl")
+            if not isinstance(data_url, str) or not data_url.strip():
+                raise UserError(_("La imagen de referencia del mueble no tiene datos."))
+            match = _DATA_IMAGE_RE.match(data_url.strip())
+            if not match:
+                raise UserError(
+                    _("La imagen de referencia debe ser PNG, JPEG o WebP en data URL base64.")
+                )
+            mime = match.group(1).lower()
+            encoded = re.sub(r"\s+", "", match.group(2))
+            if len(encoded) > 1_400_000:
+                raise UserError(_("La imagen de referencia supera el tamaño máximo permitido."))
+            try:
+                raw = base64.b64decode(encoded, validate=True)
+            except Exception as error:
+                raise UserError(_("La imagen de referencia no es base64 válido.")) from error
+            if not raw or len(raw) > _MAX_REFERENCE_IMAGE_BYTES:
+                raise UserError(_("La imagen de referencia está vacía o supera el tamaño permitido."))
+            try:
+                from PIL import Image
+
+                with Image.open(BytesIO(raw)) as parsed_image:
+                    parsed_image.verify()
+            except Exception as error:
+                raise UserError(_("El contenido de la imagen de referencia no es válido.")) from error
+            source = reference.get("source")
+            if source not in ("scene", "fallback"):
+                source = "fallback"
+            digest = hashlib.sha256(raw).hexdigest()
+            extension = _IMAGE_EXTENSIONS.get(mime, "img")
+            return {
+                "reference_image": base64.b64encode(raw),
+                "reference_image_mime": mime,
+                "reference_image_source": source,
+                "reference_image_hash": digest,
+                "reference_image_filename": "referencia-%s.%s" % (digest[:12], extension),
+            }
+        return self._placeholder_reference_image(snapshot)
+
     def _ensure_configured_variant(self, snapshot_hash):
         env = self.env
         template, attribute = self.ensure_configured_template()
@@ -473,7 +583,16 @@ class InfinitiManufacturingService(models.AbstractModel):
             env["mrp.routing.workcenter"].sudo().create(operation_vals)
         return bom
 
-    def _ensure_document(self, config_rec, variant, bom, snapshot_json, snapshot_hash, snapshot):
+    def _ensure_document(
+        self,
+        config_rec,
+        variant,
+        bom,
+        snapshot_json,
+        snapshot_hash,
+        snapshot,
+        reference_image_vals=None,
+    ):
         env = self.env
         if config_rec.despiece_document_id:
             return config_rec.despiece_document_id
@@ -484,23 +603,24 @@ class InfinitiManufacturingService(models.AbstractModel):
         version = previous.version + 1 if previous else 1
         display_name = (
             snapshot.get("displayName")
-            or config_rec.display_name
+            or config_rec.description
             or config_rec.config_uuid
         )
-        document = Document.create(
-            {
-                "name": "Despiece %s v%s" % (display_name, version),
-                "configuration_id": config_rec.id,
-                "config_uuid": config_rec.config_uuid,
-                "version": version,
-                "variant_key": snapshot_hash,
-                "product_id": variant.id,
-                "bom_id": bom.id,
-                "snapshot_json": snapshot_json,
-                "snapshot_hash": snapshot_hash,
-                "company_id": env.company.id,
-            }
-        )
+        doc_vals = {
+            "name": "Despiece %s v%s" % (display_name, version),
+            "configuration_id": config_rec.id,
+            "config_uuid": config_rec.config_uuid,
+            "version": version,
+            "variant_key": snapshot_hash,
+            "product_id": variant.id,
+            "bom_id": bom.id,
+            "snapshot_json": snapshot_json,
+            "snapshot_hash": snapshot_hash,
+            "company_id": env.company.id,
+        }
+        if reference_image_vals:
+            doc_vals.update(reference_image_vals)
+        document = Document.create(doc_vals)
         return document
 
     def prepare_configuration(self, config_rec, payload):
@@ -510,10 +630,17 @@ class InfinitiManufacturingService(models.AbstractModel):
             if config_rec.configured_product_id:
                 return config_rec.configured_product_id
         snapshot_json, snapshot_hash, snapshot = self._parse_snapshot(payload)
+        reference_image_vals = self._parse_reference_image(payload, snapshot)
         variant = self._ensure_configured_variant(snapshot_hash)
         bom = self._ensure_bom(variant, snapshot, snapshot_hash)
         document = self._ensure_document(
-            config_rec, variant, bom, snapshot_json, snapshot_hash, snapshot
+            config_rec,
+            variant,
+            bom,
+            snapshot_json,
+            snapshot_hash,
+            snapshot,
+            reference_image_vals,
         )
         config_rec.write(
             {
@@ -580,15 +707,35 @@ class InfinitiManufacturingService(models.AbstractModel):
                     }
                 )
             )
-            production.write(
-                {
-                    "infiniti_configuration_id": config.id,
-                    "infiniti_despiece_document_id": document.id,
-                    "infiniti_despiece_attachment_id": attachment.id,
-                    "infiniti_despiece_hash": document.snapshot_hash,
-                    "infiniti_despiece_version": document.version,
-                }
-            )
+            reference_attachment = env["ir.attachment"].sudo().browse()
+            if document.reference_image:
+                extension = _IMAGE_EXTENSIONS.get(document.reference_image_mime, "png")
+                reference_attachment = (
+                    env["ir.attachment"]
+                    .sudo()
+                    .create(
+                        {
+                            "name": "Referencia - %s.%s"
+                            % (production.name or production.id, extension),
+                            "type": "binary",
+                            "datas": document.reference_image,
+                            "mimetype": document.reference_image_mime or "image/png",
+                            "res_model": "mrp.production",
+                            "res_id": production.id,
+                            "infiniti_despiece_locked": True,
+                        }
+                    )
+                )
+            mo_vals = {
+                "infiniti_configuration_id": config.id,
+                "infiniti_despiece_document_id": document.id,
+                "infiniti_despiece_attachment_id": attachment.id,
+                "infiniti_despiece_hash": document.snapshot_hash,
+                "infiniti_despiece_version": document.version,
+            }
+            if reference_attachment:
+                mo_vals["infiniti_reference_image_attachment_id"] = reference_attachment.id
+            production.write(mo_vals)
         return True
 
     def create_offcuts_for_production(self, production):

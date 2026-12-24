@@ -42,6 +42,19 @@
                             </div>
                         </div>
 
+                        <t t-if="data['reference_image_data_url']">
+                            <div class="mb-3">
+                                <h4>Referencia visual del mueble</h4>
+                                <img t-att-src="data['reference_image_data_url']"
+                                     style="max-width: 440px; max-height: 330px; border: 1px solid #d0ccc4; border-radius: 6px;"
+                                     alt="Imagen de referencia del mueble a fabricar"/>
+                                <p class="small text-muted mt-1">
+                                    Imagen de referencia para fabricación (origen:
+                                    <span t-out="data['reference_image_source']"/>).
+                                </p>
+                            </div>
+                        </t>
+
                         <div class="row mb-3">
                             <div class="col-3"><strong>Piezas:</strong> <span t-out="totals.get('panelCount')"/></div>
                             <div class="col-3"><strong>Tableros:</strong> <span t-out="totals.get('boardCount')"/></div>

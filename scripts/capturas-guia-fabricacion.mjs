@@ -31,28 +31,6 @@ const BASE_URL = (process.env.ODOO_BASE_URL ?? "http://localhost:8080").replace(
 const LOGIN = process.env.ODOO_ADMIN_LOGIN ?? "admin";
 const PASSWORD = process.env.ODOO_ADMIN_PASSWORD ?? "admin";
 
-const SAMPLE_STATE = {
-  schemaVersion: "2.0.0",
-  archetype: "under_stairs_cabinet",
-  units: "cm",
-  dimensions: { widthCm: 120, depthCm: 45, heightLeftCm: 180, heightRightCm: 100 },
-  topCompartment: { enabled: false, heightCm: 35 },
-  interior: { shelvesCount: 2, drawersCount: 2, drawerGapMm: 4 },
-  materials: {
-    primaryId: "mel-white-18",
-    secondaryId: "mel-oak-18",
-    hardwareId: "kit-drawer-premium",
-  },
-  viewport: {
-    mode: "wizard",
-    stepIndex: 0,
-    showDimensions: true,
-    showHumanScale: false,
-    humanHeightCm: 175,
-    openFactor: 0,
-  },
-};
-
 function findChromiumExecutable() {
   if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE) {
     const fromEnv = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
@@ -205,21 +183,37 @@ async function login(page) {
   await page.waitForTimeout(1800);
 }
 
-async function addSampleToCart() {
-  const res = await fetch(`${BASE_URL}/api/v1/cart`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Origin: BASE_URL,
-      "Idempotency-Key": crypto.randomUUID(),
-    },
-    body: JSON.stringify({ state: SAMPLE_STATE }),
+async function addSampleToCart(page) {
+  await page.goto(`${BASE_URL}/configurador/`, {
+    waitUntil: "domcontentloaded",
+    timeout: 30_000,
   });
-  const text = await res.text();
-  if (!res.ok) {
-    throw new Error(`No se pudo añadir la configuración de ejemplo al carrito (${res.status}): ${text.slice(0, 500)}`);
+  await page.waitForSelector("canvas", { timeout: 45_000 });
+  await page.waitForFunction(
+    () => Boolean(document.querySelector(".cart-bar .btn--cart")),
+    null,
+    { timeout: 30_000 }
+  );
+  await page.waitForTimeout(1400);
+  const responsePromise = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/v1/cart") && response.request().method() === "POST",
+    { timeout: 60_000 }
+  );
+  await page.locator(".cart-bar .btn--cart").click();
+  const response = await responsePromise;
+  const body = await response.json();
+  if (!response.ok()) {
+    throw new Error(
+      `No se pudo añadir la configuración de ejemplo al carrito (${response.status()}): ${JSON.stringify(body).slice(0, 500)}`
+    );
   }
-  return JSON.parse(text);
+  await page
+    .getByText("Añadido al carrito", { exact: false })
+    .first()
+    .waitFor({ timeout: 15_000 })
+    .catch(() => {});
+  return body;
 }
 
 async function main() {
@@ -228,54 +222,6 @@ async function main() {
   const errors = [];
   const rpc = new OdooRpc();
   await rpc.authenticate();
-
-  const cart = await addSampleToCart();
-  const [company] = await rpc.searchRead("res.company", [], ["id", "name"], { limit: 1 });
-  let [employee] = await rpc.searchRead(
-    "hr.employee",
-    [["name", "=", "Operario de taller (demo)"]],
-    ["id", "name"],
-    { limit: 1 }
-  );
-  if (!employee) {
-    const employeeId = await rpc.create("hr.employee", {
-      name: "Operario de taller (demo)",
-      company_id: company.id,
-    });
-    employee = { id: employeeId, name: "Operario de taller (demo)" };
-  }
-
-  await rpc.call("sale.order", "action_confirm", [[cart.orderId]]);
-  const [production] = await rpc.searchRead(
-    "mrp.production",
-    [["sale_line_id.order_id", "=", cart.orderId]],
-    ["id", "name", "state"],
-    { limit: 1 }
-  );
-  if (!production) {
-    throw new Error(`No se creó la orden de fabricación para el pedido ${cart.orderName}.`);
-  }
-  await rpc.call("mrp.production", "button_plan", [[production.id]]);
-  const workorders = await rpc.searchRead(
-    "mrp.workorder",
-    [["production_id", "=", production.id]],
-    ["id", "name", "sequence"],
-    { order: "sequence, id" }
-  );
-  await rpc.write(
-    "mrp.workorder",
-    workorders.map((wo) => wo.id),
-    { infiniti_employee_id: employee.id }
-  );
-  const [document] = await rpc.searchRead(
-    "infiniti.despiece.document",
-    [["configuration_id", "=", cart.configurationId]],
-    ["id", "name"],
-    { limit: 1 }
-  );
-  if (!document) {
-    throw new Error(`No se encontró el documento histórico de la configuración ${cart.configurationId}.`);
-  }
 
   const executablePath = findChromiumExecutable();
   const browser = await chromium.launch({ executablePath, headless: true });
@@ -289,6 +235,59 @@ async function main() {
   });
 
   try {
+    // La configuración de ejemplo se añade desde la UI real (captura la imagen de referencia del render 3D).
+    const cart = await addSampleToCart(page);
+    const [document] = await rpc.searchRead(
+      "infiniti.despiece.document",
+      [["configuration_id", "=", cart.configurationId]],
+      ["id", "name", "reference_image_source", "reference_image_mime", "reference_image_hash"],
+      { limit: 1 }
+    );
+    if (!document) {
+      throw new Error(`No se encontró el documento histórico de la configuración ${cart.configurationId}.`);
+    }
+    if (!document.reference_image_hash) {
+      throw new Error("El documento histórico no tiene imagen de referencia adjunta.");
+    }
+
+    const [company] = await rpc.searchRead("res.company", [], ["id", "name"], { limit: 1 });
+    let [employee] = await rpc.searchRead(
+      "hr.employee",
+      [["name", "=", "Operario de taller (demo)"]],
+      ["id", "name"],
+      { limit: 1 }
+    );
+    if (!employee) {
+      const employeeId = await rpc.create("hr.employee", {
+        name: "Operario de taller (demo)",
+        company_id: company.id,
+      });
+      employee = { id: employeeId, name: "Operario de taller (demo)" };
+    }
+
+    await rpc.call("sale.order", "action_confirm", [[cart.orderId]]);
+    const [production] = await rpc.searchRead(
+      "mrp.production",
+      [["sale_line_id.order_id", "=", cart.orderId]],
+      ["id", "name", "state", "infiniti_reference_image_attachment_id"],
+      { limit: 1 }
+    );
+    if (!production) {
+      throw new Error(`No se creó la orden de fabricación para el pedido ${cart.orderName}.`);
+    }
+    await rpc.call("mrp.production", "button_plan", [[production.id]]);
+    const workorders = await rpc.searchRead(
+      "mrp.workorder",
+      [["production_id", "=", production.id]],
+      ["id", "name", "sequence"],
+      { order: "sequence, id" }
+    );
+    await rpc.write(
+      "mrp.workorder",
+      workorders.map((wo) => wo.id),
+      { infiniti_employee_id: employee.id }
+    );
+
     await login(page);
 
     // 01: materiales con su producto de inventario.
@@ -384,6 +383,12 @@ async function main() {
           configurationId: cart.configurationId,
           production: productionDone,
           employee: employee.name,
+          referenceImage: {
+            source: document.reference_image_source,
+            mime: document.reference_image_mime,
+            hash: document.reference_image_hash,
+          },
+          moReferenceImageAttachmentId: production.infiniti_reference_image_attachment_id?.[0] ?? null,
           offcuts: offcuts.length,
           captures: log,
         },

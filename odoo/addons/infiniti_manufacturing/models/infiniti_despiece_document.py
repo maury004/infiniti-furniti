@@ -37,6 +37,20 @@ class InfinitiDespieceDocument(models.Model):
     snapshot_json = fields.Text("Snapshot JSON", required=True, readonly=True)
     snapshot_hash = fields.Char("Hash SHA-256", required=True, index=True, readonly=True)
     pdf_document = fields.Binary("PDF histórico", attachment=True, readonly=True)
+    reference_image = fields.Binary("Imagen de referencia", attachment=True, readonly=True)
+    reference_image_mime = fields.Char("MIME de imagen", readonly=True)
+    reference_image_source = fields.Selection(
+        [
+            ("scene", "Escena 3D"),
+            ("fallback", "Referencia 2D"),
+            ("placeholder", "Respaldo Odoo"),
+        ],
+        string="Origen de la imagen",
+        readonly=True,
+        default="placeholder",
+    )
+    reference_image_hash = fields.Char("Hash de la imagen", readonly=True)
+    reference_image_filename = fields.Char("Nombre de archivo", readonly=True)
     company_id = fields.Many2one(
         "res.company",
         string="Empresa",
@@ -106,6 +120,12 @@ class InfinitiDespieceDocument(models.Model):
         materials_by_code = {
             material.get("code"): material for material in snapshot.get("materials") or []
         }
+        reference_image_data_url = ""
+        if self.reference_image:
+            raw = self.reference_image
+            encoded = raw.decode("ascii") if isinstance(raw, bytes) else raw
+            mime = self.reference_image_mime or "image/png"
+            reference_image_data_url = "data:%s;base64,%s" % (mime, encoded)
         return {
             "document": self,
             "snapshot": snapshot,
@@ -118,6 +138,8 @@ class InfinitiDespieceDocument(models.Model):
             "sheets": cut_plan.get("sheets") or [],
             "totals": snapshot.get("totals") or {},
             "created_date": self.create_date,
+            "reference_image_data_url": reference_image_data_url,
+            "reference_image_source": self.reference_image_source,
         }
 
     def action_download_pdf(self):
