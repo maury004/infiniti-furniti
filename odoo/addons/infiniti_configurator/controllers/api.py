@@ -9,6 +9,14 @@ from odoo.http import Response, request
 
 _logger = logging.getLogger(__name__)
 
+_DEFAULT_MATERIAL_TYPE_LABELS = {
+    "melamine": "Melamina",
+    "textured_melamine": "Melamina texturizada",
+    "plywood": "Contrachapado",
+    "mdf_lacquered": "MDF lacado",
+    "solid_wood": "Madera maciza",
+}
+
 _DEFAULT_THEME_COLORS = {
     "primary": "#714B67",
     "secondary": "#F0CDA8",
@@ -234,6 +242,15 @@ class InfinitiConfiguratorController(http.Controller):
         materials = env["infiniti.material"].sudo().search(
             [("active", "=", True)], order="sequence, id"
         )
+        material_types = env["infiniti.material.type"].sudo().search(
+            [("active", "=", True)], order="sequence, id"
+        )
+        material_colors = env["infiniti.material.color"].sudo().search(
+            [("active", "=", True)], order="sequence, id"
+        )
+        archetypes = env["infiniti.archetype"].sudo().search(
+            [("active", "=", True)], order="sequence, id"
+        )
         hardware = env["infiniti.hardware"].sudo().search(
             [("active", "=", True)], order="sequence, id"
         )
@@ -250,6 +267,9 @@ class InfinitiConfiguratorController(http.Controller):
         stamps = [
             r.write_date
             for r in list(materials)
+            + list(material_types)
+            + list(material_colors)
+            + list(archetypes)
             + list(hardware)
             + list(edgebands)
             + list(board_sizes)
@@ -260,9 +280,8 @@ class InfinitiConfiguratorController(http.Controller):
         version = "odoo-" + max(stamps).strftime("%Y%m%d%H%M%S%f") if stamps else "odoo-0"
         currency = settings.currency_id.name or env.company.currency_id.name
 
-        type_labels = dict(
-            materials._fields["material_type"]._description_selection(env)
-        )
+        type_labels = dict(_DEFAULT_MATERIAL_TYPE_LABELS)
+        type_labels.update({t.code: t.name for t in material_types})
         board_sizes_by_material = {}
         for board in board_sizes:
             if not board.material_id:
@@ -281,16 +300,25 @@ class InfinitiConfiguratorController(http.Controller):
             board_sizes_by_material.setdefault(board.material_id.id, []).append(size_row)
         material_rows = []
         for m in materials:
+            material_type_code = (
+                m.material_type_id.code if m.material_type_id else m.material_type
+            )
+            material_type_label = (
+                m.material_type_id.name
+                if m.material_type_id
+                else type_labels.get(m.material_type, m.material_type)
+            )
+            color_hex = m.color_id.color_hex if m.color_id else m.color_hex
             row = {
                 "id": m.code,
                 "code": m.code,
                 "label": m.name,
-                "type": m.material_type,
-                "typeLabel": type_labels.get(m.material_type, m.material_type),
+                "type": material_type_code,
+                "typeLabel": material_type_label,
                 "thicknessMm": m.thickness_mm,
                 "pricePerM2Cents": int(round(m.price_per_m2 * 100)),
                 "densityKgM3": m.density_kg_m3,
-                "colorHex": m.color_hex,
+                "colorHex": color_hex,
                 "roughness": m.roughness,
                 "metalness": m.metalness,
                 "hasTexture": bool(m.texture_url),
@@ -298,11 +326,80 @@ class InfinitiConfiguratorController(http.Controller):
                 "boardHeightMm": m.board_height_mm or settings.default_board_height_mm,
                 "boardSizes": board_sizes_by_material.get(m.id, []),
             }
+            if m.color_id:
+                row["colorId"] = m.color_id.code
+                row["colorLabel"] = m.color_id.name
             if m.texture_url:
                 row["textureUrl"] = m.texture_url
             if m.default_edge_band_id:
                 row["defaultEdgeBandId"] = m.default_edge_band_id.code
             material_rows.append(row)
+
+        material_type_rows = [
+            {
+                "id": t.code,
+                "code": t.code,
+                "label": t.name,
+            }
+            for t in material_types
+        ]
+
+        material_color_rows = [
+            {
+                "id": c.code,
+                "code": c.code,
+                "label": c.name,
+                "colorHex": c.color_hex,
+            }
+            for c in material_colors
+        ]
+
+        archetype_rows = []
+        for archetype in archetypes:
+            row = {
+                "id": archetype.code,
+                "code": archetype.code,
+                "label": archetype.name,
+                "description": archetype.description or "",
+                "icon": archetype.icon or "▭",
+                "geometry": archetype.geometry,
+                "defaults": {
+                    "widthCm": archetype.default_width_cm,
+                    "depthCm": archetype.default_depth_cm,
+                    "heightLeftCm": archetype.default_height_left_cm,
+                    "heightRightCm": archetype.default_height_right_cm,
+                    "topCompartmentEnabled": bool(archetype.default_top_compartment_enabled),
+                    "topCompartmentHeightCm": archetype.default_top_compartment_height_cm,
+                    "shelvesCount": int(archetype.default_shelves_count),
+                    "drawersCount": int(archetype.default_drawers_count),
+                    "drawerGapMm": archetype.default_drawer_gap_mm,
+                },
+                "limits": {
+                    "minWidthCm": archetype.min_width_cm,
+                    "maxWidthCm": archetype.max_width_cm,
+                    "minDepthCm": archetype.min_depth_cm,
+                    "maxDepthCm": archetype.max_depth_cm,
+                    "minHeightCm": archetype.min_height_cm,
+                    "maxHeightCm": archetype.max_height_cm,
+                    "minTopCompartmentHeightCm": archetype.min_top_compartment_height_cm,
+                    "maxTopCompartmentHeightCm": archetype.max_top_compartment_height_cm,
+                    "minShelves": int(archetype.min_shelves),
+                    "maxShelves": int(archetype.max_shelves),
+                    "minDrawers": int(archetype.min_drawers),
+                    "maxDrawers": int(archetype.max_drawers),
+                    "minDrawerGapMm": archetype.min_drawer_gap_mm,
+                    "maxDrawerGapMm": archetype.max_drawer_gap_mm,
+                },
+                "allowedMaterialTypeIds": archetype.allowed_material_type_ids.mapped("code"),
+                "allowedColorIds": archetype.allowed_color_ids.mapped("code"),
+            }
+            if archetype.default_primary_material_id:
+                row["defaultPrimaryMaterialId"] = archetype.default_primary_material_id.code
+            if archetype.default_secondary_material_id:
+                row["defaultSecondaryMaterialId"] = archetype.default_secondary_material_id.code
+            if archetype.default_hardware_id:
+                row["defaultHardwareId"] = archetype.default_hardware_id.code
+            archetype_rows.append(row)
 
         hardware_rows = [
             {
@@ -349,6 +446,9 @@ class InfinitiConfiguratorController(http.Controller):
                 "taxIds": product.taxes_id.ids,
             },
             "materials": material_rows,
+            "materialTypes": material_type_rows,
+            "colors": material_color_rows,
+            "archetypes": archetype_rows,
             "hardware": hardware_rows,
             "edgeBands": edgeband_rows,
             "pricing": {

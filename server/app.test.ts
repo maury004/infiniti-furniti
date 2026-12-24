@@ -57,6 +57,43 @@ describe("BFF", () => {
     ]);
     expect(body.edgeBands).toHaveLength(2);
     expect(body.edgeBands[0].pricePerMeterCents).toBe(250);
+    expect(body.materialTypes).toHaveLength(2);
+    expect(body.materialTypes[0]).toMatchObject({ id: "melamine", label: "Melamina" });
+    expect(body.colors).toHaveLength(2);
+    expect(body.colors[0]).toMatchObject({
+      id: "white",
+      label: "Blanco",
+      colorHex: "#F2EFE8",
+    });
+    expect(body.archetypes.map((archetype: { id: string }) => archetype.id)).toEqual([
+      "under_stairs_cabinet",
+      "custom_bench",
+    ]);
+    expect(body.archetypes[0].geometry).toBe("sloped_cabinet");
+    expect(body.archetypes[0].defaults.heightLeftCm).toBe(180);
+    expect(body.archetypes[0].limits.maxWidthCm).toBe(400);
+    expect(body.materials[0].colorId).toBe("white");
+    expect(body.materials[0].colorLabel).toBe("Blanco");
+  });
+
+  it("sirve catálogos antiguos con arquetipos, tipos y colores vacíos", async () => {
+    const {
+      materialTypes: _materialTypes,
+      colors: _colors,
+      archetypes: _archetypes,
+      ...legacy
+    } = testCatalog;
+    const app = buildApp({
+      config,
+      odoo: fakeOdoo({ getCatalog: async () => legacy as typeof testCatalog }),
+    });
+    const res = await app.request("/api/v1/catalog");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.materialTypes).toEqual([]);
+    expect(body.colors).toEqual([]);
+    expect(body.archetypes).toEqual([]);
+    expect(body.materials[0].colorId).toBe("white");
   });
 
   it("sirve el tema validado desde Odoo", async () => {
@@ -189,6 +226,82 @@ describe("BFF", () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("INVALID_CONFIGURATION");
     expect(odoo.calls).toHaveLength(0);
+  });
+
+  it("rechaza configuraciones con materiales no permitidos por el arquetipo", async () => {
+    const restrictedCatalog = {
+      ...testCatalog,
+      archetypes: [
+        {
+          ...testCatalog.archetypes[0]!,
+          allowedColorIds: ["oak"],
+          defaultPrimaryMaterialId: "mel-oak-18",
+        },
+      ],
+    };
+    const odoo = fakeOdoo({ getCatalog: async () => restrictedCatalog });
+    const app = buildApp({ config, odoo });
+    const res = await app.request("/api/v1/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({ state: makeState() }),
+    });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("INVALID_CONFIGURATION");
+    expect(
+      body.error.details.some(
+        (issue: { code: string; field?: string }) =>
+          issue.code === "MATERIAL_COLOR_NOT_ALLOWED" && issue.field === "materials.primaryId"
+      )
+    ).toBe(true);
+    expect(odoo.calls).toHaveLength(0);
+  });
+
+  it("usa la etiqueta del arquetipo del catálogo en el nombre del pedido", async () => {
+    const odoo = fakeOdoo();
+    const app = buildApp({ config, odoo });
+    const benchState = makeState({
+      archetype: "custom_bench",
+      dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
+      interior: { shelvesCount: 1, drawersCount: 0, drawerGapMm: 4 },
+    });
+    const res = await app.request("/api/v1/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({ state: benchState }),
+    });
+    expect(res.status).toBe(200);
+    expect(odoo.calls).toHaveLength(1);
+    expect(odoo.calls[0]?.displayName).toBe("Banco / mueble bajo 140×40×45 cm");
+  });
+
+  it("etiqueta arquetipos dinámicos usando el catálogo de Odoo", async () => {
+    const dynamicCatalog = {
+      ...testCatalog,
+      archetypes: [
+        {
+          ...testCatalog.archetypes[1]!,
+          id: "recibidor",
+          code: "recibidor",
+          label: "Mueble recibidor",
+        },
+      ],
+    };
+    const odoo = fakeOdoo({ getCatalog: async () => dynamicCatalog });
+    const app = buildApp({ config, odoo });
+    const state = makeState({
+      archetype: "recibidor",
+      dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
+      interior: { shelvesCount: 1, drawersCount: 0, drawerGapMm: 4 },
+    });
+    const res = await app.request("/api/v1/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({ state }),
+    });
+    expect(res.status).toBe(200);
+    expect(odoo.calls[0]?.displayName).toBe("Mueble recibidor 140×40×45 cm");
   });
 
   it("devuelve 503 si Odoo no está disponible", async () => {

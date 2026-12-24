@@ -14,17 +14,25 @@ class InfinitiMaterial(models.Model):
     name = fields.Char("Nombre", required=True)
     code = fields.Char("Código", required=True, index=True)
     sequence = fields.Integer(default=10)
-    material_type = fields.Selection(
-        [
-            ("melamine", "Melamina"),
-            ("textured_melamine", "Melamina texturizada"),
-            ("plywood", "Contrachapado"),
-            ("mdf_lacquered", "MDF lacado"),
-            ("solid_wood", "Madera maciza"),
-        ],
-        string="Tipo",
+    material_type_id = fields.Many2one(
+        "infiniti.material.type",
+        string="Tipo de material",
+        ondelete="restrict",
+        index=True,
+        help="Tipo de material parametrizable desde Configurador → Catálogo → Tipos de material.",
+    )
+    color_id = fields.Many2one(
+        "infiniti.material.color",
+        string="Color",
+        ondelete="restrict",
+        index=True,
+        help="Color parametrizable desde Configurador → Catálogo → Colores; sincroniza el color PBR.",
+    )
+    material_type = fields.Char(
+        "Código de tipo (heredado)",
         required=True,
         default="melamine",
+        help="Campo heredado sincronizado con Tipo de material; admite cualquier código parametrizado.",
     )
     thickness_mm = fields.Float("Espesor (mm)", required=True, default=18.0)
     price_per_m2 = fields.Float("Precio por m²", required=True, default=0.0)
@@ -81,6 +89,69 @@ class InfinitiMaterial(models.Model):
         "CHECK (board_height_mm >= 0)",
         "El alto de tablero no puede ser negativo.",
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        Type = self.env["infiniti.material.type"].sudo()
+        Color = self.env["infiniti.material.color"].sudo()
+        prepared = []
+        for raw_vals in vals_list:
+            vals = dict(raw_vals)
+            type_id = vals.get("material_type_id")
+            if type_id:
+                material_type = Type.browse(type_id)
+                if material_type.exists():
+                    vals["material_type"] = material_type.code
+            elif vals.get("material_type"):
+                material_type = Type.search([("code", "=", vals["material_type"])], limit=1)
+                if material_type:
+                    vals["material_type_id"] = material_type.id
+            color_id = vals.get("color_id")
+            if color_id:
+                color = Color.browse(color_id)
+                if color.exists():
+                    vals["color_hex"] = color.color_hex
+            elif vals.get("color_hex"):
+                color = Color.search([("color_hex", "=ilike", vals["color_hex"])], limit=1)
+                if color:
+                    vals["color_id"] = color.id
+            prepared.append(vals)
+        return super().create(prepared)
+
+    def write(self, vals):
+        vals = dict(vals)
+        if not self.env.context.get("infiniti_skip_taxonomy_sync"):
+            if "material_type_id" in vals and "material_type" not in vals:
+                type_id = vals.get("material_type_id")
+                if type_id:
+                    material_type = self.env["infiniti.material.type"].sudo().browse(type_id)
+                    if material_type.exists():
+                        vals["material_type"] = material_type.code
+            elif "material_type" in vals and "material_type_id" not in vals:
+                material_type = (
+                    self.env["infiniti.material.type"]
+                    .sudo()
+                    .search([("code", "=", vals["material_type"])], limit=1)
+                )
+                if material_type:
+                    vals["material_type_id"] = material_type.id
+            if "color_id" in vals and "color_hex" not in vals:
+                color_id = vals.get("color_id")
+                if color_id:
+                    color = self.env["infiniti.material.color"].sudo().browse(color_id)
+                    if color.exists():
+                        vals["color_hex"] = color.color_hex
+            elif "color_hex" in vals and "color_id" not in vals:
+                color = (
+                    self.env["infiniti.material.color"]
+                    .sudo()
+                    .search([("color_hex", "=ilike", vals["color_hex"])], limit=1)
+                )
+                if color:
+                    vals["color_id"] = color.id
+                else:
+                    vals["color_id"] = False
+        return super().write(vals)
 
     @api.constrains("color_hex")
     def _check_color_hex(self):

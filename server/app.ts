@@ -3,6 +3,7 @@ import {
   CartRequestSchema,
   DEFAULT_THEME,
   buildBom,
+  findArchetype,
   parseCatalog,
   parseTheme,
   solveGeometry,
@@ -111,9 +112,10 @@ function errorJson(
   return { error: details === undefined ? { code, message } : { code, message, details } };
 }
 
-function describeConfiguration(state: ConfiguratorState): string {
+function describeConfiguration(state: ConfiguratorState, catalog: Catalog): string {
   const { widthCm, depthCm, heightLeftCm, heightRightCm } = state.dimensions;
-  const name = state.archetype === "custom_bench" ? "Banco a medida" : "Armario bajo escalera";
+  const archetype = findArchetype(catalog, state.archetype);
+  const name = archetype?.label ?? state.archetype;
   const heights = heightLeftCm === heightRightCm ? `${heightLeftCm}` : `${heightLeftCm}/${heightRightCm}`;
   return `${name} ${widthCm}×${depthCm}×${heights} cm`;
 }
@@ -234,7 +236,7 @@ export function buildApp(deps: AppDeps): Hono {
           catalogVersion: catalog.version,
           currency: catalog.currency,
           unitPriceCents: totals.totalCents,
-          displayName: describeConfiguration(state),
+          displayName: describeConfiguration(state, catalog),
           totals: {
             ...totals,
             panelCount: bom.panelCount,

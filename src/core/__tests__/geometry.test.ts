@@ -108,4 +108,118 @@ describe("validación", () => {
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.code === "BENCH_MUST_BE_FLAT")).toBe(true);
   });
+
+  it("rechaza arquetipos desconocidos", () => {
+    const result = validateConfig(makeState({ archetype: "arquetipo_fantasma" }), testCatalog);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.code === "UNKNOWN_ARCHETYPE" && e.field === "archetype")).toBe(
+      true
+    );
+  });
+
+  it("aplica los límites dinámicos definidos en el arquetipo", () => {
+    const catalog = {
+      ...testCatalog,
+      archetypes: [
+        {
+          ...testCatalog.archetypes[0]!,
+          limits: {
+            ...testCatalog.archetypes[0]!.limits,
+            maxWidthCm: 150,
+            maxHeightCm: 160,
+            maxShelves: 1,
+          },
+        },
+      ],
+    };
+    const result = validateConfig(makeState(), catalog);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.field === "dimensions.widthCm")).toBe(false);
+    expect(result.errors.some((e) => e.field === "dimensions.heightLeftCm")).toBe(true);
+    expect(result.errors.some((e) => e.field === "interior.shelvesCount")).toBe(true);
+    expect(result.errors.some((e) => e.field === "dimensions.heightRightCm")).toBe(false);
+  });
+
+  it("soporta arquetipos dinámicos con geometría recta", () => {
+    const catalog = {
+      ...testCatalog,
+      archetypes: [
+        {
+          ...testCatalog.archetypes[1]!,
+          id: "vanity_bench",
+          code: "vanity_bench",
+          label: "Mueble tocador",
+          limits: { ...testCatalog.archetypes[1]!.limits, maxWidthCm: 120 },
+        },
+      ],
+    };
+    const state = makeState({
+      archetype: "vanity_bench",
+      dimensions: { widthCm: 100, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
+      interior: { shelvesCount: 1, drawersCount: 1, drawerGapMm: 4 },
+    });
+    expect(validateConfig(state, catalog).valid).toBe(true);
+
+    const unequal = validateConfig(
+      { ...state, dimensions: { ...state.dimensions, heightRightCm: 60 } },
+      catalog
+    );
+    expect(unequal.errors.some((e) => e.code === "BENCH_MUST_BE_FLAT")).toBe(true);
+
+    const tooWide = validateConfig(
+      { ...state, dimensions: { ...state.dimensions, widthCm: 130 } },
+      catalog
+    );
+    expect(tooWide.errors.some((e) => e.field === "dimensions.widthCm")).toBe(true);
+  });
+
+  it("rechaza materiales no permitidos por tipo o color en el arquetipo", () => {
+    const typeRestricted = {
+      ...testCatalog,
+      archetypes: [
+        {
+          ...testCatalog.archetypes[0]!,
+          allowedMaterialTypeIds: ["textured_melamine"],
+        },
+      ],
+    };
+    const typeResult = validateConfig(makeState(), typeRestricted);
+    expect(typeResult.valid).toBe(false);
+    expect(typeResult.errors.filter((e) => e.code === "MATERIAL_TYPE_NOT_ALLOWED")).toHaveLength(2);
+
+    const colorRestricted = {
+      ...testCatalog,
+      archetypes: [{ ...testCatalog.archetypes[0]!, allowedColorIds: ["oak"] }],
+    };
+    const colorResult = validateConfig(makeState(), colorRestricted);
+    expect(colorResult.valid).toBe(false);
+    expect(
+      colorResult.errors.some(
+        (e) => e.code === "MATERIAL_COLOR_NOT_ALLOWED" && e.field === "materials.primaryId"
+      )
+    ).toBe(true);
+    expect(
+      colorResult.errors.some(
+        (e) => e.code === "MATERIAL_COLOR_NOT_ALLOWED" && e.field === "materials.secondaryId"
+      )
+    ).toBe(false);
+  });
+
+  it("rechaza material sin color normalizado cuando el arquetipo restringe colores", () => {
+    const legacyCatalog = {
+      ...testCatalog,
+      materials: [
+        {
+          ...testCatalog.materials[0]!,
+          colorId: undefined,
+          colorLabel: undefined,
+        },
+        testCatalog.materials[1]!,
+      ],
+      archetypes: [{ ...testCatalog.archetypes[0]!, allowedColorIds: ["oak"] }],
+    };
+    const result = validateConfig(makeState(), legacyCatalog);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.code === "MATERIAL_COLOR_NOT_ALLOWED")).toBe(true);
+  });
 });

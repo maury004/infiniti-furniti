@@ -276,6 +276,84 @@ BOARD_SIZE_SEED = [
     },
 ]
 
+MATERIAL_TYPE_SEED = [
+    {
+        "code": "melamine",
+        "name": "Melamina",
+        "sequence": 10,
+        "description": "Tablero de melamina decorativa con canto a juego.",
+    },
+    {
+        "code": "textured_melamine",
+        "name": "Melamina texturizada",
+        "sequence": 20,
+        "description": "Melamina con relieve y textura PBR.",
+    },
+    {
+        "code": "plywood",
+        "name": "Contrachapado",
+        "sequence": 30,
+        "description": "Tablero multicapa de madera natural.",
+    },
+    {
+        "code": "mdf_lacquered",
+        "name": "MDF lacado",
+        "sequence": 40,
+        "description": "MDF con acabado lacado en color.",
+    },
+    {
+        "code": "solid_wood",
+        "name": "Madera maciza",
+        "sequence": 50,
+        "description": "Tablero de madera maciza cepillada.",
+    },
+]
+
+MATERIAL_COLOR_SEED = [
+    {
+        "code": "white",
+        "name": "Blanco",
+        "sequence": 10,
+        "color_hex": "#F2EFE8",
+    },
+    {
+        "code": "oak",
+        "name": "Roble natural",
+        "sequence": 20,
+        "color_hex": "#B88A5A",
+    },
+    {
+        "code": "graphite",
+        "name": "Grafito",
+        "sequence": 30,
+        "color_hex": "#5B5F66",
+    },
+    {
+        "code": "grey",
+        "name": "Gris perla",
+        "sequence": 40,
+        "color_hex": "#C9C7C1",
+    },
+    {
+        "code": "antracite",
+        "name": "Antracita",
+        "sequence": 50,
+        "color_hex": "#3A3D42",
+    },
+    {
+        "code": "birch",
+        "name": "Abedul",
+        "sequence": 60,
+        "color_hex": "#D9B77C",
+    },
+    {
+        "code": "solid_oak",
+        "name": "Roble macizo",
+        "sequence": 70,
+        "color_hex": "#9C6B3F",
+    },
+]
+
 HARDWARE_SEED = [
     {
         "name": "Kit de cajón premium",
@@ -294,6 +372,157 @@ HARDWARE_SEED = [
         "weight_kg": 0.9,
     },
 ]
+
+
+ARCHETYPE_SEED = [
+    {
+        "code": "under_stairs_cabinet",
+        "name": "Armario bajo escalera",
+        "sequence": 10,
+        "description": "Aprovecha la pendiente con cubierta inclinada y frente escalonado.",
+        "icon": "◺",
+        "geometry": "sloped_cabinet",
+        "default_width_cm": 120.0,
+        "default_depth_cm": 45.0,
+        "default_height_left_cm": 180.0,
+        "default_height_right_cm": 100.0,
+        "default_top_compartment_enabled": False,
+        "default_top_compartment_height_cm": 35.0,
+        "default_shelves_count": 2,
+        "default_drawers_count": 2,
+        "default_drawer_gap_mm": 4.0,
+        "min_width_cm": 40.0,
+        "max_width_cm": 400.0,
+        "min_depth_cm": 20.0,
+        "max_depth_cm": 100.0,
+        "min_height_cm": 30.0,
+        "max_height_cm": 300.0,
+        "min_top_compartment_height_cm": 15.0,
+        "max_top_compartment_height_cm": 80.0,
+        "min_shelves": 0,
+        "max_shelves": 12,
+        "min_drawers": 0,
+        "max_drawers": 8,
+        "min_drawer_gap_mm": 3.0,
+        "max_drawer_gap_mm": 20.0,
+        "default_primary_material_code": "mel-white-18",
+        "default_secondary_material_code": "mel-oak-18",
+        "default_hardware_code": "kit-drawer-premium",
+    },
+    {
+        "code": "custom_bench",
+        "name": "Banco / mueble bajo",
+        "sequence": 20,
+        "description": "Mueble recto de altura uniforme para recibidor, cama o vestidor.",
+        "icon": "▭",
+        "geometry": "flat_bench",
+        "default_width_cm": 140.0,
+        "default_depth_cm": 40.0,
+        "default_height_left_cm": 45.0,
+        "default_height_right_cm": 45.0,
+        "default_top_compartment_enabled": False,
+        "default_top_compartment_height_cm": 35.0,
+        "default_shelves_count": 1,
+        "default_drawers_count": 1,
+        "default_drawer_gap_mm": 4.0,
+        "min_width_cm": 40.0,
+        "max_width_cm": 400.0,
+        "min_depth_cm": 20.0,
+        "max_depth_cm": 100.0,
+        "min_height_cm": 30.0,
+        "max_height_cm": 300.0,
+        "min_top_compartment_height_cm": 15.0,
+        "max_top_compartment_height_cm": 80.0,
+        "min_shelves": 0,
+        "max_shelves": 12,
+        "min_drawers": 0,
+        "max_drawers": 8,
+        "min_drawer_gap_mm": 3.0,
+        "max_drawer_gap_mm": 20.0,
+        "default_primary_material_code": "mel-graphite-18",
+        "default_secondary_material_code": "mel-oak-18",
+        "default_hardware_code": "kit-drawer-basic",
+    },
+]
+
+
+def ensure_material_types(env):
+    """Crea los tipos de material de la semilla que falten (idempotente)."""
+    MaterialType = env["infiniti.material.type"].sudo()
+    existing = set(MaterialType.with_context(active_test=False).search([]).mapped("code"))
+    missing = [row for row in MATERIAL_TYPE_SEED if row["code"] not in existing]
+    if missing:
+        MaterialType.create(missing)
+    return len(missing)
+
+
+def ensure_material_colors(env):
+    """Crea los colores de material de la semilla que falten (idempotente)."""
+    MaterialColor = env["infiniti.material.color"].sudo()
+    existing = set(MaterialColor.with_context(active_test=False).search([]).mapped("code"))
+    missing = [row for row in MATERIAL_COLOR_SEED if row["code"] not in existing]
+    if missing:
+        MaterialColor.create(missing)
+    return len(missing)
+
+
+def assign_material_taxonomy(env):
+    """Enlaza tipo y color normalizados con los materiales existentes (idempotente)."""
+    Material = env["infiniti.material"].sudo()
+    MaterialType = env["infiniti.material.type"].sudo()
+    MaterialColor = env["infiniti.material.color"].sudo()
+    updated = 0
+    for material in Material.with_context(active_test=False).search([]):
+        vals = {}
+        if not material.material_type_id and material.material_type:
+            material_type = MaterialType.search(
+                [("code", "=", material.material_type)], limit=1
+            )
+            if material_type:
+                vals["material_type_id"] = material_type.id
+        if not material.color_id and material.color_hex:
+            color = MaterialColor.search(
+                [("color_hex", "=ilike", material.color_hex)], limit=1
+            )
+            if color:
+                vals["color_id"] = color.id
+        if vals:
+            material.with_context(infiniti_skip_taxonomy_sync=True).write(vals)
+            updated += 1
+    return updated
+
+
+def ensure_archetypes(env):
+    """Crea los arquetipos de la semilla que falten (idempotente, no pisa ediciones)."""
+    Archetype = env["infiniti.archetype"].sudo()
+    Material = env["infiniti.material"].sudo()
+    Hardware = env["infiniti.hardware"].sudo()
+    material_ids = {m.code: m.id for m in Material.with_context(active_test=False).search([])}
+    hardware_ids = {h.code: h.id for h in Hardware.with_context(active_test=False).search([])}
+    existing = set(Archetype.with_context(active_test=False).search([]).mapped("code"))
+    missing = []
+    skip_keys = {
+        "default_primary_material_code",
+        "default_secondary_material_code",
+        "default_hardware_code",
+    }
+    for row in ARCHETYPE_SEED:
+        if row["code"] in existing:
+            continue
+        vals = {key: value for key, value in row.items() if key not in skip_keys}
+        primary = material_ids.get(row.get("default_primary_material_code"))
+        secondary = material_ids.get(row.get("default_secondary_material_code"))
+        hardware = hardware_ids.get(row.get("default_hardware_code"))
+        if primary:
+            vals["default_primary_material_id"] = primary
+        if secondary:
+            vals["default_secondary_material_id"] = secondary
+        if hardware:
+            vals["default_hardware_id"] = hardware
+        missing.append(vals)
+    if missing:
+        Archetype.create(missing)
+    return len(missing)
 
 
 def ensure_edgebands(env):
@@ -401,14 +630,19 @@ def post_init_hook(env):
     params.set_param("infiniti_configurator.api_token", token)
 
     ensure_edgebands(env)
+    ensure_material_types(env)
+    ensure_material_colors(env)
     ensure_materials(env)
     ensure_material_boards(env)
     ensure_board_sizes(env)
     ensure_material_edgebands(env)
+    assign_material_taxonomy(env)
 
     Hardware = env["infiniti.hardware"].sudo()
     if not Hardware.search_count([]):
         Hardware.create(HARDWARE_SEED)
+
+    ensure_archetypes(env)
 
     Product = env["product.product"].sudo()
     product = Product.search([("default_code", "=", "INFINITI-CUSTOM-FURNITURE")], limit=1)

@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultState, listBoardSizes, parseCatalog } from "../catalog";
+import {
+  BUILT_IN_ARCHETYPES,
+  createDefaultState,
+  findArchetype,
+  findMaterialType,
+  isMaterialAllowedForArchetype,
+  listArchetypes,
+  listBoardSizes,
+  listMaterialColors,
+  listMaterialsForArchetype,
+  materialColorLabel,
+  materialTypeLabel,
+  parseCatalog,
+} from "../catalog";
 import { validateConfig } from "../validation";
+import type { Catalog } from "../schema";
 import { testCatalog } from "./fixtures";
 
 describe("catálogo y estado por defecto", () => {
@@ -215,5 +229,175 @@ describe("catálogo y estado por defecto", () => {
     expect(state.materials.secondaryId).toBe("mel-oak-18");
     expect(state.materials.hardwareId).toBe("kit-drawer");
     expect(validateConfig(state, testCatalog).valid).toBe(true);
+  });
+
+  it("aplica valores por defecto a catálogos antiguos sin arquetipos, tipos ni colores", () => {
+    const parsed = parseCatalog({
+      ...testCatalog,
+      materialTypes: undefined,
+      colors: undefined,
+      archetypes: undefined,
+    });
+    expect(parsed.materialTypes).toEqual([]);
+    expect(parsed.colors).toEqual([]);
+    expect(parsed.archetypes).toEqual([]);
+    expect(listArchetypes(parsed)).toEqual(BUILT_IN_ARCHETYPES);
+    expect(listArchetypes(parsed).map((archetype) => archetype.id)).toEqual([
+      "under_stairs_cabinet",
+      "custom_bench",
+    ]);
+    const state = createDefaultState(parsed);
+    expect(state.archetype).toBe("under_stairs_cabinet");
+    expect(state.materials.primaryId).toBe("mel-white-18");
+    expect(validateConfig(state, parsed).valid).toBe(true);
+  });
+
+  it("rechaza arquetipos con límites incoherentes o recomendados fuera de rango", () => {
+    const sloped = testCatalog.archetypes[0]!;
+    const bench = testCatalog.archetypes[1]!;
+    const invalidArchetypes = [
+      { ...sloped, limits: { ...sloped.limits, minWidthCm: 500, maxWidthCm: 100 } },
+      { ...sloped, limits: { ...sloped.limits, maxShelves: 0, minShelves: 2 } },
+      { ...sloped, defaults: { ...sloped.defaults, widthCm: 500 } },
+      { ...sloped, defaults: { ...sloped.defaults, heightRightCm: 10 } },
+      { ...sloped, defaults: { ...sloped.defaults, drawerGapMm: 1 } },
+      { ...sloped, defaults: { ...sloped.defaults, shelvesCount: 13 } },
+      { ...bench, defaults: { ...bench.defaults, heightRightCm: 50 } },
+    ];
+    for (const archetype of invalidArchetypes) {
+      expect(() =>
+        parseCatalog({ ...testCatalog, archetypes: [archetype] })
+      ).toThrow();
+    }
+  });
+
+  it("resuelve etiquetas dinámicas de tipo y color con respaldo", () => {
+    expect(findMaterialType(testCatalog, "melamine")?.label).toBe("Melamina");
+    expect(findMaterialType(testCatalog, "textured_melamine")?.label).toBe("Melamina texturizada");
+    expect(findMaterialType(testCatalog, "desconocido")).toBeUndefined();
+
+    expect(materialTypeLabel(testCatalog, testCatalog.materials[0]!)).toBe("Melamina");
+    expect(materialTypeLabel(testCatalog, testCatalog.materials[1]!)).toBe("Melamina");
+    expect(
+      materialTypeLabel(testCatalog, {
+        ...testCatalog.materials[0]!,
+        type: "nuevo_tipo",
+        typeLabel: undefined,
+      })
+    ).toBe("nuevo_tipo");
+    expect(
+      materialTypeLabel(testCatalog, {
+        ...testCatalog.materials[0]!,
+        type: "nuevo_tipo",
+        typeLabel: "Nuevo tipo",
+      })
+    ).toBe("Nuevo tipo");
+
+    expect(materialColorLabel(testCatalog, testCatalog.materials[0]!)).toBe("Blanco");
+    expect(
+      materialColorLabel(testCatalog, {
+        ...testCatalog.materials[0]!,
+        colorLabel: undefined,
+        colorId: "oak",
+      })
+    ).toBe("Roble natural");
+    expect(
+      materialColorLabel(testCatalog, {
+        ...testCatalog.materials[0]!,
+        colorLabel: undefined,
+        colorId: undefined,
+      })
+    ).toBeUndefined();
+  });
+
+  it("deriva colores de los materiales cuando el catálogo antiguo no los define", () => {
+    const legacy = parseCatalog({ ...testCatalog, colors: undefined });
+    expect(listMaterialColors(legacy).map((color) => color.id)).toEqual(["white", "oak"]);
+
+    const withoutColorMetadata = parseCatalog({
+      ...testCatalog,
+      colors: undefined,
+      materials: [
+        {
+          ...testCatalog.materials[0]!,
+          colorId: undefined,
+          colorLabel: undefined,
+        },
+      ],
+    });
+    expect(listMaterialColors(withoutColorMetadata)).toEqual([
+      {
+        id: "f2efe8",
+        code: "f2efe8",
+        label: "#F2EFE8",
+        colorHex: "#F2EFE8",
+      },
+    ]);
+  });
+
+  it("filtra materiales según el tipo y el color permitidos por el arquetipo", () => {
+    const sloped = testCatalog.archetypes[0]!;
+    const restrictedByType = { ...sloped, allowedMaterialTypeIds: ["textured_melamine"] };
+    expect(listMaterialsForArchetype(testCatalog, restrictedByType)).toEqual([]);
+
+    const restrictedByColor = { ...sloped, allowedColorIds: ["oak"] };
+    expect(listMaterialsForArchetype(testCatalog, restrictedByColor).map((m) => m.id)).toEqual([
+      "mel-oak-18",
+    ]);
+    expect(isMaterialAllowedForArchetype(testCatalog.materials[0]!, restrictedByColor)).toBe(false);
+    expect(isMaterialAllowedForArchetype(testCatalog.materials[1]!, restrictedByColor)).toBe(true);
+    expect(isMaterialAllowedForArchetype(testCatalog.materials[0]!, sloped)).toBe(true);
+  });
+
+  it("respeta arquetipos inactivos al listar y buscar", () => {
+    const catalog: Catalog = {
+      ...testCatalog,
+      archetypes: [
+        { ...testCatalog.archetypes[0]!, active: false },
+        testCatalog.archetypes[1]!,
+      ],
+    };
+    expect(listArchetypes(catalog).map((archetype) => archetype.id)).toEqual(["custom_bench"]);
+    expect(findArchetype(catalog, "under_stairs_cabinet")).toBeDefined();
+    expect(
+      findArchetype(catalog, "under_stairs_cabinet", { includeInactive: false })
+    ).toBeUndefined();
+  });
+
+  it("crea estados por defecto para un arquetipo concreto", () => {
+    const bench = createDefaultState(testCatalog, "custom_bench");
+    expect(bench.archetype).toBe("custom_bench");
+    expect(bench.dimensions).toEqual({
+      widthCm: 140,
+      depthCm: 40,
+      heightLeftCm: 45,
+      heightRightCm: 45,
+    });
+    expect(bench.interior).toEqual({ shelvesCount: 1, drawersCount: 1, drawerGapMm: 4 });
+    expect(bench.materials).toEqual({
+      primaryId: "mel-oak-18",
+      secondaryId: "mel-white-18",
+      hardwareId: "kit-drawer",
+    });
+    expect(validateConfig(bench, testCatalog).valid).toBe(true);
+    expect(createDefaultState(testCatalog, "no_existe").archetype).toBe("under_stairs_cabinet");
+  });
+
+  it("respeta las restricciones del arquetipo al crear el estado inicial", () => {
+    const restricted: Catalog = {
+      ...testCatalog,
+      archetypes: [
+        {
+          ...testCatalog.archetypes[0]!,
+          allowedColorIds: ["oak"],
+          defaultPrimaryMaterialId: "mel-white-18",
+          defaultSecondaryMaterialId: "mel-oak-18",
+        },
+      ],
+    };
+    const state = createDefaultState(restricted);
+    expect(state.materials.primaryId).toBe("mel-oak-18");
+    expect(state.materials.secondaryId).toBe("mel-oak-18");
+    expect(validateConfig(state, restricted).valid).toBe(true);
   });
 });

@@ -1,8 +1,11 @@
 import { z } from "zod";
 
+/** Arquetipos integrados de respaldo cuando el catálogo antiguo no los define. */
 export const ARCHETYPE_IDS = ["under_stairs_cabinet", "custom_bench"] as const;
-export type ArchetypeId = (typeof ARCHETYPE_IDS)[number];
+export type BuiltInArchetypeId = (typeof ARCHETYPE_IDS)[number];
+export type ArchetypeId = string;
 
+/** Tipos de material integrados de respaldo cuando el catálogo antiguo no los define. */
 export const MATERIAL_TYPES = [
   "melamine",
   "textured_melamine",
@@ -10,7 +13,8 @@ export const MATERIAL_TYPES = [
   "mdf_lacquered",
   "solid_wood",
 ] as const;
-export type MaterialType = (typeof MATERIAL_TYPES)[number];
+export type BuiltInMaterialType = (typeof MATERIAL_TYPES)[number];
+export type MaterialType = string;
 
 export type UnitSystem = "cm" | "mm";
 
@@ -38,16 +42,145 @@ export const BoardSizeSpecSchema = z.object({
 });
 export type BoardSizeSpec = z.infer<typeof BoardSizeSpecSchema>;
 
+export const MaterialTypeSpecSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1),
+  label: z.string().min(1),
+});
+export type MaterialTypeSpec = z.infer<typeof MaterialTypeSpecSchema>;
+
+export const MaterialColorSpecSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1),
+  label: z.string().min(1),
+  colorHex: z.string().regex(HEX_COLOR_PATTERN),
+});
+export type MaterialColorSpec = z.infer<typeof MaterialColorSpecSchema>;
+
+export const ArchetypeGeometrySchema = z.enum(["sloped_cabinet", "flat_bench"]);
+export type ArchetypeGeometry = z.infer<typeof ArchetypeGeometrySchema>;
+
+export const ArchetypeDefaultsSchema = z.object({
+  widthCm: z.number().positive(),
+  depthCm: z.number().positive(),
+  heightLeftCm: z.number().positive(),
+  heightRightCm: z.number().positive(),
+  topCompartmentEnabled: z.boolean().default(false),
+  topCompartmentHeightCm: z.number().positive(),
+  shelvesCount: z.number().int().nonnegative(),
+  drawersCount: z.number().int().nonnegative(),
+  drawerGapMm: z.number().nonnegative(),
+});
+export type ArchetypeDefaults = z.infer<typeof ArchetypeDefaultsSchema>;
+
+export const ArchetypeLimitsSchema = z.object({
+  minWidthCm: z.number().positive(),
+  maxWidthCm: z.number().positive(),
+  minDepthCm: z.number().positive(),
+  maxDepthCm: z.number().positive(),
+  minHeightCm: z.number().positive(),
+  maxHeightCm: z.number().positive(),
+  minTopCompartmentHeightCm: z.number().positive(),
+  maxTopCompartmentHeightCm: z.number().positive(),
+  minShelves: z.number().int().nonnegative(),
+  maxShelves: z.number().int().nonnegative(),
+  minDrawers: z.number().int().nonnegative(),
+  maxDrawers: z.number().int().nonnegative(),
+  minDrawerGapMm: z.number().nonnegative(),
+  maxDrawerGapMm: z.number().nonnegative(),
+});
+export type ArchetypeLimits = z.infer<typeof ArchetypeLimitsSchema>;
+
+export const ArchetypeSpecSchema = z
+  .object({
+    id: z.string().min(1),
+    code: z.string().min(1),
+    label: z.string().min(1),
+    description: z.string().default(""),
+    icon: z.string().min(1).default("▭"),
+    geometry: ArchetypeGeometrySchema,
+    defaults: ArchetypeDefaultsSchema,
+    limits: ArchetypeLimitsSchema,
+    allowedMaterialTypeIds: z.array(z.string().min(1)).default([]),
+    allowedColorIds: z.array(z.string().min(1)).default([]),
+    defaultPrimaryMaterialId: z.string().min(1).optional(),
+    defaultSecondaryMaterialId: z.string().min(1).optional(),
+    defaultHardwareId: z.string().min(1).optional(),
+    active: z.boolean().default(true),
+  })
+  .superRefine((archetype, ctx) => {
+    const { defaults, limits } = archetype;
+    const ranges: Array<[string, number, number]> = [
+      ["width", limits.minWidthCm, limits.maxWidthCm],
+      ["depth", limits.minDepthCm, limits.maxDepthCm],
+      ["height", limits.minHeightCm, limits.maxHeightCm],
+      [
+        "topCompartmentHeight",
+        limits.minTopCompartmentHeightCm,
+        limits.maxTopCompartmentHeightCm,
+      ],
+      ["shelves", limits.minShelves, limits.maxShelves],
+      ["drawers", limits.minDrawers, limits.maxDrawers],
+      ["drawerGap", limits.minDrawerGapMm, limits.maxDrawerGapMm],
+    ];
+    for (const [key, min, max] of ranges) {
+      if (min > max) {
+        ctx.addIssue({
+          code: "custom",
+          message: `El mínimo de ${key} no puede superar al máximo.`,
+          path: ["limits", `min${key[0]!.toUpperCase()}${key.slice(1)}`],
+        });
+      }
+    }
+    const checks: Array<[string, number, number, number]> = [
+      ["widthCm", defaults.widthCm, limits.minWidthCm, limits.maxWidthCm],
+      ["depthCm", defaults.depthCm, limits.minDepthCm, limits.maxDepthCm],
+      ["heightLeftCm", defaults.heightLeftCm, limits.minHeightCm, limits.maxHeightCm],
+      ["heightRightCm", defaults.heightRightCm, limits.minHeightCm, limits.maxHeightCm],
+      [
+        "topCompartmentHeightCm",
+        defaults.topCompartmentHeightCm,
+        limits.minTopCompartmentHeightCm,
+        limits.maxTopCompartmentHeightCm,
+      ],
+      ["shelvesCount", defaults.shelvesCount, limits.minShelves, limits.maxShelves],
+      ["drawersCount", defaults.drawersCount, limits.minDrawers, limits.maxDrawers],
+      ["drawerGapMm", defaults.drawerGapMm, limits.minDrawerGapMm, limits.maxDrawerGapMm],
+    ];
+    for (const [key, value, min, max] of checks) {
+      if (value < min || value > max) {
+        ctx.addIssue({
+          code: "custom",
+          message: `El valor recomendado de ${key} debe estar dentro de los límites del arquetipo.`,
+          path: ["defaults", key],
+        });
+      }
+    }
+    if (
+      archetype.geometry === "flat_bench" &&
+      Math.abs(defaults.heightLeftCm - defaults.heightRightCm) > 0.01
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Un arquetipo recto debe tener la misma altura recomendada a izquierda y derecha.",
+        path: ["defaults", "heightRightCm"],
+      });
+    }
+  });
+export type ArchetypeSpec = z.infer<typeof ArchetypeSpecSchema>;
+
 export const MaterialSpecSchema = z.object({
   id: z.string().min(1),
   code: z.string().min(1),
   label: z.string().min(1),
-  type: z.enum(MATERIAL_TYPES),
+  type: z.string().min(1),
   typeLabel: z.string().min(1).optional(),
   thicknessMm: z.number().positive(),
   pricePerM2Cents: z.number().int().nonnegative(),
   densityKgM3: z.number().positive(),
   colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  colorId: z.string().min(1).optional(),
+  colorLabel: z.string().min(1).optional(),
   roughness: z.number().min(0).max(1),
   metalness: z.number().min(0).max(1).default(0),
   textureUrl: z.string().min(1).optional(),
@@ -99,6 +232,9 @@ export const CatalogSchema = z.object({
     taxIds: z.array(z.number().int()).default([]),
   }),
   materials: z.array(MaterialSpecSchema).min(1),
+  materialTypes: z.array(MaterialTypeSpecSchema).default([]),
+  colors: z.array(MaterialColorSpecSchema).default([]),
+  archetypes: z.array(ArchetypeSpecSchema).default([]),
   hardware: z.array(HardwareSpecSchema).min(1),
   edgeBands: z.array(EdgeBandSpecSchema).default([]),
   pricing: PricingConfigSchema,
@@ -108,7 +244,7 @@ export type Catalog = z.infer<typeof CatalogSchema>;
 
 export const ConfiguratorStateSchema = z.object({
   schemaVersion: z.literal("2.0.0"),
-  archetype: z.enum(ARCHETYPE_IDS),
+  archetype: z.string().min(1),
   units: z.enum(["cm", "mm"]),
   dimensions: z.object({
     widthCm: z.number().positive(),
@@ -121,8 +257,8 @@ export const ConfiguratorStateSchema = z.object({
     heightCm: z.number().positive(),
   }),
   interior: z.object({
-    shelvesCount: z.number().int().min(0).max(12),
-    drawersCount: z.number().int().min(0).max(8),
+    shelvesCount: z.number().int().min(0).max(24),
+    drawersCount: z.number().int().min(0).max(16),
     drawerGapMm: z.number().min(0).max(50),
   }),
   materials: z.object({
