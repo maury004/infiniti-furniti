@@ -23,11 +23,11 @@
 | [FIX-014](#fix-014--consumos-cierre-de-fabricación-inventario-terminado-y-entrega-trazable) | Consumos, cierre de fabricación, inventario terminado y entrega trazable | Odoo / Stock / MRP / Ventas | Alta | Hecho |
 | [FIX-015](#fix-015--seguridad-grupos-migraciones-y-pruebas-e2e-del-flujo-de-fabricación) | Seguridad, grupos, migraciones y pruebas E2E del flujo de fabricación | Odoo / Seguridad / QA | Alta | Hecho |
 | [FIX-016](#fix-016--guía-de-fabricación-bajo-demanda-y-capturas-reales-en-odoo) | Guía de fabricación bajo demanda y capturas reales en Odoo | Docs / E2E | Media | Hecho |
-| [FIX-017](#fix-017--imagen-de-referencia-del-mueble-a-fabricar) | Imagen de referencia del mueble a fabricar | Core / Scene / BFF / Odoo / PDF / Docs | Alta | Propuesto |
+| [FIX-017](#fix-017--imagen-de-referencia-del-mueble-a-fabricar) | Imagen de referencia del mueble a fabricar | Core / Scene / BFF / Odoo / PDF / Docs | Alta | Hecho |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
 
-> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **implementados** (addon `infiniti_manufacturing` v1.0.0, snapshot de fabricación en `src/core`/BFF, pruebas y guía con capturas). Las decisiones D-01 a D-13 quedaron resueltas con las recomendaciones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). **FIX-017** queda **propuesto** tras la revisión de la versión actual: imagen de referencia del mueble a fabricar en el expediente de fabricación.
+> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **implementados** (addon `infiniti_manufacturing` v1.0.0, snapshot de fabricación en `src/core`/BFF, pruebas y guía con capturas). Las decisiones D-01 a D-13 quedaron resueltas con las recomendaciones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). **FIX-017** también quedó **implementado**: imagen de referencia del mueble a fabricar (captura 3D/fallback 2D, almacenamiento inmutable, PDF y orden de fabricación).
 
 ---
 
@@ -605,13 +605,13 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 **Archivos previstos:** `docs/guias/guia-fabricacion-odoo.md`, `scripts/capturas-guia-fabricacion.mjs`, `docs/guias/img/fabricacion/`, `package.json`, `README.md`, `docs/02`, `docs/03`, `docs/05`, `docs/06`, `docs/07`, `docs/09`.
 
-**Implementado (2026-12-24):** guía [`docs/guias/guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md) con 9 capturas reales en `docs/guias/img/fabricacion/`, script `scripts/capturas-guia-fabricacion.mjs` (`npm run docs:screenshots:fabricacion`) que crea una configuración de ejemplo, confirma el pedido, planifica/asigna, captura las vistas y completa el flujo hasta la orden finalizada con retazos; resultado de la última ejecución: pedido `S00015`, configuración `17`, `WH/MO/00006` finalizada al 100 % y 5 retazos generados.
+**Implementado (2026-12-24):** guía [`docs/guias/guia-fabricacion-odoo.md`](./guias/guia-fabricacion-odoo.md) con 9 capturas reales en `docs/guias/img/fabricacion/`, script `scripts/capturas-guia-fabricacion.mjs` (`npm run docs:screenshots:fabricacion`) que añade la configuración desde la UI real (capturando la imagen de referencia 3D), confirma el pedido, planifica/asigna, captura las vistas y completa el flujo hasta la orden finalizada con retazos; resultado de la última ejecución (con FIX-017): pedido `S00017`, configuración `19`, `WH/MO/00008` finalizada al 100 %, 5 retazos e imagen de referencia `source=scene` (JPEG) adjunta a la MO.
 
 ---
 
 ## FIX-017 — Imagen de referencia del mueble a fabricar
 
-**Estado:** Propuesto (revisión de la versión actual, 2026-12-24). **Prioridad:** Alta. **Área:** Core / Scene / UI / BFF / Odoo / PDF / Docs. **Depende de:** FIX-009, FIX-010, FIX-011 y FIX-014 (ya implementados).
+**Estado:** Hecho (implementado el 2026-12-24). **Prioridad:** Alta. **Área:** Core / Scene / UI / BFF / Odoo / PDF / Docs. **Depende de:** FIX-009, FIX-010, FIX-011 y FIX-014 (ya implementados).
 
 **Contexto de la revisión:** la versión actual (FIX-008 a FIX-016) adjunta a la orden de fabricación el despiece histórico en PDF con piezas, materiales, componentes y resumen de tableros, pero **no incluye una imagen visual del mueble configurado**. El taller debe consultar la geometría/parámetros en texto o volver al configurador para identificar el modelo; falta una referencia gráfica rápida del mueble a fabricar.
 
@@ -641,13 +641,21 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 **Criterios de aceptación:**
 
-- [ ] El snapshot/expediente de fabricación incluye una imagen de referencia válida del mueble configurado.
-- [ ] El documento histórico/PDF y la orden de fabricación muestran o adjuntan la imagen de referencia.
-- [ ] La imagen es inmutable en documentos/MOs existentes y no se altera con cambios posteriores de catálogo o estado.
-- [ ] El flujo funciona con WebGL disponible y tiene un fallback documentado si no lo está; no expone precios/datos personales ni rompe el determinismo del precio/BOM.
-- [ ] Pruebas core/BFF/Odoo y capturas reales actualizadas; documentación enlazada.
+- [x] El snapshot/expediente de fabricación incluye una imagen de referencia válida del mueble configurado.
+- [x] El documento histórico/PDF y la orden de fabricación muestran o adjuntan la imagen de referencia.
+- [x] La imagen es inmutable en documentos/MOs existentes y no se altera con cambios posteriores de catálogo o estado.
+- [x] El flujo funciona con WebGL disponible y tiene un fallback documentado si no lo está; no expone precios/datos personales ni rompe el determinismo del precio/BOM.
+- [x] Pruebas core/BFF/Odoo y capturas reales actualizadas; documentación enlazada.
 
-**Archivos previstos:** `src/scene/FurnitureScene.tsx`, captura/exportación de imagen en UI, `src/core/manufacturing.ts`/`src/core/schema.ts`, `server/app.ts`, `server/odoo/client.ts`, `odoo/addons/infiniti_configurator/controllers/api.py`, modelos/vistas/informes de `infiniti_manufacturing`, `docs/guias/guia-fabricacion-odoo.md`, `docs/manual-tecnico.md`, `docs/08-next-steps.md`.
+**Implementado (2026-12-24):**
+
+- **Captura en el configurador:** `src/scene/FurnitureScene.tsx` habilita `preserveDrawingBuffer` y registra la captura del canvas en `src/scene/captureRegistry.ts`; al pulsar **Añadir al carrito**, `src/ui/store.ts` llama a `src/ui/referenceImage.ts`, que normaliza el render 3D a JPEG (máx. 960×720, fondo neutro) y, si no hay WebGL/escena disponible, dibuja una referencia 2D axonométrica del mueble con los paneles de `solveGeometry`. Si tampoco hay canvas, Odoo genera un PNG de respaldo con Pillow.
+- **Contrato y validación:** `ReferenceImageSchema` (PNG/JPEG/WebP en `data:image/*;base64`, máx. 1,4 M caracteres) viaja opcionalmente en `POST /api/v1/cart` (`referenceImage: { dataUrl, source }`); el BFF lo valida y lo reenvía a Odoo; el addon valida MIME, base64, tamaño, imagen con Pillow y SHA-256.
+- **Persistencia e inmutabilidad:** `infiniti.despiece.document` guarda `reference_image`, `reference_image_mime`, `reference_image_source` (`scene`/`fallback`/`placeholder`), `reference_image_hash` y `reference_image_filename`; el PDF QWeb incluye la sección **Referencia visual del mueble**; la MO recibe el adjunto bloqueado `Referencia - <MO>.<ext>` (`infiniti_reference_image_attachment_id`), la vista previa `infiniti_reference_image` (relacionada) y el botón **Referencia**; la configuración muestra la vista previa en la pestaña Fabricación; todo queda cubierto por la inmutabilidad histórica existente.
+- **Verificación real:** `npm test` 96/96 (incluye reenvío/validación de imagen en BFF); E2E `npm run docs:screenshots:fabricacion` desde la UI real: pedido `S00017` → configuración `19` → `WH/MO/00008` finalizada; imagen `source=scene`, `mime=image/jpeg`, hash `291b2c67…`, adjunto MO `877`; PDF histórico con objeto de imagen embebido (3 objetos de imagen en el PDF); respaldo Odoo verificado con pedido directo sin imagen (`placeholder`/PNG). Capturas actualizadas `05-configuracion-fabricacion.png`, `06-orden-fabricacion.png` y `08-despiece-historico.png`.
+- **Fallback y seguridad:** sin WebGL se usa referencia 2D; sin imagen en el payload Odoo genera respaldo neutro; la imagen no lleva precios ni datos personales y no altera el precio/BOM deterministas.
+
+**Archivos previstos:** `src/scene/FurnitureScene.tsx`, `src/scene/captureRegistry.ts`, `src/ui/referenceImage.ts`, `src/ui/store.ts`, `src/integration/api.ts`, `src/core/schema.ts`, `server/app.ts`, `server/odoo/client.ts`, `server/app.test.ts`, `odoo/addons/infiniti_configurator/controllers/api.py`, `odoo/addons/infiniti_manufacturing/models/infiniti_manufacturing_service.py`, `infiniti_despiece_document.py`, `mrp_extension.py`, `infiniti_catalog.py`, `report/despiece_report.xml`, `views/views.xml`, `scripts/capturas-guia-fabricacion.mjs`, `docs/guias/guia-fabricacion-odoo.md`, `docs/manual-tecnico.md`, `docs/08-next-steps.md`.
 
 ---
 
@@ -694,4 +702,4 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 1. **FIX-001**, **FIX-002**, **FIX-003**, **FIX-004**, **FIX-005**, **FIX-006** y **FIX-007** están completados: instructivo con capturas reales, catálogo de Odoo (materiales, tipos, colores, arquetipos, tableros con varias variantes/lotes y cantos, todo administrado solo por administradores), motor de corte por coste/desperdicio, tema visual alineado con el Website de Odoo y asistente de 6 pasos mejorado con validación por paso.
 2. **No hay tareas pendientes del backlog FIX-001–FIX-007.** La tabla «Componentes y cantos» ya cubre la demanda que muestra Cutting Optimization Pro (medidas, cantidad, material, fibra, etiqueta, tipo de canto y bordes); no se requiere integración adicional.
 3. **Siguiente versión (FIX-008 a FIX-016):** implementada y verificada el 2026-12-24. El orden seguido fue **FIX-008** → **FIX-009** → **FIX-010** → **FIX-011**; en paralelo/después **FIX-012** → **FIX-013** → **FIX-014**; cierre con **FIX-015** (seguridad/migraciones/E2E) y **FIX-016** (guía y capturas regenerables). Las decisiones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md) se aplicaron según las recomendaciones (D-01: `src/core` + addon propio; D-12: addon `infiniti_manufacturing`; snapshot congelado en carrito; PDF QWeb en Odoo; variables MTO+Manufactura; estados nativos + estado de negocio calculado).
-4. **Próxima iteración (pendiente):** **FIX-017 — Imagen de referencia del mueble a fabricar** (Propuesto). Capturar la imagen del mueble configurado, adjuntarla a la configuración/MO y mostrarla en el PDF histórico de fabricación; confirmar antes las decisiones de origen de la imagen, formato/almacenamiento y fallback sin WebGL.
+4. **FIX-017 — Imagen de referencia del mueble a fabricar:** implementado y verificado el 2026-12-24. Captura 3D/fallback 2D en el configurador, almacenamiento inmutable en documento/MO, PDF con imagen y evidencia E2E (`S00017` / `WH/MO/00008`).

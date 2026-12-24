@@ -20,7 +20,7 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`docs/05-acceptance-criteria.md`](./docs/05-acceptance-criteria.md) — criterios de aceptación.
 - [`docs/06-decision-arquitectura-odoo.md`](./docs/06-decision-arquitectura-odoo.md) — ADR-001: app independiente + BFF + Odoo.
 - [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
-- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-017`); FIX-008 a FIX-016 implementan la fabricación bajo demanda en Odoo y FIX-017 queda propuesto para imagen de referencia del mueble.
+- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-017`); FIX-008 a FIX-017 implementan la fabricación bajo demanda en Odoo y la imagen de referencia del mueble.
 - [`docs/09-decisiones-fabricacion-odoo.md`](./docs/09-decisiones-fabricacion-odoo.md) — decisiones D-01 a D-13 (ADR-002) aplicadas en la fabricación bajo demanda (variantes, BOM, inventario, PDF histórico, centros, empleados y estados).
 - [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con capturas reales de la parametrización, despiece, carrito y móvil.
 - [`docs/guias/guia-administracion-catalogo-odoo.md`](./docs/guias/guia-administracion-catalogo-odoo.md) — guía de administración del catálogo en Odoo (arquetipos, tipos de material, colores, materiales, tableros y cantos) con capturas reales del menú **Configurador**.
@@ -45,7 +45,7 @@ Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
 
 ```bash
 npm install
-npm run test          # 94 tests (core + BFF)
+npm run test          # 96 tests (core + BFF)
 npm run typecheck
 npm run build         # SPA en dist/web (base /configurador/)
 
@@ -91,7 +91,7 @@ npm run docs:screenshots:fabricacion
 
 Ver [`docs/guias/guia-fabricacion-odoo.md`](./docs/guias/guia-fabricacion-odoo.md).
 
-> **Estado de verificación:** typecheck, tests (94/94), build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real con los addons `infiniti_configurator` v1.5.0 e `infiniti_manufacturing` v1.0.0 (catálogo con 7 materiales, 5 tipos de material, 7 colores, 2 arquetipos, 15 variantes/lotes de tablero y cantos; módulo **Configurador** solo para administradores; tema del Website, wizard de 6 pasos con validación por paso, carrito, impuestos, `/shop/cart` e idempotencia; pedidos `S00001`…`S00007` y flujo de fabricación `S00008`…`S00015` con `WH/MO/00001`…`WH/MO/00006`, despiece PDF histórico, operaciones por centro, empleado, consumos, stock terminado, retazos y entrega). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
+> **Estado de verificación:** typecheck, tests (96/96), build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real con los addons `infiniti_configurator` v1.5.0 e `infiniti_manufacturing` v1.0.0 (catálogo con 7 materiales, 5 tipos de material, 7 colores, 2 arquetipos, 15 variantes/lotes de tablero y cantos; módulo **Configurador** solo para administradores; tema del Website, wizard de 6 pasos con validación por paso, carrito, impuestos, `/shop/cart` e idempotencia; pedidos `S00001`…`S00007` y flujo de fabricación `S00008`…`S00018` con `WH/MO/00001`…`WH/MO/00008`, despiece PDF histórico, imagen de referencia 3D/fallback 2D adjunta a configuración/MO/PDF, operaciones por centro, empleado, consumos, stock terminado, retazos y entrega). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
 
 ## Publicación en GitHub
 

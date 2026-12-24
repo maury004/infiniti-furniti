@@ -167,24 +167,26 @@ Ruta: **Configurador → Configuraciones**.
 Al pulsar **Añadir al carrito** en el configurador:
 
 1. El BFF valida el estado, recalcula geometría, BOM, corte, peso y precio, y construye el **snapshot de fabricación** (JSON canónico) con hash SHA-256. Incluye materiales, piezas, cantos, componentes por UoM, tableros/retazos y operaciones por tipo de material.
-2. Odoo crea o reutiliza la **variante configurada** (`INF-CFG-<hash12>`) dentro de la plantilla **Mueble configurado (fabricación)**. Dos configuraciones idénticas (mismo state JSON + catálogo) comparten variante y BOM; cada pedido mantiene su documento histórico.
-3. Se crea el **BOM específico** de la variante (`BOM-<hash12>`) con:
+2. La UI captura la **imagen de referencia del mueble**: render 3D del visor (WebGL) normalizado a JPEG o, como fallback, dibujo 2D axonométrico; se envía en `referenceImage` junto con el snapshot (sin precios ni datos personales).
+3. Odoo crea o reutiliza la **variante configurada** (`INF-CFG-<hash12>`) dentro de la plantilla **Mueble configurado (fabricación)**. Dos configuraciones idénticas (mismo state JSON + catálogo) comparten variante y BOM; cada pedido mantiene su documento histórico.
+4. Se crea el **BOM específico** de la variante (`BOM-<hash12>`) con:
    - una línea por material en `m²` (superficie de tableros del plan de corte, incluido desperdicio/kerf),
    - una línea por canto en `m`,
    - una línea por herraje en unidades (cantidad = número de cajones),
    - las operaciones de la sección 4.4.
-4. Se genera el **documento histórico de despiece** (`infiniti.despiece.document`) con versión, snapshot JSON, hash SHA-256 y **PDF** generado por informe QWeb de Odoo.
-5. La línea del pedido usa la variante configurada almacenable, con el precio sin impuestos calculado por el BFF.
+5. Se genera el **documento histórico de despiece** (`infiniti.despiece.document`) con versión, snapshot JSON, hash SHA-256, **imagen de referencia** (origen, MIME, hash) y **PDF** generado por informe QWeb de Odoo con la sección *Referencia visual del mueble*.
+6. La línea del pedido usa la variante configurada almacenable, con el precio sin impuestos calculado por el BFF.
 
 ### Documento histórico e inmutabilidad
 
 Ruta: **Configurador → Despieces históricos** (también en **Fabricación → Operaciones → Despieces históricos** para responsables/operarios).
 
-![Documento histórico del despiece](./img/fabricacion/08-despiece-historico.png)
+![Documento histórico del despiece con imagen de referencia](./img/fabricacion/08-despiece-historico.png)
 
-- El documento guarda una copia del snapshot y el PDF de la versión utilizada; el formulario solo permite **Descargar PDF** y consultar el JSON/PDF.
+- El documento guarda una copia del snapshot, el PDF y la **imagen de referencia** de la versión utilizada; el formulario solo permite **Descargar PDF** y consultar la imagen, el JSON y el PDF.
+- **Imagen de referencia:** se muestra en la pestaña **Fabricación** de la configuración, en el documento histórico, en la orden de fabricación (botón **Referencia** y vista previa) y dentro del PDF. El documento registra origen (`scene`/`fallback`/`placeholder`), MIME, hash y nombre de archivo; si el cliente no envía imagen, Odoo genera un PNG neutro de respaldo.
 - No se puede modificar ni eliminar el documento (`UserError: El documento histórico de despiece es inmutable…`).
-- El adjunto PDF creado en la orden de fabricación está bloqueado (`infiniti_despiece_locked`): no se puede renombrar, reemplazar ni eliminar su contenido desde la UI.
+- Los adjuntos PDF e imagen creados en la orden de fabricación están bloqueados (`infiniti_despiece_locked`): no se pueden renombrar, reemplazar ni eliminar su contenido desde la UI.
 - Cambios posteriores del catálogo, de la configuración o de la receta **no reescriben** el documento ni el adjunto de una fabricación existente; una configuración nueva genera su propio documento. El hash y la versión quedan visibles en la configuración y en la orden de fabricación.
 
 > El PDF es interno de producción (no se publica en el portal del cliente) y no incluye precios ni datos personales. Un administrador de base de datos siempre puede alterar archivos en disco; para auditoría se conserva el hash SHA-256 en la configuración, el documento y la orden de fabricación.
@@ -196,7 +198,7 @@ Ruta: **Configurador → Despieces históricos** (también en **Fabricación →
 1. En el configurador, pulsa **Añadir al carrito** y verifica la línea en `/shop/cart`.
 2. En Odoo, abre el pedido (**Ventas**) y pulsa **Confirmar**.
 3. La ruta estándar **MTO + Fabricar** crea automáticamente la orden de fabricación (`mrp.production`) confirmada, vinculada a la línea de pedido y a la configuración del configurador.
-4. La orden de fabricación hereda la variante, el BOM específico y recibe el **adjunto PDF del despiece** (botón **Despiece** y botón **Configuración**).
+4. La orden de fabricación hereda la variante, el BOM específico y recibe el **adjunto PDF del despiece** y el **adjunto de imagen de referencia** (botones **Despiece**, **Referencia** y **Configuración**).
 5. La disponibilidad de componentes se consulta con los indicadores estándar de Odoo (**Component Status** / **Check availability**); no se generan compras automáticas en esta fase.
 
 ![Orden de fabricación con despiece y estado de negocio](./img/fabricacion/06-orden-fabricacion.png)
@@ -208,6 +210,7 @@ Ruta: **Configurador → Despieces históricos** (también en **Fabricación →
 | **Configuración del configurador** | Enlace a la configuración de origen. |
 | **Documento de despiece** | Enlace al documento histórico; botón **Despiece** descarga el PDF adjunto. |
 | **Versión / Hash del despiece** | Versión y SHA-256 del snapshot histórico. |
+| **Referencia** | Botón y vista previa de la **imagen de referencia del mueble**; el adjunto histórico se bloquea con la MO. |
 | **Botones estándar** | **Planificar**, **Iniciar**, **Comprobar disponibilidad**, **Producir**/**Producir todo**, **Cancelar**. |
 | **Componentes** | Líneas de materias primas/cantos/herrajes con cantidades a consumir y consumidas. |
 
@@ -316,6 +319,8 @@ El **avance** de la orden de fabricación se calcula como porcentaje de workorde
 - [ ] El picking de entrega del pedido está creado y disponible para validar.
 - [ ] Un usuario no administrador no puede leer catálogo/configuración; un operario sí puede operar sus workorders.
 - [ ] El documento y el adjunto histórico no se pueden modificar ni eliminar.
+- [ ] El configurador envía la imagen de referencia (render 3D o fallback 2D), la configuración/MO/documento la muestran o adjuntan y el PDF histórico la incluye.
+- [ ] Un carrito sin imagen (cliente antiguo) recibe el respaldo PNG de Odoo sin romper el flujo.
 
 ---
 
@@ -330,8 +335,9 @@ npm run docs:screenshots:fabricacion
 
 - Script: `scripts/capturas-guia-fabricacion.mjs`. Usa `playwright-core` con **Microsoft Edge, Google Chrome o Chromium** del sistema (o `PLAYWRIGHT_CHROMIUM_EXECUTABLE`).
 - Variables opcionales: `ODOO_BASE_URL` (`http://localhost:8080`), `ODOO_DB` (`odoo`), `ODOO_ADMIN_LOGIN`/`ODOO_ADMIN_PASSWORD` (`admin`/`admin` en integración).
-- El script **crea datos de prueba nuevos** en la base de integración: una configuración de ejemplo vía `POST /api/v1/cart`, un pedido confirmado, una orden de fabricación planificada/asignada, un empleado demo (`Operario de taller (demo)` si no existe) y completa el flujo hasta **Finalizada** con retazos. No imprime ni guarda credenciales en las capturas.
-- Salida en `docs/guias/img/fabricacion/` (1440×900, sin datos personales):
+- El script **crea datos de prueba nuevos** en la base de integración: añade la configuración de ejemplo desde la UI real del configurador (botón **Añadir al carrito**, capturando la imagen 3D del mueble), confirma el pedido, planifica/asigna, crea/usa un empleado demo (`Operario de taller (demo)` si no existe), completa el flujo hasta **Finalizada** con retazos y verifica que el documento/MO tienen la imagen de referencia. No imprime ni guarda credenciales en las capturas.
+- Última ejecución verificada: pedido `S00017`, configuración `19`, `WH/MO/00008` finalizada al 100 %, 5 retazos, imagen `source=scene` (`image/jpeg`, hash `291b2c67…`) y adjunto de referencia en la MO.
+- Salida en `docs/guias/img/fabricacion/` (1440×900, sin datos personales; 9 capturas):
   - `01-materiales-producto-inventario.png`
   - `02-centros-trabajo.png`
   - `03-tipo-material-centro.png`
