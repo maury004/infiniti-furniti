@@ -100,7 +100,8 @@ interface Orientation {
   rotated: boolean;
 }
 
-type PlacementHeuristic = "shortSide" | "area" | "longSide";
+type PlacementHeuristic = "shortSide" | "longSide" | "area" | "topLeft";
+type SplitRule = "shorterLeftover" | "longerLeftover" | "minArea" | "maxArea";
 type SplitMode = "horizontal" | "vertical";
 
 function compareText(a: string, b: string): number {
@@ -167,22 +168,57 @@ function splitGuillotine(
   return next;
 }
 
+/**
+ * Decide la orientación del corte guillotina que separa la pieza del rectángulo libre.
+ * Equivale a las reglas clásicas de empaquetado guillotina 2D: conservar el sobrante
+ * más corto/largo y minimizar/maximizar el área de uno de los dos rectángulos hijos.
+ */
+function chooseSplit(rect: FreeRect, cand: Orientation, rule: SplitRule): SplitMode {
+  const leftoverW = rect.w - cand.w;
+  const leftoverH = rect.h - cand.h;
+  const horizontalArea = cand.w * leftoverH;
+  const verticalArea = leftoverW * cand.h;
+  switch (rule) {
+    case "shorterLeftover":
+      return leftoverW < leftoverH ? "horizontal" : "vertical";
+    case "longerLeftover":
+      return leftoverW >= leftoverH ? "horizontal" : "vertical";
+    case "minArea":
+      return horizontalArea > verticalArea ? "horizontal" : "vertical";
+    case "maxArea":
+      return horizontalArea <= verticalArea ? "horizontal" : "vertical";
+  }
+}
+
 function placementMetric(
   rect: FreeRect,
   cand: Orientation,
   heuristic: PlacementHeuristic
-): [number, number] {
+): [number, number, number, number] {
   const leftoverW = rect.w - cand.w;
   const leftoverH = rect.h - cand.h;
   const shortSide = Math.min(leftoverW, leftoverH);
   const longSide = Math.max(leftoverW, leftoverH);
   if (heuristic === "area") {
-    return [rect.w * rect.h - cand.w * cand.h, shortSide];
+    return [rect.w * rect.h - cand.w * cand.h, shortSide, longSide, 0];
   }
   if (heuristic === "longSide") {
-    return [longSide, shortSide];
+    return [longSide, shortSide, 0, 0];
   }
-  return [shortSide, longSide];
+  if (heuristic === "topLeft") {
+    return [rect.y, rect.x, shortSide, longSide];
+  }
+  return [shortSide, longSide, 0, 0];
+}
+
+function compareMetrics(
+  a: [number, number, number, number],
+  b: [number, number, number, number]
+): number {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i]! !== b[i]!) return a[i]! - b[i]!;
+  }
+  return 0;
 }
 
 const SORTS: Array<{ id: string; compare: (a: CutPiece, b: CutPiece) => number }> = [
@@ -200,6 +236,14 @@ const SORTS: Array<{ id: string; compare: (a: CutPiece, b: CutPiece) => number }
     compare: (a, b) =>
       Math.max(b.widthMm, b.heightMm) - Math.max(a.widthMm, a.heightMm) ||
       Math.min(b.widthMm, b.heightMm) - Math.min(a.widthMm, a.heightMm) ||
+      pieceArea(b) - pieceArea(a) ||
+      compareText(a.id, b.id),
+  },
+  {
+    id: "minSide",
+    compare: (a, b) =>
+      Math.min(b.widthMm, b.heightMm) - Math.min(a.widthMm, a.heightMm) ||
+      Math.max(b.widthMm, b.heightMm) - Math.max(a.widthMm, a.heightMm) ||
       pieceArea(b) - pieceArea(a) ||
       compareText(a.id, b.id),
   },
@@ -227,17 +271,48 @@ const SORTS: Array<{ id: string; compare: (a: CutPiece, b: CutPiece) => number }
       compareText(a.id, b.id),
   },
   {
-    id: "shortSide",
-    compare: (a, b) =>
-      Math.min(b.widthMm, b.heightMm) - Math.min(a.widthMm, a.heightMm) ||
-      Math.max(b.widthMm, b.heightMm) - Math.max(a.widthMm, a.heightMm) ||
-      pieceArea(b) - pieceArea(a) ||
-      compareText(a.id, b.id),
+    id: "aspect",
+    compare: (a, b) => {
+      const aShort = Math.min(a.widthMm, a.heightMm);
+      const bShort = Math.min(b.widthMm, b.heightMm);
+      const aLong = Math.max(a.widthMm, a.heightMm);
+      const bLong = Math.max(b.widthMm, b.heightMm);
+      return (
+        bLong * aShort - aLong * bShort ||
+        pieceArea(b) - pieceArea(a) ||
+        compareText(a.id, b.id)
+      );
+    },
   },
 ];
 
-const HEURISTICS: PlacementHeuristic[] = ["shortSide", "area", "longSide"];
-const SPLITS: SplitMode[] = ["horizontal", "vertical"];
+const HEURISTICS: PlacementHeuristic[] = ["shortSide", "longSide", "area", "topLeft"];
+const SPLIT_RULES: SplitRule[] = [
+  "shorterLeftover",
+  "longerLeftover",
+  "minArea",
+  "maxArea",
+];
+
+/** Generador determinista (mulberry32) para la búsqueda local; nunca usa Math.random(). */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashText(text: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
 
 interface GroupContext {
   materialId: string;
@@ -254,16 +329,19 @@ interface StrategyOutput {
   boardAreaMm2: number;
 }
 
+interface StrategyConfig {
+  heuristic: PlacementHeuristic;
+  splitRule: SplitRule;
+}
+
 function runStrategy(
-  groupPieces: CutPiece[],
+  orderedPieces: CutPiece[],
   matchingRemnants: BoardStock[],
-  sort: (a: CutPiece, b: CutPiece) => number,
-  heuristic: PlacementHeuristic,
-  splitMode: SplitMode,
+  config: StrategyConfig,
   ctx: GroupContext
 ): StrategyOutput {
   const { materialId, thicknessMm, boardSize, opts } = ctx;
-  const sorted = [...groupPieces].sort(sort);
+  const { heuristic, splitRule } = config;
   const unplaced: CutPiece[] = [];
 
   const activeSheets: Array<{
@@ -304,31 +382,29 @@ function runStrategy(
       rectIdx: number;
       cand: Orientation;
       sheetRank: number;
-      primary: number;
-      secondary: number;
+      metric: [number, number, number, number];
     } | null = null;
 
     for (let s = 0; s < activeSheets.length; s++) {
-      const sheet = activeSheets[s];
+      const sheet = activeSheets[s]!;
       const sheetRank = sheet.stock.isRemnant ? 0 : 1;
       for (let r = 0; r < sheet.free.length; r++) {
-        const rect = sheet.free[r];
+        const rect = sheet.free[r]!;
         for (const cand of canFit(piece, rect, opts.kerfMm)) {
-          const [primary, secondary] = placementMetric(rect, cand, heuristic);
+          const metric = placementMetric(rect, cand, heuristic);
+          const metricCmp = best ? compareMetrics(metric, best.metric) : -1;
           const better =
             !best ||
             sheetRank < best.sheetRank ||
             (sheetRank === best.sheetRank &&
-              (primary < best.primary ||
-                (primary === best.primary &&
-                  (secondary < best.secondary ||
-                    (secondary === best.secondary &&
-                      (s < best.sheetIdx ||
-                        (s === best.sheetIdx &&
-                          (r < best.rectIdx ||
-                            (r === best.rectIdx && !cand.rotated && best.cand.rotated)))))))));
+              (metricCmp < 0 ||
+                (metricCmp === 0 &&
+                  (s < best.sheetIdx ||
+                    (s === best.sheetIdx &&
+                      (r < best.rectIdx ||
+                        (r === best.rectIdx && !cand.rotated && best.cand.rotated)))))));
           if (better) {
-            best = { sheetIdx: s, rectIdx: r, cand, sheetRank, primary, secondary };
+            best = { sheetIdx: s, rectIdx: r, cand, sheetRank, metric };
           }
         }
       }
@@ -336,7 +412,7 @@ function runStrategy(
     return best;
   };
 
-  for (const piece of sorted) {
+  for (const piece of orderedPieces) {
     let chosen = choosePlacement(piece);
     if (!chosen) {
       // Solo se abre un tablero nuevo si la pieza cabe en el tamaño de tablero del material.
@@ -357,8 +433,8 @@ function runStrategy(
       }
     }
 
-    const target = activeSheets[chosen.sheetIdx];
-    const rect = target.free[chosen.rectIdx];
+    const target = activeSheets[chosen.sheetIdx]!;
+    const rect = target.free[chosen.rectIdx]!;
     target.placements.push({
       pieceId: piece.id,
       label: piece.label,
@@ -369,7 +445,9 @@ function runStrategy(
       rotated: chosen.cand.rotated,
     });
     target.free.splice(chosen.rectIdx, 1);
-    target.free.push(...splitGuillotine(rect, chosen.cand.w, chosen.cand.h, opts.kerfMm, splitMode));
+    target.free.push(
+      ...splitGuillotine(rect, chosen.cand.w, chosen.cand.h, opts.kerfMm, chooseSplit(rect, chosen.cand, splitRule))
+    );
   }
 
   const sheets: SheetLayout[] = [];
@@ -427,7 +505,181 @@ function compareStrategyOutputs(a: StrategyOutput, b: StrategyOutput): number {
   if (a.freshBoardCount !== b.freshBoardCount) return a.freshBoardCount - b.freshBoardCount;
   if (a.boardAreaMm2 !== b.boardAreaMm2) return a.boardAreaMm2 - b.boardAreaMm2;
   if (a.sheets.length !== b.sheets.length) return a.sheets.length - b.sheets.length;
+  // Desempate estable: menos retazos sin usar deja el inventario lo más intacto posible.
+  if (a.returnedRemnants.length !== b.returnedRemnants.length) {
+    return a.returnedRemnants.length - b.returnedRemnants.length;
+  }
   return 0;
+}
+
+function mutateOrder(order: CutPiece[], rng: () => number): CutPiece[] {
+  const next = order.slice();
+  const n = next.length;
+  if (n < 2) return next;
+  const op = Math.floor(rng() * 4);
+  let i = Math.floor(rng() * n);
+  let j = Math.floor(rng() * n);
+  if (i === j) j = (j + 1) % n;
+  if (op === 0) {
+    const tmp = next[i]!;
+    next[i] = next[j]!;
+    next[j] = tmp;
+  } else if (op === 1) {
+    const [moved] = next.splice(i, 1);
+    next.splice(j, 0, moved!);
+  } else if (op === 2) {
+    if (i > j) {
+      const tmp = i;
+      i = j;
+      j = tmp;
+    }
+    const reversed = next.slice(i, j + 1).reverse();
+    for (let k = i; k <= j; k++) next[k] = reversed[k - i]!;
+  } else {
+    // Intercambia un bloque de 2–3 piezas con otro bloque disjunto para escapar de óptimos locales.
+    const len = Math.min(n, 2 + Math.floor(rng() * 2));
+    if (i + len > n) i = n - len;
+    if (j + len > n) j = n - len;
+    if (i > j) {
+      const tmp = i;
+      i = j;
+      j = tmp;
+    }
+    if (i === j || i + len > j) {
+      // Bloques solapados: degrada a un intercambio simple sin alterar la multiset de piezas.
+      const tmp = next[i]!;
+      next[i] = next[j]!;
+      next[j] = tmp;
+      return next;
+    }
+    const blockA = next.slice(i, i + len);
+    const blockB = next.slice(j, j + len);
+    next.splice(j, len, ...blockA);
+    next.splice(i, len, ...blockB);
+  }
+  return next;
+}
+
+function improveOrder(
+  initialOrder: CutPiece[],
+  initialOutput: StrategyOutput,
+  config: StrategyConfig,
+  iterations: number,
+  rng: () => number,
+  matchingRemnants: BoardStock[],
+  ctx: GroupContext
+): { order: CutPiece[]; output: StrategyOutput; config: StrategyConfig } {
+  let bestOrder = initialOrder;
+  let bestOutput = initialOutput;
+  let bestConfig = config;
+  let currentOrder = initialOrder;
+  let currentOutput = initialOutput;
+  let stagnant = 0;
+
+  for (let i = 0; i < iterations; i++) {
+    const candidateOrder = mutateOrder(currentOrder, rng);
+    const candidateOutput = runStrategy(candidateOrder, matchingRemnants, bestConfig, ctx);
+    const cmp = compareStrategyOutputs(candidateOutput, currentOutput);
+    if (cmp <= 0) {
+      currentOrder = candidateOrder;
+      currentOutput = candidateOutput;
+      if (cmp < 0) {
+        bestOrder = candidateOrder;
+        bestOutput = candidateOutput;
+        stagnant = 0;
+        // Al mejorar la secuencia, comprueba si otra heurística/regla de corte aprovecha mejor esa secuencia.
+        for (const heuristic of HEURISTICS) {
+          for (const splitRule of SPLIT_RULES) {
+            if (heuristic === bestConfig.heuristic && splitRule === bestConfig.splitRule) continue;
+            const out = runStrategy(candidateOrder, matchingRemnants, { heuristic, splitRule }, ctx);
+            if (compareStrategyOutputs(out, bestOutput) < 0) {
+              bestOutput = out;
+              bestConfig = { heuristic, splitRule };
+            }
+          }
+        }
+      }
+    } else {
+      stagnant += 1;
+      if (stagnant >= 24) {
+        // Reinicio desde el mejor orden conocido tras una racha sin mejoras.
+        currentOrder = bestOrder;
+        currentOutput = bestOutput;
+        stagnant = 0;
+      }
+    }
+  }
+
+  return { order: bestOrder, output: bestOutput, config: bestConfig };
+}
+
+function optimizeGroup(
+  groupPieces: CutPiece[],
+  matchingRemnants: BoardStock[],
+  ctx: GroupContext
+): StrategyOutput {
+  // 1) Cartera determinista de estrategias: 7 ordenaciones × 4 heurísticas × 4 reglas de corte.
+  let best: { order: CutPiece[]; output: StrategyOutput; config: StrategyConfig } | null = null;
+  for (const sort of SORTS) {
+    const ordered = [...groupPieces].sort(sort.compare);
+    for (const heuristic of HEURISTICS) {
+      for (const splitRule of SPLIT_RULES) {
+        const config = { heuristic, splitRule };
+        const output = runStrategy(ordered, matchingRemnants, config, ctx);
+        if (!best || compareStrategyOutputs(output, best.output) < 0) {
+          best = { order: ordered, output, config };
+        }
+      }
+    }
+  }
+
+  const initial = best!;
+
+  // 2) Búsqueda local determinista sobre el orden de corte (intercambios, inserciones,
+  //    inversiones y bloques). Presupuesto adaptativo para mantener la UI interactiva.
+  const n = groupPieces.length;
+  const totalIterations = n < 2 ? 0 : Math.min(320, Math.max(48, Math.round(4800 / n)));
+  const seed = hashText(
+    `${ctx.materialId}|${ctx.thicknessMm}|${ctx.boardSize.widthMm}x${ctx.boardSize.heightMm}|${n}`
+  );
+  const rng = mulberry32(seed);
+  const firstPhase = Math.max(1, Math.round(totalIterations * 0.6));
+  const phase1 = improveOrder(
+    initial.order,
+    initial.output,
+    initial.config,
+    firstPhase,
+    rng,
+    matchingRemnants,
+    ctx
+  );
+  let improved = phase1;
+
+  // Reevalúa la mejor secuencia con todas las combinaciones de heurística/regla antes de la segunda fase.
+  for (const heuristic of HEURISTICS) {
+    for (const splitRule of SPLIT_RULES) {
+      if (heuristic === improved.config.heuristic && splitRule === improved.config.splitRule) continue;
+      const out = runStrategy(improved.order, matchingRemnants, { heuristic, splitRule }, ctx);
+      if (compareStrategyOutputs(out, improved.output) < 0) {
+        improved = { ...improved, output: out, config: { heuristic, splitRule } };
+      }
+    }
+  }
+
+  const remaining = totalIterations - firstPhase;
+  if (remaining > 0) {
+    improved = improveOrder(
+      improved.order,
+      improved.output,
+      improved.config,
+      remaining,
+      rng,
+      matchingRemnants,
+      ctx
+    );
+  }
+
+  return improved.output;
 }
 
 export function optimizeCutList(
@@ -484,27 +736,8 @@ export function optimizeCutList(
     }
 
     const ctx: GroupContext = { materialId, thicknessMm, boardSize, opts };
-    let bestOutput: StrategyOutput | null = null;
+    const chosen = optimizeGroup(group.pieces, matchingRemnants, ctx);
 
-    for (const sort of SORTS) {
-      for (const heuristic of HEURISTICS) {
-        for (const splitMode of SPLITS) {
-          const output = runStrategy(
-            group.pieces,
-            matchingRemnants,
-            sort.compare,
-            heuristic,
-            splitMode,
-            ctx
-          );
-          if (!bestOutput || compareStrategyOutputs(output, bestOutput) < 0) {
-            bestOutput = output;
-          }
-        }
-      }
-    }
-
-    const chosen = bestOutput!;
     sheets.push(...chosen.sheets);
     unplaced.push(...chosen.unplaced);
     remnantPool.push(...chosen.returnedRemnants);

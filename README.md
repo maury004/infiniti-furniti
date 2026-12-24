@@ -39,7 +39,7 @@ Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
 
 ```bash
 npm install
-npm run test          # 53 tests (core + BFF)
+npm run test          # 54 tests (core + BFF)
 npm run typecheck
 npm run build         # SPA en dist/web (base /configurador/)
 

@@ -214,6 +214,61 @@ describe("optimización de cortes", () => {
     }
   });
 
+  it("la búsqueda local reduce tableros y conserva todas las piezas sin solapes", () => {
+    // Con solo la cartera greedy inicial este lote necesitaba 3 tableros de 1000×1000 mm;
+    // la búsqueda local determinista sobre el orden de corte lo empaqueta en 2.
+    const dims: Array<[number, number, CutPiece["grain"]]> = [
+      [650, 540, "vertical"],
+      [360, 450, "vertical"],
+      [200, 570, "vertical"],
+      [590, 480, "vertical"],
+      [240, 200, "vertical"],
+      [510, 670, "none"],
+      [230, 210, "vertical"],
+    ];
+    const pieces = dims.map(([widthMm, heightMm, grain], i) =>
+      piece({ id: `ls-${i}`, label: `Pieza ${i}`, widthMm, heightMm, grain })
+    );
+    const result = optimizeCutList(pieces, [], {
+      ...baseOpts,
+      defaultBoardWidthMm: 1000,
+      defaultBoardHeightMm: 1000,
+    });
+    expect(result.unplaced).toHaveLength(0);
+    expect(result.summary.freshSheetCount).toBe(2);
+    expect(result.summary.sheetCount).toBe(2);
+    expect(result.summary.usedAreaMm2).toBe(1_348_200);
+    expect(result.summary.utilizationPct).toBe(67.41);
+
+    const placedIds = result.sheets.flatMap((sheet) => sheet.placements.map((p) => p.pieceId));
+    expect(placedIds).toHaveLength(pieces.length);
+    expect([...placedIds].sort()).toEqual(pieces.map((p) => p.id).sort());
+    for (const sheet of result.sheets) {
+      const placements = sheet.placements;
+      for (let i = 0; i < placements.length; i++) {
+        const a = placements[i]!;
+        expect(a.x + a.widthMm).toBeLessThanOrEqual(sheet.boardWidthMm);
+        expect(a.y + a.heightMm).toBeLessThanOrEqual(sheet.boardHeightMm);
+        for (let j = i + 1; j < placements.length; j++) {
+          const b = placements[j]!;
+          const overlaps =
+            a.x < b.x + b.widthMm &&
+            b.x < a.x + a.widthMm &&
+            a.y < b.y + b.heightMm &&
+            b.y < a.y + a.heightMm;
+          expect(overlaps).toBe(false);
+        }
+      }
+    }
+
+    const reversed = optimizeCutList([...pieces].reverse(), [], {
+      ...baseOpts,
+      defaultBoardWidthMm: 1000,
+      defaultBoardHeightMm: 1000,
+    });
+    expect(reversed).toEqual(result);
+  });
+
   it("registra retazos reutilizables y métricas globales", () => {
     const board: NestingOptions = {
       ...baseOpts,

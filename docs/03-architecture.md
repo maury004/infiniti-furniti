@@ -56,7 +56,7 @@ Reglas duras:
 | `geometry.ts` | Solver paramétrico: alturas izquierda/derecha, pendiente superior, columnas, repisas, cajones, maletero, holguras. Devuelve un `FurnitureModel` (paneles con tamaño, posición, rotación y veta; huecos; advertencias). |
 | `validation.ts` | Reglas de dominio: rangos, holgura mínima entre frentes `>= 3 mm`, gálibo bajo inclinación, colisiones. Errores bloqueantes vs advertencias. |
 | `bom.ts` | Costes y peso + despiece: área/volumen/peso (`volumen × densidad + herrajes`), costo por material, cantos, herrajes, margen en centavos con redondeo único; piezas de corte (`CutPiece`) con material, espesor, dimensiones, veta y cantos. |
-| `nesting.ts` | Optimizador guillotina 2D: agrupación estricta por `(materialId, thicknessMm)`, `kerfMm`, veta, tableros personalizados, reutilización de retazos y registro de remanentes; desempate determinista por `id`. |
+| `nesting.ts` | Optimizador guillotina 2D: agrupación estricta por `(materialId, thicknessMm)`, `kerfMm`, veta, tableros personalizados, reutilización de retazos y registro de remanentes; cartera determinista de 112 estrategias (orden × heurística × regla de corte) + búsqueda local determinista sobre el orden; desempate por `id`. |
 | `index.ts` | API pública del core. |
 
 Contratos clave (orientativos, se ajustan con tests):
@@ -132,12 +132,12 @@ Hono sobre Node >= 22, con la misma origen pública que la SPA:
 
 ## Pruebas y calidad
 
-- Vitest en `src/core/__tests__/` (43 tests) y `server/app.test.ts` (10 tests; 53 en total):
+- Vitest en `src/core/__tests__/` (44 tests) y `server/app.test.ts` (10 tests; 54 en total):
   - catálogo/estado por defecto y rechazo de catálogos inválidos;
   - validación de rangos, holguras (`>= 3 mm`), materiales desconocidos, cajones bajo la inclinación y banco plano;
   - geometría inclinada, maletero, gálibo de frentes y determinismo;
   - peso/precio con casos conocidos y redondeo en centavos;
-  - nesting: agrupación, kerf, veta bloqueada vs `allowGrainRotation`, retazos, piezas demasiado grandes y orden estable;
+  - nesting: agrupación, kerf, veta bloqueada vs `allowGrainRotation`, retazos, piezas demasiado grandes, orden estable, búsqueda local que reduce tableros y ausencia de solapes/piezas duplicadas;
   - tema: normalización/mezcla de color, luminancia y ratio de contraste WCAG, `ensureContrast`, validación Zod de hex y pilas de fuentes, tokens AA para Odoo por defecto, tema personalizado, primario oscuro y primario claro, y determinismo;
   - BFF: catálogo validado, `Idempotency-Key`, `Origin`, recálculo servidor + reenvío de cookie, configuración inválida sin llamar a Odoo y Odoo caído → 503; tema validado, fallback por caída y por payload inválido, y caché por TTL.
 - Criterios funcionales en [`05-acceptance-criteria.md`](./05-acceptance-criteria.md).
@@ -156,7 +156,7 @@ Hono sobre Node >= 22, con la misma origen pública que la SPA:
 
 ## Estado actual del repositorio
 
-- `src/core/`: esquemas Zod, catálogo, geometría, validación, BOM/costes con cantos por tipo, nesting con estrategias deterministas y tests.
+- `src/core/`: esquemas Zod, catálogo, geometría, validación, BOM/costes con cantos por tipo, nesting guillotina con cartera de 112 estrategias + búsqueda local determinista y tests.
 - `src/scene/FurnitureScene.tsx`: render R3F con paneles PBR, cotas, silueta humana y liberación de recursos.
 - `src/ui/`: store Zustand, App, workspace, controles wizard/experto, inspector, visor 2D de despiece, barra de carrito y `theme.ts` (variables CSS del tema Odoo).
 - `src/integration/api.ts`: cliente HTTP tipado del BFF con validación Zod y errores uniformes (catálogo, tema y carrito).

@@ -105,7 +105,7 @@ Cada material define en Odoo su tipo (`material_type`), color PBR (`color_hex`, 
 
 - **Configurador → Materiales**: en el listado se editan directamente `board_width_mm` y `board_height_mm` (mm; `0` usa el tablero por defecto de Ajustes; si se informa, mínimo 100 mm) y se asigna `default_edge_band_id`. El formulario agrupa estos campos en **Tablero y canto**.
 - **Configurador → Cantos**: alta/edición de tipos de canto con código único, color `#RRGGBB`, espesor (mm) y precio por metro; el color inválido o un precio/espesor negativo se rechazan.
-- **Efecto en el configurador**: cada material usa su tamaño de tablero al optimizar el despiece y el BOM cobra los cantos de cada pieza al precio del metro de su tipo (con el canto del material como asignación por defecto y el precio global de Ajustes como último fallback). El visor 2D resume aprovechamiento/desperdicio, muestra el tamaño de cada hoja y lista componentes, medidas, cantidad, material, veta, canto y bordes canteados.
+- **Efecto en el configurador**: cada material usa su tamaño de tablero al optimizar el despiece y el BOM cobra los cantos de cada pieza al precio del metro de su tipo (con el canto del material como asignación por defecto y el precio global de Ajustes como último fallback). El optimizador guillotina evalúa 112 estrategias deterministas (ordenaciones, heurísticas de colocación y reglas de corte) y aplica una búsqueda local determinista para reducir tableros y desperdicio respetando kerf, veta y retazos. El visor 2D resume aprovechamiento/desperdicio, muestra el tamaño de cada hoja y lista componentes, medidas, cantidad, material, veta, canto y bordes canteados.
 
 ### Tema del Website de Odoo
 

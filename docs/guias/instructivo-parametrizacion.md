@@ -203,6 +203,7 @@ El inspector derecho calcula el plan de corte con el motor determinista de `src/
 - **Resumen global:** número de tableros (nuevos y retazos), % de aprovechamiento y área de desperdicio.
 - **Tamaño de tablero por material:** cada hoja usa el tamaño configurado en Odoo para su material (por ejemplo, `2400 × 3050 mm` para melaminas y `2070 × 2800 mm` para grafito/lacado/texturizado). El plano muestra las piezas colocadas, las piezas giradas y los retazos reutilizables (recuadros discontinuos).
 - **Kerf y retazos:** se descuenta el espesor de corte (`kerfMm`, 4 mm por defecto), se respeta la dirección de veta cuando la pieza la tiene bloqueada, se reutilizan retazos/sobrantes si los hay y se marcan las piezas que no caben.
+- **Optimización del tablero:** el motor guillotina determinista evalúa 112 combinaciones de orden de piezas, heurística de colocación y regla de corte, y después refina el orden con búsqueda local para minimizar tableros nuevos y desperdicio (kerf, veta y retazos incluidos), con el mismo objetivo que programas de optimización de corte como Cutting Optimization Pro.
 - Las piezas se pintan con el color de acento del tema de Odoo y las etiquetas con su tinta de contraste.
 
 ![Tabla de componentes y cantos del despiece](./img/10-componentes-cantos.png)
