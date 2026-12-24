@@ -7,7 +7,7 @@
 
 | Código | Fix | Área | Prioridad | Estado |
 | --- | --- | --- | --- | --- |
-| [FIX-001](#fix-001--instructivo-con-capturas-de-pantalla-de-la-parametrización) | Instructivo con capturas de pantalla de cada paso de parametrización | Docs / UI / E2E | Alta | Pendiente |
+| [FIX-001](#fix-001--instructivo-con-capturas-de-pantalla-de-la-parametrización) | Instructivo con capturas de pantalla de cada paso de parametrización | Docs / UI / E2E | Alta | Hecho |
 | [FIX-002](#fix-002--colores-y-tipos-de-tablero-integrados-desde-odoo) | Colores y tipos de tablero integrados con Odoo | Odoo / Catálogo / UI / 3D | Alta | Hecho |
 | [FIX-003](#fix-003--optimización-de-cortes-y-tamaños-de-tablero-por-material-en-odoo) | Optimizar cortes y parametrizar tamaños de tablero por material en Odoo | Odoo / Core / UI | Alta | Hecho |
 | [FIX-004](#fix-004--tema-del-configurador-acorde-a-los-colores-de-odoo) | Tema del configurador acorde a los colores de Odoo | UI / Odoo / Nginx | Media | Hecho |
@@ -35,10 +35,18 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 **Criterios de aceptación:**
 
-- [ ] Cada paso del asistente tiene captura y explicación de qué se configura.
-- [ ] La guía se puede regenerar con un solo comando con el stack Docker levantado.
-- [ ] Las capturas corresponden a la UI y datos reales de Odoo 19 (colores, materiales, precios en la moneda configurada).
-- [ ] Guía enlazada en `README.md`.
+- [x] Cada paso del asistente tiene captura y explicación de qué se configura.
+- [x] La guía se puede regenerar con un solo comando con el stack Docker levantado.
+- [x] Las capturas corresponden a la UI y datos reales de Odoo 19 (colores, materiales, precios en la moneda configurada).
+- [x] Guía enlazada en `README.md`.
+
+**Implementado (2026-12-24):**
+
+- **Guía:** `docs/guias/instructivo-parametrizacion.md` con índice de 17 secciones, explicación por paso (1 Arquetipo, 2 Dimensiones, 3 Maletero, 4 Interior, 5 Materiales y herrajes, 6 Resumen), modo Asistente/Experto, unidades cm/mm, visor 3D con cotas y escala humana, despiece 2D con tabla de componentes/cantos/bordes, precio/peso, **Añadir al carrito**, verificación en `/shop/cart`, uso en móvil, dos ejemplos completos (`under_stairs_cabinet` 180×50×190/110 cm con maletero 35 cm, 3 repisas, 2 cajones; `custom_bench` 140×40×45 cm con 1 repisa y 1 cajón) con JSON importable, tabla de rangos/errores y procedimiento de regeneración.
+- **Script:** `scripts/capturas-instructivo.mjs` (npm `docs:screenshots`, devDependency `playwright-core`) usa Edge/Chrome/Chromium del sistema (`PLAYWRIGHT_CHROMIUM_EXECUTABLE` opcional, `INSTRUCTIVO_BASE_URL` por defecto `http://localhost:8080`). Espera `/api/health`, catálogo y tema reales, abre un contexto limpio, interactúa con los controles reales (incluido el radio por `input[name="material-primaryId|material-secondaryId|hardware"][value=…]`), comprueba validez, tableros esperados en el despiece y errores de consola.
+- **Capturas (18 PNG en `docs/guias/img/`):** `01-arquetipo`, `02-dimensiones`, `03-maletero`, `04-interior`, `05-materiales`, `05b-materiales-herraje`, `06-resumen`, `07-experto`, `08-unidades-mm`, `09-despiece`, `10-componentes-cantos`, `10b-componentes-cantos-bordes`, `11-carrito`, `12-shop-cart`, `13-movil`, `14-movil-parametros`, `15-banco-resumen`, `16-banco-despiece`. Escritorio 1440×900 y móvil 390×844, sin credenciales, tokens ni datos personales.
+- **Verificación real (Odoo 19 + Docker):** ejecución completa de `npm run docs:screenshots` con código 0 y sin errores de consola; catálogo `odoo-20261221034152924295` (7 materiales, USD) y tema `odoo-theme-1a80d3758f79`. `/shop/cart` verificado con el pedido borrador nuevo de la última ejecución (`S00004`, línea `555,24 US$` + impuestos = `638,53 US$`). Ambas configuraciones de ejemplo válidas; el despiece del banco muestra `2070 × 2800` (grafito) y `2400 × 3050` (roble). Sin cambios en `src/`, `server/` ni `odoo/`.
+- **README:** guía enlazada en Documentación y comando `npm run docs:screenshots` documentado en la puesta en marcha Docker. No se añadió enlace “¿Cómo funciona?” en la UI (el Markdown está fuera del bundle Vite/Nginx; la especificación lo indicaba como “si aplica”).
 
 **Archivos previstos:** `docs/guias/`, `scripts/capturas-instructivo.mjs`, `package.json`, `README.md`.
 
@@ -174,5 +182,5 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 ## Orden recomendado
 
-1. **FIX-002**, **FIX-003** y **FIX-004** ya están completados: catálogo de Odoo (materiales, colores, tableros y cantos), motor de corte y tema visual alineado con el Website de Odoo.
-2. **FIX-001** es la siguiente tarea: generar el instructivo con capturas reales sobre la UI definitiva (escritorio ≥ 1440×900 y móvil 390×844), con dos ejemplos completos y flujo hasta `/shop/cart`.
+1. **FIX-001**, **FIX-002**, **FIX-003** y **FIX-004** están completados: instructivo con capturas reales, catálogo de Odoo (materiales, colores, tableros y cantos), motor de corte y tema visual alineado con el Website de Odoo.
+2. **Siguiente iteración sugerida:** evaluar con el negocio la interoperabilidad con **Cutting Optimization Pro** a partir de la tabla «Componentes y cantos» (p. ej. exportación CSV/TXT de demanda con Longitud/Ancho/Cantidad/Material/Fibra/Etiqueta e indicación de canto por borde) u otras mejoras pendientes del PRD.

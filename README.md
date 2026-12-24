@@ -20,6 +20,7 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`docs/06-decision-arquitectura-odoo.md`](./docs/06-decision-arquitectura-odoo.md) — ADR-001: app independiente + BFF + Odoo.
 - [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
 - [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-004`).
+- [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con capturas reales de la parametrización, despiece, carrito y móvil.
 
 ## Estructura
 
@@ -59,6 +60,14 @@ docker compose up -d --build
 - Configurador: <http://localhost:8080/configurador/>
 - Odoo: <http://localhost:8080/>
 - Health del BFF: <http://localhost:8080/api/health>
+
+Para regenerar las capturas del instructivo (18 PNG reales en `docs/guias/img/`) con el stack levantado:
+
+```bash
+npm run docs:screenshots
+```
+
+Usa `playwright-core` con Microsoft Edge, Google Chrome o Chromium del sistema y crea un pedido borrador nuevo en Odoo por ejecución; ver [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md).
 
 > **Estado de verificación:** typecheck, tests, build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real (catálogo, tema del Website, carrito, impuestos, `/shop/cart` e idempotencia; pedido `S00001`). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
 

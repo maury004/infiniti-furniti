@@ -1,0 +1,428 @@
+# Instructivo de parametrización — Configurador Infiniti Furniti
+
+Guía paso a paso para configurar un mueble a medida en el configurador 3D, revisar su despiece y añadirlo al carrito de Odoo. Las capturas se generan automáticamente contra el despliegue Docker real (`Odoo 19 + BFF + Nginx/SPA`) con `npm run docs:screenshots`; por eso reflejan el **catálogo, moneda, tema visual y precios vigentes en Odoo** en el momento de generarlas.
+
+- **URL local de integración:** <http://localhost:8080/configurador/>
+- **Producción self-hosted:** `https://www.<dominio>/configurador/` (mismo origen que Odoo; ver [`docs/07-despliegue-docker.md`](../07-despliegue-docker.md)).
+- **Requisitos del navegador:** Chrome, Edge, Firefox o Safari actuales con WebGL 2. El visor 3D es adaptable a móvil y tableta.
+
+## Índice
+
+1. [Antes de empezar: interfaz general](#1-antes-de-empezar-interfaz-general)
+2. [Paso 1 — Arquetipo](#2-paso-1--arquetipo)
+3. [Paso 2 — Dimensiones](#3-paso-2--dimensiones)
+4. [Paso 3 — Maletero superior](#4-paso-3--maletero-superior)
+5. [Paso 4 — Interior](#5-paso-4--interior)
+6. [Paso 5 — Materiales y herrajes](#6-paso-5--materiales-y-herrajes)
+7. [Paso 6 — Resumen y comprobaciones](#7-paso-6--resumen-y-comprobaciones)
+8. [Modo Asistente / Experto](#8-modo-asistente--experto)
+9. [Unidades cm / mm](#9-unidades-cm--mm)
+10. [Visor 3D, cotas y escala humana](#10-visor-3d-cotas-y-escala-humana)
+11. [Despiece 2D, componentes y cantos](#11-despiece-2d-componentes-y-cantos)
+12. [Precio, peso, añadir al carrito y verificación en Odoo](#12-precio-peso-añadir-al-carrito-y-verificación-en-odoo)
+13. [Uso en móvil](#13-uso-en-móvil)
+14. [Ejemplo completo 1 — Armario bajo escalera (`under_stairs_cabinet`)](#14-ejemplo-completo-1--armario-bajo-escalera-under_stairs_cabinet)
+15. [Ejemplo completo 2 — Banco / mueble bajo (`custom_bench`)](#15-ejemplo-completo-2--banco--mueble-bajo-custom_bench)
+16. [Rangos válidos y comprobaciones](#16-rangos-válidos-y-comprobaciones)
+17. [Regenerar las capturas y el catálogo de ejemplo](#17-regenerar-las-capturas-y-el-catálogo-de-ejemplo)
+
+---
+
+## 1. Antes de empezar: interfaz general
+
+![Vista inicial del configurador con el armario bajo escalera seleccionado](./img/01-arquetipo.png)
+
+La pantalla se organiza en cinco zonas:
+
+- **Barra superior:** marca, versión del catálogo y moneda servidos por el BFF desde Odoo (`Catálogo odoo-… · USD`), selector de modo **Asistente / Experto**, selector de unidades **cm / mm** y botón **Restablecer** (vuelve a la configuración por defecto).
+- **Panel izquierdo de controles:** en modo Asistente muestra los pasos 1–6 con botones `← Anterior` / `Siguiente →` y los puntos numerados de navegación directa. En modo Experto muestra todos los bloques en una sola columna.
+- **Visor 3D central:** vista previa del mueble con materiales y colores del catálogo de Odoo, cotas y escala humana. Se puede orbitar arrastrando y ampliar con rueda o pinza.
+- **Inspector derecho:** resumen de fabricación (precio orientativo sin impuestos, piezas, superficie, peso, desglose), herrajes, **despiece y cortes** (visor 2D + tabla de componentes y cantos) y **Proyecto** (exportar/importar JSON).
+- **Barra inferior fija:** precio orientativo sin impuestos, peso, número de piezas y cajones, y botón **Añadir al carrito**.
+
+> El tema visual (colores, tipografía, botones y barras) se toma del Website activo de Odoo mediante `GET /api/v1/theme`. Si cambias la paleta en Odoo, basta recargar el configurador para verla aplicada, sin recompilar la SPA.
+
+---
+
+## 2. Paso 1 — Arquetipo
+
+**Qué se configura:** el tipo de mueble, que define la geometría base y el comportamiento de la cubierta.
+
+| Arquetipo | Uso | Comportamiento |
+| --- | --- | --- |
+| **Armario bajo escalera** (`under_stairs_cabinet`) | Aprovechar el hueco bajo una escalera | Cubierta inclinada entre la altura izquierda y la derecha; los cajones se apilan bajo la zona más baja. Admite inclinación (alturas distintas) o mueble recto (misma altura, con aviso). |
+| **Banco / mueble bajo** (`custom_bench`) | Recibidor, pie de cama, vestidor | Mueble recto con **una sola altura** uniforme en ambos lados; el interior puede llevar repisas o cajones. |
+
+- Elige una tarjeta y pulsa **Siguiente →**.
+- En el ejemplo de esta guía se parte de **Armario bajo escalera**.
+- La tarjeta activa queda resaltada en el color primario del tema de Odoo.
+
+---
+
+## 3. Paso 2 — Dimensiones
+
+**Qué se configura:** ancho, fondo y alturas del mueble. Los valores se muestran en la unidad activa (`cm` o `mm`); internamente el motor trabaja siempre en milímetros.
+
+![Paso 2 con las dimensiones del ejemplo: 180 cm de ancho, 50 cm de fondo, 190 cm de alto a la izquierda y 110 cm a la derecha](./img/02-dimensiones.png)
+
+| Campo | Rango válido | Ejemplo (armario) | Notas |
+| --- | --- | --- | --- |
+| **Ancho total** | 40–400 cm | 180 cm | El ancho interior útil debe quedar ≥ 100 mm tras descontar los dos laterales. |
+| **Fondo** | 20–100 cm | 50 cm | Afecta a los laterales, bases y repisas. |
+| **Alto lado izquierdo** | 30–300 cm | 190 cm | En `custom_bench` se muestra como **Alto** único. |
+| **Alto lado derecho** | 30–300 cm | 110 cm | En `custom_bench` siempre coincide con el izquierdo; en bajo escalera, el lado de menor altura es donde se apilan los cajones. |
+
+- En cada campo puedes escribir el número o usar el deslizador; la ayuda bajo el campo indica el lado más bajo cuando hay pendiente.
+- **Validaciones:** si un valor sale de rango, el lateral no cabe o el banco tiene alturas distintas, la comprobación muestra el error y bloquea **Añadir al carrito**.
+- **Conversión de unidades:** al cambiar a `mm` en la barra superior los campos pasan a mostrarse en milímetros (por ejemplo, `180 cm → 1800 mm`) sin alterar la geometría.
+
+---
+
+## 4. Paso 3 — Maletero superior
+
+**Qué se configura:** un compartimento cerrado en la parte alta de la cuña, con base propia y tapa inclinada.
+
+![Paso 3 con el maletero superior activado a 35 cm](./img/03-maletero.png)
+
+- **Añadir maletero superior:** interruptor sí/no.
+- **Alto del maletero:** 15–80 cm (solo activo cuando el interruptor está encendido). En el ejemplo se usa **35 cm**.
+- **Validación:** el maletero debe dejar al menos 80 mm de cuerpo útil por debajo; si es demasiado alto, se marca el error `TOP_COMPARTMENT_TOO_TALL` y se bloquea el carrito.
+- En el arquetipo `custom_bench` el maletero también está disponible, aunque el ejemplo de banco lo deja desactivado.
+
+---
+
+## 5. Paso 4 — Interior
+
+**Qué se configura:** número de repisas y cajones, holgura entre frentes y apertura de cajones para la vista previa.
+
+![Paso 4 con 3 repisas, 2 cajones, holgura de 4 mm y cajones abiertos al 100 %](./img/04-interior.png)
+
+| Control | Rango válido | Ejemplo (armario) | Notas |
+| --- | --- | --- | --- |
+| **Repisas** | 0–12 (entero) | 3 | Cada repisa ocupa una balda horizontal en el cuerpo principal. Si quedan demasiado juntas bajo la cubierta se muestra un aviso. |
+| **Cajones** | 0–8 (entero) | 2 | Cada cajón consume un kit de herraje del catálogo. |
+| **Holgura entre frentes** | 3–20 mm | 4 mm | Se descuenta del ancho del frente. El control deslizador va de 0 a 20 mm, pero la validación bloquea valores inferiores a 3 mm. |
+| **Abrir cajones (vista)** | 0–100 % | 100 % | Solo afecta a la animación de la escena 3D; no cambia medidas ni precio. |
+
+- Los botones `−` / `+` de cada contador cambian la cantidad de uno en uno.
+- Los cajones se colocan apilados en la zona más baja de la cubierta: cada frente debe medir al menos **120 mm** de alto y **50 mm** de ancho, y la pila completa (con holguras) debe caber en la altura interior disponible.
+- Si los cajones no caben bajo la inclinación o el frente queda demasiado estrecho, se muestra un error y se desactiva el carrito.
+
+---
+
+## 6. Paso 5 — Materiales y herrajes
+
+**Qué se configura:** tablero principal (laterales, base y repisas), tablero secundario (cubierta y frentes de cajón) y kit de herraje de cajones. Todo sale del catálogo de Odoo; no hay colores ni tipos fijos en el frontend.
+
+![Paso 5 con Melamina blanca como tablero principal, Roble natural como secundario y Kit de cajón premium](./img/05-materiales.png)
+
+- Cada opción muestra muestra de color (o textura), **tipo** de material, **espesor**, **precio por m²** en la moneda de Odoo, código de color `#RRGGBB`, indicador **Textura** si aplica y el **tamaño de tablero** configurado para ese material en Odoo.
+- **Tablero principal:** estructura (laterales, base, repisas).
+- **Tablero secundario:** cubierta y frentes de cajón.
+- **Herraje de cajones:** precio por kit y peso unitario; se aplica un kit por cajón.
+- El ejemplo usa **Melamina blanca 18 mm** (principal), **Roble natural 18 mm** (secundario) y **Kit de cajón premium**.
+
+![Final del paso 5 con el herraje de cajón premium seleccionado y la nota de kits por cajón](./img/05b-materiales-herraje.png)
+
+### Catálogo de ejemplo observado en Odoo 19
+
+Estos son los 7 materiales y 2 herrajes sembrados por el addon `infiniti_configurator` en la base de integración (moneda `USD`). Puedes cambiarlos en Odoo (listado **Configurador → Materiales / Herrajes / Cantos**) y el configurador los mostrará al recargar:
+
+| Material | Código | Tipo | Espesor | Precio/m² | Tablero (mm) | Canto por defecto |
+| --- | --- | --- | --- | --- | --- | --- |
+| Melamina blanca 18 mm | `mel-white-18` | Melamina | 18 mm | 28,00 US$ | 2400 × 3050 | Canto PVC blanco 22 mm |
+| Roble natural 18 mm | `mel-oak-18` | Melamina | 18 mm | 39,00 US$ | 2400 × 3050 | Canto PVC roble 22 mm |
+| Melamina grafito 18 mm | `mel-graphite-18` | Melamina | 18 mm | 34,00 US$ | 2070 × 2800 | Canto ABS grafito 22 mm |
+| Lacado gris perla 19 mm | `lac-grey-19` | MDF lacado | 19 mm | 54,00 US$ | 2070 × 2800 | Canto PVC blanco 22 mm |
+| Melamina texturizada antracita 18 mm | `tex-antracite-18` | Melamina texturizada | 18 mm | 33,00 US$ | 2070 × 2800 | Canto ABS grafito 22 mm |
+| Contrachapado de abedul 18 mm | `ply-birch-18` | Contrachapado | 18 mm | 52,00 US$ | 1220 × 2440 | Canto PVC roble 22 mm |
+| Roble macizo 20 mm | `solid-oak-20` | Madera maciza | 20 mm | 96,00 US$ | 1220 × 2440 | Canto PVC roble 22 mm |
+
+| Herraje | Código | Precio/kit | Peso |
+| --- | --- | --- | --- |
+| Kit de cajón premium | `kit-drawer-premium` | 25,00 US$ | 1,20 kg |
+| Kit de cajón básico | `kit-drawer-basic` | 12,50 US$ | 0,90 kg |
+
+> Los importes son los del catálogo de ejemplo en el momento de redactar la guía; en tu instalación mandan los precios configurados en Odoo y el BFF los recalcula al añadir al carrito.
+
+---
+
+## 7. Paso 6 — Resumen y comprobaciones
+
+**Qué se configura:** repaso final de medidas, interior y maletero, opciones de vista y comprobaciones antes de añadir al carrito.
+
+![Paso 6 con el resumen del armario válido y el mensaje Todo correcto](./img/06-resumen.png)
+
+- **Ficha rápida:** arquetipo, medidas (ancho × fondo × alto izq./der.), interior (repisas y cajones) y maletero.
+- **Mostrar cotas:** activa/desactiva las etiquetas de medidas sobre la escena 3D.
+- **Silueta humana de referencia:** muestra una figura de escala junto al mueble; la **estatura de referencia** se ajusta entre 100 y 230 cm (175 cm por defecto).
+- **Comprobaciones:** si todo es válido aparece *«Todo correcto: la configuración es válida y puede añadirse al carrito»*. Si hay errores o avisos se listan con su severidad; los errores bloquean el carrito y los avisos solo informan.
+- **Proyecto:** en el inspector derecho puedes **Exportar JSON** (esquema versionado `2.0.0`, sin precios) e **Importar JSON**; el archivo importado se valida con Zod y las reglas de negocio antes de aplicarse.
+
+---
+
+## 8. Modo Asistente / Experto
+
+![Modo Experto con todos los bloques de parametrización en una sola columna](./img/07-experto.png)
+
+- **Asistente:** recorrido guiado en 6 pasos con navegación `← Anterior` / `Siguiente →` y puntos numerados.
+- **Experto:** muestra de una vez los bloques 01 Arquetipo, 02 Dimensiones, 03 Maletero superior, 04 Interior, 05 Materiales y herrajes y 06 Vista y comprobaciones, con el mismo motor de validación y la misma barra de carrito.
+- Cambia entre ambos con el selector **Asistente / Experto** de la barra superior; la configuración y las vistas se conservan.
+- **Restablecer** devuelve el estado por defecto del catálogo (armario bajo escalera en cm, paso 1).
+- La configuración se guarda en el `localStorage` del navegador (`infiniti.configurator.state.v2`) y se revalida al recargar; si el catálogo cambió y deja de ser válida, se descarta y se vuelve al estado por defecto.
+
+---
+
+## 9. Unidades cm / mm
+
+![Paso 2 en milímetros: 1800 mm de ancho, 500 mm de fondo, 1900 mm y 1100 mm de altura](./img/08-unidades-mm.png)
+
+- El selector **cm / mm** de la barra superior cambia solo la presentación: la geometría, el precio, el peso y el despiece se calculan en **milímetros internos** y no cambian al alternar unidades.
+- En `cm` los campos admiten decimales y paso de 1 cm; en `mm` el paso es de 10 mm y los valores se redondean a milímetros.
+- La cabecera de la vista 3D, las etiquetas de cotas, los campos del asistente y la tabla de componentes usan la unidad activa. Los tamaños de tablero y espesores se muestran siempre en mm.
+
+---
+
+## 10. Visor 3D, cotas y escala humana
+
+- **Geometría:** los dos arquetipos se generan de forma determinista a partir del estado JSON; la cubierta inclinada, el maletero, las repisas y los frentes de cajón se reconstruyen al instante.
+- **Materiales PBR:** color, rugosidad, metalicidad y textura (si existe) se toman del material seleccionado en el catálogo de Odoo. Los colores de acento, suelo, líneas de cota y etiquetas proceden del tema de Odoo aplicado como variables CSS y se regeneran al cambiar la versión del tema.
+- **Cotas 3D:** etiquetas de ancho, fondo y alturas sobre el mueble (activables en Resumen o Experto). En la captura del paso 2 se ven `Ancho 180 cm`, `Fondo 50 cm`, `Alto 190 cm` y `Alto 110 cm`.
+- **Cajones:** el deslizador **Abrir cajones (vista)** anima la apertura para revisar el interior; en la captura del paso 4 están al 100 %.
+- **Escala humana:** activa la silueta de referencia y ajusta su estatura entre 100 y 230 cm para valorar proporciones.
+- **Controles:** arrastra para orbitar y usa la rueda o pinza para ampliar; en móvil los gestos táctiles funcionan igual.
+
+---
+
+## 11. Despiece 2D, componentes y cantos
+
+El inspector derecho calcula el plan de corte con el motor determinista de `src/core` y los datos del catálogo de Odoo.
+
+![Despiece 2D en milímetros con el resumen de aprovechamiento y dos tableros](./img/09-despiece.png)
+
+- **Resumen global:** número de tableros (nuevos y retazos), % de aprovechamiento y área de desperdicio.
+- **Tamaño de tablero por material:** cada hoja usa el tamaño configurado en Odoo para su material (por ejemplo, `2400 × 3050 mm` para melaminas y `2070 × 2800 mm` para grafito/lacado/texturizado). El plano muestra las piezas colocadas, las piezas giradas y los retazos reutilizables (recuadros discontinuos).
+- **Kerf y retazos:** se descuenta el espesor de corte (`kerfMm`, 4 mm por defecto), se respeta la dirección de veta cuando la pieza la tiene bloqueada, se reutilizan retazos/sobrantes si los hay y se marcan las piezas que no caben.
+- Las piezas se pintan con el color de acento del tema de Odoo y las etiquetas con su tinta de contraste.
+
+![Tabla de componentes y cantos del despiece](./img/10-componentes-cantos.png)
+
+La tabla **Componentes y cantos** lista la demanda de fabricación:
+
+| Columna | Contenido |
+| --- | --- |
+| **Componente** | Nombre de la pieza (Lateral izquierdo, Base inferior, Cubierta superior, Repisa, Frente cajón…). |
+| **Medidas (L × A)** | Largo × ancho en la unidad activa (`cm` o `mm`). |
+| **Cant.** | Unidades del componente (y aviso si alguna no cabe en el tablero). |
+| **Material** | Material del catálogo con su espesor. |
+| **Veta** | Dirección de fibra: horizontal, vertical o sin veta. |
+| **Canto** | Tipo de canto del material (muestra de color y nombre; p. ej. Canto PVC blanco/roble o ABS grafito). |
+| **Bordes** | En qué bordes va el canto: **Sup**, **Inf**, **Izq**, **Der** (o «—» si no lleva). |
+
+![Tabla de componentes desplazada a la derecha, con las columnas Veta, Canto y Bordes canteados](./img/10b-componentes-cantos-bordes.png)
+
+Esta demanda (medidas, cantidad, material, fibra, etiqueta/componente, tipo de canto y bordes canteados) es equivalente a la que usan programas de optimización de corte como **Cutting Optimization Pro**, pero calculada y mostrada directamente desde la configuración del mueble y el catálogo de Odoo.
+
+---
+
+## 12. Precio, peso, añadir al carrito y verificación en Odoo
+
+![Barra inferior de carrito con la confirmación Añadido al carrito y el número de pedido de Odoo](./img/11-carrito.png)
+
+- La **barra inferior fija** muestra el **precio orientativo sin impuestos**, el peso estimado, el número de piezas y de cajones, y el botón **Añadir al carrito**.
+- El desglose del inspector separa tableros, canto, herrajes, subtotal, margen y total sin impuestos.
+- Si la configuración tiene errores, el botón se deshabilita y muestra el primer error; si todo es válido, al pulsar **Añadir al carrito** la SPA envía el estado JSON al BFF con una cabecera `Idempotency-Key`.
+- **El navegador nunca fija precios:** el BFF valida y recalcula el despiece, peso y precio con el catálogo de Odoo, crea o actualiza la línea del pedido en Odoo y devuelve `orderName`, `lineId` y `cartUrl`. Reintentar un envío fallido reutiliza la misma clave para no duplicar líneas.
+- Al completarse se muestra **«Añadido al carrito»** con el **Pedido** (`S0000x`) y los botones **Ver carrito →** y **Seguir configurando**.
+
+![Verificación en /shop/cart: el producto configurado aparece en el carrito de Odoo con subtotal, impuestos y total](./img/12-shop-cart.png)
+
+- **Ver carrito →** abre `/shop/cart` en el mismo origen, con la sesión del visitante: allí Odoo aplica impuestos, muestra el producto configurado y permite continuar al checkout.
+- En la captura de ejemplo se muestra el pedido borrador creado (`S0000x`); en la base de integración el impuesto por defecto es del 15 % y la moneda USD (configurables en Odoo).
+- El carrito de `website_sale` utiliza la cookie de sesión del navegador; en un contexto nuevo de navegador (como el que usa el script de capturas) Odoo crea un pedido borrador nuevo.
+
+---
+
+## 13. Uso en móvil
+
+![Vista móvil 390 × 844 del configurador con la barra superior y el paso 1](./img/13-movil.png)
+
+![Vista móvil con los controles de parametrización apilados y la barra superior adaptada](./img/14-movil-parametros.png)
+
+- En pantallas pequeñas el layout pasa a una columna: controles, visor 3D e inspector, con la barra de precio y carrito fija abajo.
+- Los controles táctiles permiten escribir valores, usar los deslizadores, cambiar de paso y orbitar/ampliar la escena 3D con gestos.
+- La barra superior envuelve sus controles (Asistente/Experto, cm/mm, Restablecer) para seguir siendo usable a 390 px de ancho.
+
+---
+
+## 14. Ejemplo completo 1 — Armario bajo escalera (`under_stairs_cabinet`)
+
+Recorrido de las capturas 01–12. Todos los valores son válidos con el catálogo de ejemplo.
+
+| Parámetro | Valor |
+| --- | --- |
+| Arquetipo | **Armario bajo escalera** (`under_stairs_cabinet`) |
+| Unidades | `cm` (también comprobado en `mm` en la captura 08) |
+| Ancho total | **180 cm** (1800 mm) |
+| Fondo | **50 cm** (500 mm) |
+| Alto lado izquierdo | **190 cm** (1900 mm) |
+| Alto lado derecho | **110 cm** (1100 mm) |
+| Maletero superior | **Activado**, alto **35 cm** |
+| Repisas | **3** |
+| Cajones | **2**, holgura **4 mm**, vista abierta al **100 %** |
+| Tablero principal | **Melamina blanca 18 mm** (`mel-white-18`) |
+| Tablero secundario | **Roble natural 18 mm** (`mel-oak-18`) |
+| Herraje de cajones | **Kit de cajón premium** (`kit-drawer-premium`) |
+| Cotas 3D | Activadas |
+| Silueta humana | Desactivada (estatura de referencia 175 cm) |
+
+**Resultado:** configuración válida sin errores ni avisos. El despiece muestra dos tableros de 2400 × 3050 mm (piezas de melamina blanca y de roble natural) y la tabla de componentes incluye cantos PVC blanco y PVC roble con sus bordes. Al añadir al carrito se creó un pedido borrador nuevo (`S0000x`) y `/shop/cart` mostró el producto configurado.
+
+Configuración lista para pegar en **Importar JSON**:
+
+```json
+{
+  "schemaVersion": "2.0.0",
+  "archetype": "under_stairs_cabinet",
+  "units": "cm",
+  "dimensions": {
+    "widthCm": 180,
+    "depthCm": 50,
+    "heightLeftCm": 190,
+    "heightRightCm": 110
+  },
+  "topCompartment": { "enabled": true, "heightCm": 35 },
+  "interior": { "shelvesCount": 3, "drawersCount": 2, "drawerGapMm": 4 },
+  "materials": {
+    "primaryId": "mel-white-18",
+    "secondaryId": "mel-oak-18",
+    "hardwareId": "kit-drawer-premium"
+  },
+  "viewport": {
+    "mode": "wizard",
+    "stepIndex": 5,
+    "showDimensions": true,
+    "showHumanScale": false,
+    "humanHeightCm": 175,
+    "openFactor": 1
+  }
+}
+```
+
+---
+
+## 15. Ejemplo completo 2 — Banco / mueble bajo (`custom_bench`)
+
+Ejemplo recto con una sola altura, un cajón y materiales con tableros de distinto tamaño (melamina grafito 2070 × 2800 mm y roble natural 2400 × 3050 mm).
+
+![Resumen del banco con 140 × 40 × 45 cm, 1 repisa, 1 cajón y comprobaciones correctas](./img/15-banco-resumen.png)
+
+| Parámetro | Valor |
+| --- | --- |
+| Arquetipo | **Banco / mueble bajo** (`custom_bench`) |
+| Unidades | `cm` |
+| Ancho total | **140 cm** |
+| Fondo | **40 cm** |
+| Alto | **45 cm** (altura uniforme en ambos lados) |
+| Maletero superior | **Desactivado** |
+| Repisas | **1** |
+| Cajones | **1**, holgura **4 mm** |
+| Tablero principal | **Melamina grafito 18 mm** (`mel-graphite-18`, tablero 2070 × 2800 mm) |
+| Tablero secundario | **Roble natural 18 mm** (`mel-oak-18`, tablero 2400 × 3050 mm) |
+| Herraje de cajones | **Kit de cajón básico** (`kit-drawer-basic`) |
+
+**Resultado:** configuración válida. El cajón mide 120 mm de alto (mínimo permitido) y cabe de sobra en los 404 mm de altura interior. El despiece agrupa las piezas por material y usa el tamaño de tablero configurado en Odoo para cada uno.
+
+![Despiece del banco con tableros por material: melamina grafito y roble natural](./img/16-banco-despiece.png)
+
+Configuración lista para pegar en **Importar JSON**:
+
+```json
+{
+  "schemaVersion": "2.0.0",
+  "archetype": "custom_bench",
+  "units": "cm",
+  "dimensions": {
+    "widthCm": 140,
+    "depthCm": 40,
+    "heightLeftCm": 45,
+    "heightRightCm": 45
+  },
+  "topCompartment": { "enabled": false, "heightCm": 35 },
+  "interior": { "shelvesCount": 1, "drawersCount": 1, "drawerGapMm": 4 },
+  "materials": {
+    "primaryId": "mel-graphite-18",
+    "secondaryId": "mel-oak-18",
+    "hardwareId": "kit-drawer-basic"
+  },
+  "viewport": {
+    "mode": "wizard",
+    "stepIndex": 5,
+    "showDimensions": true,
+    "showHumanScale": false,
+    "humanHeightCm": 175,
+    "openFactor": 0
+  }
+}
+```
+
+---
+
+## 16. Rangos válidos y comprobaciones
+
+| Campo / regla | Rango o condición | Mensaje / efecto |
+| --- | --- | --- |
+| Ancho total | 40–400 cm | Error `OUT_OF_RANGE` si se sale del rango. |
+| Fondo | 20–100 cm | Error `OUT_OF_RANGE` si se sale del rango. |
+| Alto lado izquierdo / derecho | 30–300 cm | Error `OUT_OF_RANGE` si se sale del rango. |
+| Alto en banco | 30–300 cm, igual en ambos lados | `BENCH_MUST_BE_FLAT` si difieren. |
+| Ancho interior | ≥ 100 mm tras restar 2 × espesor | `WIDTH_TOO_SMALL` si no cabe. |
+| Inclinación en bajo escalera | Alturas distintas | Aviso `SLOPE_NOT_SET` si son iguales (se muestra como mueble recto). |
+| Maletero superior | 15–80 cm si está activado | `TOP_COMPARTMENT_TOO_TALL` si deja menos de 80 mm de cuerpo útil. |
+| Repisas | 0–12 (entero) | Aviso `SHELVES_TOO_TIGHT` si no caben con holgura. |
+| Cajones | 0–8 (entero) | `DRAWER_EXCEEDS_SLOPE` si la pila no cabe; `DRAWER_TOO_NARROW` si el frente mide menos de 50 mm; `DRAWER_TOO_SHORT` si el frente mide menos de 120 mm. |
+| Holgura entre frentes | 3–20 mm | Error `OUT_OF_RANGE` fuera de 3–20 mm (el deslizador permite 0–20, pero la validación exige ≥ 3 mm). |
+| Abrir cajones (vista) | 0–100 % | Solo visual; deshabilitado si no hay cajones. |
+| Estatura de referencia | 100–230 cm | Solo visual (silueta humana). |
+| Materiales y herraje | Deben existir en el catálogo de Odoo | `UNKNOWN_MATERIAL` / `UNKNOWN_HARDWARE` si no existen. |
+| Peso, precio y despiece | Se recalculan siempre en el BFF con el catálogo de Odoo | El servidor puede rechazar una configuración inválida aunque el navegador la haya aceptado. |
+
+---
+
+## 17. Regenerar las capturas y el catálogo de ejemplo
+
+Las 18 capturas de `docs/guias/img/` se regeneran con un solo comando, con el stack Docker levantado:
+
+```bash
+docker compose up -d
+npm run docs:screenshots
+```
+
+- El script `scripts/capturas-instructivo.mjs` usa `playwright-core` con **Microsoft Edge, Google Chrome o Chromium** instalado en el sistema (no descarga navegadores). Si el navegador está en una ruta no estándar, define `PLAYWRIGHT_CHROMIUM_EXECUTABLE`; si el stack no está en `http://localhost:8080`, define `INSTRUCTIVO_BASE_URL`.
+- Abre un contexto limpio (sin `localStorage` ni cookies previas), espera el `canvas` 3D y los estados reales del configurador, rellena los controles reales de los pasos 1–6, cambia a modo Experto y unidades `mm`, revisa el despiece, pulsa **Añadir al carrito** y verifica `/shop/cart` en Odoo.
+- También recorre el ejemplo `custom_bench` y toma capturas móviles a `390 × 844`; las de escritorio son `1440 × 900`.
+- **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes. No se usan credenciales, tokens ni datos personales en las capturas.
+- El script falla con código de salida ≠ 0 si algún ejemplo no es válido, si el despiece no muestra el tablero esperado, si falla `/shop/cart` o si aparece algún error de consola/JavaScript.
+
+Capturas generadas:
+
+| Archivo | Contenido |
+| --- | --- |
+| `01-arquetipo.png` | Vista inicial y paso 1 (Arquetipo). |
+| `02-dimensiones.png` | Paso 2 con las medidas del armario bajo escalera. |
+| `03-maletero.png` | Paso 3 con maletero de 35 cm. |
+| `04-interior.png` | Paso 4 con 3 repisas, 2 cajones y apertura al 100 %. |
+| `05-materiales.png` | Paso 5 con tableros y herraje seleccionados. |
+| `05b-materiales-herraje.png` | Paso 5 desplazado al herraje de cajón premium y su nota. |
+| `06-resumen.png` | Paso 6 con comprobaciones correctas. |
+| `07-experto.png` | Modo Experto. |
+| `08-unidades-mm.png` | Paso 2 en milímetros. |
+| `09-despiece.png` | Despiece 2D y resumen de aprovechamiento (mm). |
+| `10-componentes-cantos.png` | Tabla de componentes, medidas, material y canto. |
+| `10b-componentes-cantos-bordes.png` | Tabla desplazada a las columnas Veta, Canto y Bordes. |
+| `11-carrito.png` | Confirmación de añadido al carrito con número de pedido. |
+| `12-shop-cart.png` | Verificación en `/shop/cart` de Odoo. |
+| `13-movil.png` | Vista móvil 390 × 844 (cabecera y paso 1). |
+| `14-movil-parametros.png` | Vista móvil con los controles de parametrización apilados. |
+| `15-banco-resumen.png` | Ejemplo `custom_bench` en el paso Resumen. |
+| `16-banco-despiece.png` | Despiece del banco con tableros por material. |
