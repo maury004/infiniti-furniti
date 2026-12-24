@@ -365,14 +365,19 @@ class InfinitiConfiguratorController(http.Controller):
                 row["defaultEdgeBandId"] = m.default_edge_band_id.code
             material_rows.append(row)
 
-        material_type_rows = [
-            {
+        material_type_rows = []
+        for t in material_types:
+            type_row = {
                 "id": t.code,
                 "code": t.code,
                 "label": t.name,
             }
-            for t in material_types
-        ]
+            duration = getattr(t, "operation_duration_minutes", 0.0) or 30.0
+            workcenter = getattr(t, "workcenter_id", False)
+            hourly_rate = getattr(workcenter, "costs_hour", 0.0) if workcenter else 0.0
+            type_row["operationDurationMinutes"] = duration
+            type_row["costPerHourCents"] = int(round((hourly_rate or 0.0) * 100))
+            material_type_rows.append(type_row)
 
         material_color_rows = [
             {
@@ -422,6 +427,9 @@ class InfinitiConfiguratorController(http.Controller):
                 },
                 "allowedMaterialTypeIds": archetype.allowed_material_type_ids.mapped("code"),
                 "allowedColorIds": archetype.allowed_color_ids.mapped("code"),
+                "fabricationFeeFixedCents": int(
+                    round((archetype.fabrication_fee_fixed or 0.0) * 100)
+                ),
             }
             if archetype.default_primary_material_id:
                 row["defaultPrimaryMaterialId"] = archetype.default_primary_material_id.code
@@ -495,6 +503,38 @@ class InfinitiConfiguratorController(http.Controller):
                 "kerfMm": settings.kerf_mm,
                 "minRemnantWidthMm": settings.min_remnant_width_mm,
                 "minRemnantHeightMm": settings.min_remnant_height_mm,
+                "assemblyDurationMinutes": float(
+                    getattr(settings, "assembly_duration_minutes", 45.0) or 45.0
+                ),
+                "assemblyCostPerHourCents": int(
+                    round(
+                        (
+                            getattr(
+                                getattr(settings, "assembly_workcenter_id", False),
+                                "costs_hour",
+                                0.0,
+                            )
+                            or 0.0
+                        )
+                        * 100
+                    )
+                ),
+                "finishingDurationMinutes": float(
+                    getattr(settings, "finishing_duration_minutes", 30.0) or 30.0
+                ),
+                "finishingCostPerHourCents": int(
+                    round(
+                        (
+                            getattr(
+                                getattr(settings, "finishing_workcenter_id", False),
+                                "costs_hour",
+                                0.0,
+                            )
+                            or 0.0
+                        )
+                        * 100
+                    )
+                ),
             },
             "offcuts": offcut_rows,
         }

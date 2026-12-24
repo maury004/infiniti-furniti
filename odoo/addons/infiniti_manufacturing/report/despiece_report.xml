@@ -62,6 +62,62 @@
                             <div class="col-3"><strong>Aprovechamiento:</strong> <span t-out="totals.get('utilizationPct')"/> %</div>
                         </div>
 
+                        <t t-set="costs" t-value="data['costs']"/>
+                        <t t-if="costs">
+                            <h4>Costos de fabricación (uso interno)</h4>
+                            <table class="table table-sm o_main_table">
+                                <tbody>
+                                    <tr>
+                                        <th>Tableros (material)</th>
+                                        <td class="text-end"><span t-out="costs.get('materialCostCents', 0) / 100.0"/> <span t-out="costs.get('currency') or snapshot.get('currency') or ''"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Canto</th>
+                                        <td class="text-end"><span t-out="costs.get('edgeBandingCostCents', 0) / 100.0"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Herrajes</th>
+                                        <td class="text-end"><span t-out="costs.get('hardwareCostCents', 0) / 100.0"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Subtotal materiales</th>
+                                        <td class="text-end"><strong><span t-out="costs.get('materialsSubtotalCents', 0) / 100.0"/></strong></td>
+                                    </tr>
+                                    <tr t-foreach="costs.get('operations') or []" t-as="operation">
+                                        <th>
+                                            <span t-out="operation.get('label') or operation.get('code')"/>
+                                            <small class="text-muted">
+                                                (<span t-out="operation.get('minutes')"/> min ×
+                                                <span t-out="(operation.get('costPerHourCents') or 0) / 100.0"/>/h)
+                                            </small>
+                                        </th>
+                                        <td class="text-end"><span t-out="(operation.get('costCents') or 0) / 100.0"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Fee fijo del arquetipo</th>
+                                        <td class="text-end"><span t-out="costs.get('fabricationFeeFixedCents', 0) / 100.0"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Fee de fabricación total</th>
+                                        <td class="text-end"><strong><span t-out="costs.get('fabricationFeeCents', 0) / 100.0"/></strong></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Costo total</th>
+                                        <td class="text-end"><strong><span t-out="costs.get('costTotalCents', 0) / 100.0"/></strong></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Margen (<span t-out="costs.get('marginPct', 0)"/> %)</th>
+                                        <td class="text-end"><span t-out="costs.get('marginCents', 0) / 100.0"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Precio sin impuestos</th>
+                                        <td class="text-end"><strong><span t-out="costs.get('totalCents', 0) / 100.0"/></strong></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p class="small text-muted">Desglose interno para el fabricante; no se muestra al cliente en el configurador.</p>
+                        </t>
+
                         <h4>Materiales</h4>
                         <table class="table table-sm o_main_table">
                             <thead>

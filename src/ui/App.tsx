@@ -20,6 +20,12 @@ function Topbar() {
         </div>
       </div>
 
+      <nav className="topbar__site-links" aria-label="Sitio web Infiniti Furniti">
+        <a href="/">Inicio</a>
+        <a href="/muebles-a-medida">Muebles a medida</a>
+        <a href="/shop">Tienda</a>
+      </nav>
+
       {catalog && config && (
         <div className="topbar__controls">
           <span className="topbar__catalog" title="Versión del catálogo servida por el BFF desde Odoo">

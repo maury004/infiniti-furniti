@@ -5,31 +5,37 @@ WORKCENTER_SEED = [
         "code": "WC-MELAMINA",
         "name": "Producción Melamina",
         "sequence": 10,
+        "costs_hour": 12.0,
     },
     {
         "code": "WC-MDF",
         "name": "Producción MDF",
         "sequence": 20,
+        "costs_hour": 14.0,
     },
     {
         "code": "WC-MADERA",
         "name": "Producción Madera",
         "sequence": 30,
+        "costs_hour": 16.0,
     },
     {
         "code": "WC-METAL",
         "name": "Producción Metal",
         "sequence": 40,
+        "costs_hour": 18.0,
     },
     {
         "code": "WC-ENSAMBLAJE",
         "name": "Ensamblaje",
         "sequence": 50,
+        "costs_hour": 15.0,
     },
     {
         "code": "WC-ACABADOS",
         "name": "Acabados",
         "sequence": 60,
+        "costs_hour": 13.0,
     },
 ]
 
@@ -62,11 +68,26 @@ def ensure_workcenters(env):
                 "name": row["name"],
                 "code": row["code"],
                 "sequence": row["sequence"],
+                "costs_hour": row.get("costs_hour", 0.0),
                 "company_id": company.id,
             }
         )
         created += 1
     return created
+
+
+def ensure_workcenter_rates(env):
+    """Completa las tarifas por hora de la semilla en centros existentes que sigan a 0."""
+    Workcenter = env["mrp.workcenter"].sudo()
+    updated = 0
+    for row in WORKCENTER_SEED:
+        workcenter = Workcenter.with_context(active_test=False).search(
+            [("code", "=", row["code"])], limit=1
+        )
+        if workcenter and not workcenter.costs_hour and row.get("costs_hour"):
+            workcenter.write({"costs_hour": row["costs_hour"]})
+            updated += 1
+    return updated
 
 
 def ensure_material_type_routing(env):
@@ -133,6 +154,7 @@ def ensure_manufacturing_settings(env):
 def post_init_hook(env):
     """Semilla de fabricación: productos, centros, mapeo, rutas y plantilla configurada."""
     ensure_workcenters(env)
+    ensure_workcenter_rates(env)
     ensure_material_type_routing(env)
     ensure_catalog_products(env)
     ensure_manufacturing_settings(env)

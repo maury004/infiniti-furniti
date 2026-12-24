@@ -473,6 +473,8 @@
         <field name="arch" type="xml">
             <list>
                 <field name="sequence" widget="handle"/>
+                <button name="action_open_visual_definer" type="object" icon="fa-external-link"
+                        title="Abrir en configurador visual"/>
                 <field name="code"/>
                 <field name="name"/>
                 <field name="geometry"/>
@@ -481,6 +483,7 @@
                 <field name="default_height_left_cm"/>
                 <field name="default_height_right_cm"/>
                 <field name="reference_image" optional="hide"/>
+                <field name="fabrication_fee_fixed" optional="hide"/>
                 <field name="active"/>
             </list>
         </field>
@@ -491,6 +494,11 @@
         <field name="model">infiniti.archetype</field>
         <field name="arch" type="xml">
             <form>
+                <header>
+                    <button name="action_open_visual_definer" type="object"
+                            string="Abrir en configurador visual" class="btn-primary"
+                            title="Abrir la definición visual de este arquetipo en el configurador 3D"/>
+                </header>
                 <sheet>
                     <group>
                         <group>
@@ -510,6 +518,9 @@
                     <field name="description"/>
                     <group string="Imagen de referencia">
                         <field name="reference_image" widget="image" options="{'size': [360, 260]}"/>
+                    </group>
+                    <group string="Fabricación">
+                        <field name="fabrication_fee_fixed"/>
                     </group>
                     <group string="Valores recomendados">
                         <group>

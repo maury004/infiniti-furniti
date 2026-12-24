@@ -1,13 +1,14 @@
 {
   "name": "Infiniti Furniti Configurator",
-  "version": "1.5.0",
+  "version": "1.7.0",
   "author": "Infiniti Furniti",
   "summary": "Catálogo centralizado y carrito para el configurador paramétrico",
   "category": "Website/eCommerce",
   "depends": ["base", "sale", "website_sale"],
   "data": [
     "security/ir.model.access.csv",
-    "views/views.xml"
+    "views/views.xml",
+    "views/website_templates.xml"
   ],
   "post_init_hook": "post_init_hook",
   "installable": True,

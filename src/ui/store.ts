@@ -63,6 +63,29 @@ function persist(config: ConfiguratorState): void {
   }
 }
 
+function clearRequestedArchetypeParam(): void {
+  if (typeof window === "undefined" || !window.history?.replaceState) return;
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("arquetipo") && !url.searchParams.has("archetype")) return;
+    url.searchParams.delete("arquetipo");
+    url.searchParams.delete("archetype");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // URL no disponible: continuar sin limpiar el parámetro.
+  }
+}
+
+function readRequestedArchetype(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("arquetipo")?.trim() || params.get("archetype")?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 function newIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -105,8 +128,19 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       const normalized = persisted ? normalizeStateForCatalog(persisted, catalog) : null;
       const usablePersisted =
         normalized && validateConfig(normalized, catalog).valid ? normalized : null;
-      const config = usablePersisted ?? createDefaultState(catalog);
-      if (usablePersisted) persist(usablePersisted);
+      const requestedCode = readRequestedArchetype();
+      const requestedArchetype = requestedCode
+        ? catalog.archetypes.find(
+            (archetype) =>
+              archetype.active !== false &&
+              (archetype.code === requestedCode || archetype.id === requestedCode)
+          )
+        : undefined;
+      const config = requestedArchetype
+        ? createDefaultState(catalog, requestedArchetype.id)
+        : usablePersisted ?? createDefaultState(catalog);
+      if (requestedCode) clearRequestedArchetypeParam();
+      if (requestedArchetype || usablePersisted) persist(config);
       applyTheme(theme);
       set({
         catalog,

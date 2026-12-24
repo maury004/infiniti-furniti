@@ -46,6 +46,8 @@ export const MaterialTypeSpecSchema = z.object({
   id: z.string().min(1),
   code: z.string().min(1),
   label: z.string().min(1),
+  operationDurationMinutes: z.number().positive().optional(),
+  costPerHourCents: z.number().int().nonnegative().optional(),
 });
 export type MaterialTypeSpec = z.infer<typeof MaterialTypeSpecSchema>;
 
@@ -106,6 +108,7 @@ export const ArchetypeSpecSchema = z
     defaultPrimaryMaterialId: z.string().min(1).optional(),
     defaultSecondaryMaterialId: z.string().min(1).optional(),
     defaultHardwareId: z.string().min(1).optional(),
+    fabricationFeeFixedCents: z.number().int().nonnegative().optional(),
     referenceImageDataUrl: z
       .string()
       .max(1_400_000)
@@ -214,6 +217,10 @@ export const PricingConfigSchema = z.object({
   kerfMm: z.number().nonnegative(),
   minRemnantWidthMm: z.number().int().nonnegative(),
   minRemnantHeightMm: z.number().int().nonnegative(),
+  assemblyDurationMinutes: z.number().positive().optional(),
+  assemblyCostPerHourCents: z.number().int().nonnegative().optional(),
+  finishingDurationMinutes: z.number().positive().optional(),
+  finishingCostPerHourCents: z.number().int().nonnegative().optional(),
 });
 export type PricingConfig = z.infer<typeof PricingConfigSchema>;
 

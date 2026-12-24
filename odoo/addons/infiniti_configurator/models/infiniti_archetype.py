@@ -37,6 +37,11 @@ class InfinitiArchetype(models.Model):
         attachment=True,
         help="Imagen opcional del arquetipo (render o foto de referencia) que se muestra al cliente en el configurador.",
     )
+    fabrication_fee_fixed = fields.Float(
+        "Fee fijo de fabricación",
+        default=0.0,
+        help="Fee fijo en la moneda de la empresa que se suma al costo de fabricación de este arquetipo.",
+    )
 
     default_width_cm = fields.Float("Ancho recomendado (cm)", required=True, default=120.0)
     default_depth_cm = fields.Float("Fondo recomendado (cm)", required=True, default=45.0)
@@ -105,6 +110,21 @@ class InfinitiArchetype(models.Model):
         "unique(code)",
         "El código del arquetipo debe ser único.",
     )
+
+    @api.constrains("fabrication_fee_fixed")
+    def _check_fabrication_fee(self):
+        for record in self:
+            if record.fabrication_fee_fixed < 0:
+                raise ValidationError("El fee fijo de fabricación no puede ser negativo.")
+
+    def action_open_visual_definer(self):
+        """Abre el configurador visual en el arquetipo (definidor visual del mueble)."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_url",
+            "url": "/configurador/?arquetipo=%s" % (self.code or ""),
+            "target": "new",
+        }
 
     @api.constrains("code")
     def _check_code(self):

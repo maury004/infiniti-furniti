@@ -137,6 +137,7 @@ class InfinitiDespieceDocument(models.Model):
             "pieces": snapshot.get("pieces") or [],
             "sheets": cut_plan.get("sheets") or [],
             "totals": snapshot.get("totals") or {},
+            "costs": snapshot.get("costs") or {},
             "created_date": self.create_date,
             "reference_image_data_url": reference_image_data_url,
             "reference_image_source": self.reference_image_source,

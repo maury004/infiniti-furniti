@@ -66,4 +66,106 @@ describe("BOM, peso y precio", () => {
     const bom = buildBom(model, catalog, state);
     expect(bom.totals.edgeBandingCostCents).toBe(2341);
   });
+
+  it("suma fee de fabricación (operaciones + fee fijo) antes del margen", () => {
+    const state = flatState();
+    const catalog = {
+      ...testCatalog,
+      materialTypes: [
+        {
+          id: "melamine",
+          code: "melamine",
+          label: "Melamina",
+          operationDurationMinutes: 30,
+          costPerHourCents: 1200,
+        },
+      ],
+      pricing: {
+        ...testCatalog.pricing,
+        assemblyDurationMinutes: 45,
+        assemblyCostPerHourCents: 1500,
+        finishingDurationMinutes: 30,
+        finishingCostPerHourCents: 1300,
+      },
+      archetypes: testCatalog.archetypes.map((archetype) =>
+        archetype.code === "custom_bench"
+          ? { ...archetype, fabricationFeeFixedCents: 1000 }
+          : archetype
+      ),
+    };
+    const bom = buildBom(solveGeometry(state, catalog), catalog, state);
+    expect(bom.totals.subtotalCents).toBe(7221);
+    expect(bom.totals.fabricationOperationsCents).toBe(600 + 1125 + 650);
+    expect(bom.totals.fabricationFeeFixedCents).toBe(1000);
+    expect(bom.totals.fabricationFeeCents).toBe(3375);
+    expect(bom.totals.costTotalCents).toBe(10596);
+    expect(bom.totals.marginCents).toBe(2119);
+    expect(bom.totals.totalCents).toBe(12715);
+    expect(bom.fabricationOperations.map((op) => op.code)).toEqual([
+      "material_type:melamine",
+      "assembly",
+      "finishing",
+    ]);
+    expect(bom.fabricationOperations.map((op) => op.costCents)).toEqual([600, 1125, 650]);
+  });
+
+  it("desglosa operaciones por tipo de material con tarifas y duraciones distintas", () => {
+    const state = flatState();
+    const catalog = {
+      ...testCatalog,
+      materials: [
+        {
+          ...testCatalog.materials[0]!,
+          type: "mdf_lacquered",
+          typeLabel: "MDF lacado",
+        },
+        {
+          ...testCatalog.materials[1]!,
+          type: "plywood",
+          typeLabel: "Contrachapado",
+        },
+      ],
+      materialTypes: [
+        {
+          id: "mdf_lacquered",
+          code: "mdf_lacquered",
+          label: "MDF lacado",
+          operationDurationMinutes: 35,
+          costPerHourCents: 1400,
+        },
+        {
+          id: "plywood",
+          code: "plywood",
+          label: "Contrachapado",
+          operationDurationMinutes: 40,
+          costPerHourCents: 1600,
+        },
+      ],
+      pricing: {
+        ...testCatalog.pricing,
+        assemblyDurationMinutes: 45,
+        assemblyCostPerHourCents: 1500,
+        finishingDurationMinutes: 30,
+        finishingCostPerHourCents: 1300,
+      },
+      archetypes: testCatalog.archetypes.map((archetype) =>
+        archetype.code === "custom_bench"
+          ? { ...archetype, fabricationFeeFixedCents: 1000 }
+          : archetype
+      ),
+    };
+    const bom = buildBom(solveGeometry(state, catalog), catalog, state);
+    expect(bom.fabricationOperations.map((op) => op.code)).toEqual([
+      "material_type:mdf_lacquered",
+      "material_type:plywood",
+      "assembly",
+      "finishing",
+    ]);
+    expect(bom.fabricationOperations.map((op) => op.costCents)).toEqual([
+      817, 1067, 1125, 650,
+    ]);
+    expect(bom.totals.fabricationOperationsCents).toBe(3659);
+    expect(bom.totals.fabricationFeeFixedCents).toBe(1000);
+    expect(bom.totals.fabricationFeeCents).toBe(4659);
+  });
 });

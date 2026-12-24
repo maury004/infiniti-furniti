@@ -1,4 +1,4 @@
-import { buildBom } from "./bom";
+import { buildBom, type FabricationOperationLine } from "./bom";
 import { findArchetype, findHardware, materialTypeLabel, requireMaterial } from "./catalog";
 import { solveGeometry } from "./geometry";
 import { optimizeFurnitureCuts, type CutPlanSummary, type GrainAxis } from "./nesting";
@@ -121,6 +121,21 @@ export interface ManufacturingSnapshot {
     boardAreaM2: number;
     wasteAreaM2: number;
     utilizationPct: number;
+  };
+  costs: {
+    currency: string;
+    materialCostCents: number;
+    edgeBandingCostCents: number;
+    hardwareCostCents: number;
+    materialsSubtotalCents: number;
+    fabricationOperationsCents: number;
+    fabricationFeeFixedCents: number;
+    fabricationFeeCents: number;
+    costTotalCents: number;
+    marginPct: number;
+    marginCents: number;
+    totalCents: number;
+    operations: FabricationOperationLine[];
   };
 }
 
@@ -407,6 +422,21 @@ export function buildManufacturingSnapshot(
       boardAreaM2: round3(summary.boardAreaMm2 / 1_000_000),
       wasteAreaM2: round3(summary.wasteAreaMm2 / 1_000_000),
       utilizationPct: summary.utilizationPct,
+    },
+    costs: {
+      currency: catalog.currency,
+      materialCostCents: bom.totals.materialCostCents,
+      edgeBandingCostCents: bom.totals.edgeBandingCostCents,
+      hardwareCostCents: bom.totals.hardwareCostCents,
+      materialsSubtotalCents: bom.totals.subtotalCents,
+      fabricationOperationsCents: bom.totals.fabricationOperationsCents,
+      fabricationFeeFixedCents: bom.totals.fabricationFeeFixedCents,
+      fabricationFeeCents: bom.totals.fabricationFeeCents,
+      costTotalCents: bom.totals.costTotalCents,
+      marginPct: catalog.pricing.marginPct,
+      marginCents: bom.totals.marginCents,
+      totalCents: bom.totals.totalCents,
+      operations: bom.fabricationOperations,
     },
   };
 }

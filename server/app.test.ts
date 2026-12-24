@@ -242,6 +242,63 @@ describe("BFF", () => {
     expect(snapshot.catalogVersion).toBe("test-1");
   });
 
+  it("incluye el fee de fabricación configurable en el precio recalculado y el snapshot", async () => {
+    const odoo = fakeOdoo();
+    const feeCatalog = {
+      ...testCatalog,
+      materialTypes: [
+        {
+          id: "melamine",
+          code: "melamine",
+          label: "Melamina",
+          operationDurationMinutes: 30,
+          costPerHourCents: 1200,
+        },
+        {
+          id: "textured_melamine",
+          code: "textured_melamine",
+          label: "Melamina texturizada",
+        },
+      ],
+      pricing: {
+        ...testCatalog.pricing,
+        assemblyDurationMinutes: 45,
+        assemblyCostPerHourCents: 1500,
+        finishingDurationMinutes: 30,
+        finishingCostPerHourCents: 1300,
+      },
+      archetypes: testCatalog.archetypes.map((archetype) =>
+        archetype.code === "under_stairs_cabinet"
+          ? { ...archetype, fabricationFeeFixedCents: 1000 }
+          : archetype
+      ),
+    };
+    const app = buildApp({
+      config,
+      odoo: fakeOdoo({ getCatalog: async () => feeCatalog, addToCart: odoo.addToCart }),
+    });
+    const res = await app.request("/api/v1/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({ state: makeState() }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.totals.fabricationOperationsCents).toBe(2375);
+    expect(body.totals.fabricationFeeFixedCents).toBe(1000);
+    expect(body.totals.fabricationFeeCents).toBe(3375);
+    expect(body.totals.costTotalCents).toBe(body.totals.subtotalCents + 3375);
+    expect(body.totals.marginCents).toBe(
+      Math.round((body.totals.costTotalCents * feeCatalog.pricing.marginPct) / 100)
+    );
+    expect(body.totals.totalCents).toBe(body.totals.costTotalCents + body.totals.marginCents);
+    expect(odoo.calls[0]?.unitPriceCents).toBe(body.totals.totalCents);
+    const snapshot = JSON.parse(odoo.calls[0]!.manufacturingSnapshot.json);
+    expect(snapshot.costs.fabricationFeeCents).toBe(3375);
+    expect(snapshot.costs.operations).toHaveLength(3);
+    expect(snapshot.costs.totalCents).toBe(body.totals.totalCents);
+  });
+
   it("reenvía la imagen de referencia del mueble si el cliente la envía", async () => {
     const odoo = fakeOdoo();
     const app = buildApp({ config, odoo });

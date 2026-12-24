@@ -1,5 +1,7 @@
 import os
 
+from .website_content import ensure_website_content
+
 MATERIAL_SEED = [
     {
         "name": "Melamina blanca 18 mm",
@@ -391,6 +393,7 @@ ARCHETYPE_SEED = [
         "default_shelves_count": 2,
         "default_drawers_count": 2,
         "default_drawer_gap_mm": 4.0,
+        "fabrication_fee_fixed": 10.0,
         "min_width_cm": 40.0,
         "max_width_cm": 400.0,
         "min_depth_cm": 20.0,
@@ -425,6 +428,7 @@ ARCHETYPE_SEED = [
         "default_shelves_count": 1,
         "default_drawers_count": 1,
         "default_drawer_gap_mm": 4.0,
+        "fabrication_fee_fixed": 10.0,
         "min_width_cm": 40.0,
         "max_width_cm": 400.0,
         "min_depth_cm": 20.0,
@@ -523,6 +527,18 @@ def ensure_archetypes(env):
     if missing:
         Archetype.create(missing)
     return len(missing)
+
+
+def ensure_archetype_fixed_fees(env):
+    """Completa el fee fijo de fabricación de los arquetipos semilla existentes."""
+    Archetype = env["infiniti.archetype"].sudo().with_context(active_test=False)
+    updated = 0
+    for row in ARCHETYPE_SEED:
+        record = Archetype.search([("code", "=", row["code"])], limit=1)
+        if record and not record.fabrication_fee_fixed:
+            record.write({"fabrication_fee_fixed": row.get("fabrication_fee_fixed", 10.0)})
+            updated += 1
+    return updated
 
 
 def ensure_edgebands(env):
@@ -669,3 +685,6 @@ def post_init_hook(env):
         )
     elif not settings.config_product_id:
         settings.write({"config_product_id": product.id})
+
+    ensure_archetype_fixed_fees(env)
+    ensure_website_content(env)

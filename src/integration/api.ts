@@ -32,6 +32,10 @@ export interface CartTotals {
   subtotalCents: number;
   totalCents: number;
   weightKg: number;
+  fabricationOperationsCents?: number;
+  fabricationFeeFixedCents?: number;
+  fabricationFeeCents?: number;
+  costTotalCents?: number;
   panelCount: number;
   totalAreaM2: number;
 }

@@ -1,4 +1,4 @@
-import { requireHardware, requireMaterial } from "./catalog";
+import { findArchetype, requireHardware, requireMaterial } from "./catalog";
 import { solveGeometry, type FurnitureModel } from "./geometry";
 import type { Catalog, ConfiguratorState, EdgeBandSpec, HardwareSpec, MaterialSpec } from "./schema";
 import type { CutPiece, GrainAxis } from "./nesting";
@@ -21,12 +21,26 @@ export interface QuoteTotals {
   subtotalCents: number;
   totalCents: number;
   weightKg: number;
+  fabricationOperationsCents: number;
+  fabricationFeeFixedCents: number;
+  fabricationFeeCents: number;
+  costTotalCents: number;
+}
+
+export interface FabricationOperationLine {
+  code: string;
+  label: string;
+  minutes: number;
+  costPerHourCents: number;
+  costCents: number;
+  materialType?: string;
 }
 
 export interface BomResult {
   pieces: CutPiece[];
   hardware: HardwareLine[];
   totals: QuoteTotals;
+  fabricationOperations: FabricationOperationLine[];
   weightKg: number;
   panelCount: number;
   totalAreaM2: number;
@@ -57,12 +71,85 @@ function resolveEdgeBandPrice(
   return catalog.pricing.edgeBandingPricePerMeterCents;
 }
 
+function pieceHasEdgeBanding(piece: CutPiece): boolean {
+  const edges = piece.edgeBanding;
+  return Boolean(edges?.top || edges?.bottom || edges?.left || edges?.right);
+}
+
+function computeFabricationFee(
+  pieces: CutPiece[],
+  catalog: Catalog,
+  state: ConfiguratorState,
+  materialByBomId: Map<string, MaterialSpec>
+): {
+  operationsCents: number;
+  fixedCents: number;
+  feeCents: number;
+  operations: FabricationOperationLine[];
+} {
+  const typeCodes = [...new Set(
+    pieces
+      .map((piece) => materialByBomId.get(piece.materialId)?.type)
+      .filter((value): value is string => Boolean(value))
+  )].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const types = catalog.materialTypes;
+  const operations: FabricationOperationLine[] = [];
+  let operationsCents = 0;
+  for (const typeCode of typeCodes) {
+    const spec = types.find((item) => item.id === typeCode || item.code === typeCode);
+    const minutes = spec?.operationDurationMinutes ?? 30;
+    const costPerHourCents = spec?.costPerHourCents ?? 0;
+    const costCents = Math.round((minutes / 60) * costPerHourCents);
+    operations.push({
+      code: `material_type:${typeCode}`,
+      label: spec?.label ?? typeCode,
+      materialType: typeCode,
+      minutes,
+      costPerHourCents,
+      costCents,
+    });
+    operationsCents += costCents;
+  }
+  const assemblyMinutes = catalog.pricing.assemblyDurationMinutes ?? 45;
+  const assemblyRate = catalog.pricing.assemblyCostPerHourCents ?? 0;
+  const assemblyCents = Math.round((assemblyMinutes / 60) * assemblyRate);
+  operations.push({
+    code: "assembly",
+    label: "Ensamblaje",
+    minutes: assemblyMinutes,
+    costPerHourCents: assemblyRate,
+    costCents: assemblyCents,
+  });
+  operationsCents += assemblyCents;
+  if (pieces.some(pieceHasEdgeBanding)) {
+    const finishingMinutes = catalog.pricing.finishingDurationMinutes ?? 30;
+    const finishingRate = catalog.pricing.finishingCostPerHourCents ?? 0;
+    const finishingCents = Math.round((finishingMinutes / 60) * finishingRate);
+    operations.push({
+      code: "finishing",
+      label: "Acabados y canteado",
+      minutes: finishingMinutes,
+      costPerHourCents: finishingRate,
+      costCents: finishingCents,
+    });
+    operationsCents += finishingCents;
+  }
+  const fixedCents = findArchetype(catalog, state.archetype)?.fabricationFeeFixedCents ?? 0;
+  return {
+    operationsCents,
+    fixedCents,
+    feeCents: operationsCents + fixedCents,
+    operations,
+  };
+}
+
 function computeTotals(
   pieces: CutPiece[],
   catalog: Catalog,
   hardwareQty: number,
   hardware: HardwareSpec,
-  materialByBomId: Map<string, MaterialSpec>
+  materialByBomId: Map<string, MaterialSpec>,
+  state: ConfiguratorState
 ): BomResult {
   const edgeBandById = new Map<string, EdgeBandSpec>(
     (catalog.edgeBands ?? []).map((band) => [band.id, band])
@@ -92,8 +179,11 @@ function computeTotals(
   const materialCostCents = Math.round(materialAccum);
   const edgeBandingCostCents = Math.round(edgeAccum);
   const subtotalCents = materialCostCents + edgeBandingCostCents + hardwareCostCents;
-  const marginCents = Math.round((subtotalCents * catalog.pricing.marginPct) / 100);
-  const totalCents = subtotalCents + marginCents;
+  const fabrication = computeFabricationFee(pieces, catalog, state, materialByBomId);
+  const fabricationFeeCents = fabrication.feeCents;
+  const costTotalCents = subtotalCents + fabricationFeeCents;
+  const marginCents = Math.round((costTotalCents * catalog.pricing.marginPct) / 100);
+  const totalCents = costTotalCents + marginCents;
   const weightKg = Math.round((panelWeight + hardwareWeightKg) * 100) / 100;
 
   const hardwareLines: HardwareLine[] =
@@ -113,6 +203,7 @@ function computeTotals(
   return {
     pieces,
     hardware: hardwareLines,
+    fabricationOperations: fabrication.operations,
     totals: {
       currency: catalog.currency,
       materialCostCents,
@@ -122,6 +213,10 @@ function computeTotals(
       subtotalCents,
       totalCents,
       weightKg,
+      fabricationOperationsCents: fabrication.operationsCents,
+      fabricationFeeFixedCents: fabrication.fixedCents,
+      fabricationFeeCents,
+      costTotalCents,
     },
     weightKg,
     panelCount: pieces.length,
@@ -162,7 +257,7 @@ export function buildBom(
   });
 
   const hardwareQty = state.interior.drawersCount;
-  return computeTotals(pieces, catalog, hardwareQty, hardware, materialByBomId);
+  return computeTotals(pieces, catalog, hardwareQty, hardware, materialByBomId, state);
 }
 
 export function buildCutPiecesFromState(

@@ -97,8 +97,16 @@ export function Inspector({
               <td>{formatMoney(totals.hardwareCostCents, currency)}</td>
             </tr>
             <tr>
-              <th scope="row">Subtotal</th>
+              <th scope="row">Subtotal materiales</th>
               <td>{formatMoney(totals.subtotalCents, currency)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Fee de fabricación</th>
+              <td>{formatMoney(totals.fabricationFeeCents, currency)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Costo total</th>
+              <td>{formatMoney(totals.costTotalCents, currency)}</td>
             </tr>
             <tr>
               <th scope="row">Margen ({formatNumber(catalog.pricing.marginPct, 1)} %)</th>
