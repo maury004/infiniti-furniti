@@ -44,12 +44,18 @@ class InfinitiMaterial(models.Model):
     board_width_mm = fields.Integer(
         "Ancho de tablero (mm)",
         default=0,
-        help="Ancho de tablero de este material en mm; 0 usa el valor por defecto de Ajustes.",
+        help="Ancho de tablero de respaldo en mm; se usa si el material no tiene tamaños de tablero. 0 usa el valor por defecto de Ajustes.",
     )
     board_height_mm = fields.Integer(
         "Alto de tablero (mm)",
         default=0,
-        help="Alto de tablero de este material en mm; 0 usa el valor por defecto de Ajustes.",
+        help="Alto de tablero de respaldo en mm; se usa si el material no tiene tamaños de tablero. 0 usa el valor por defecto de Ajustes.",
+    )
+    board_size_ids = fields.One2many(
+        "infiniti.board.size",
+        "material_id",
+        string="Tamaños de tablero",
+        help="Variantes de tamaño y lote disponibles para este material; el optimizador elige la de menor coste y desperdicio.",
     )
     default_edge_band_id = fields.Many2one(
         "infiniti.edgeband",

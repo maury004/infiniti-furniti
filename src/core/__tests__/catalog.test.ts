@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultState, parseCatalog } from "../catalog";
+import { createDefaultState, listBoardSizes, parseCatalog } from "../catalog";
 import { validateConfig } from "../validation";
 import { testCatalog } from "./fixtures";
 
@@ -78,10 +78,88 @@ describe("catálogo y estado por defecto", () => {
     expect(parsed.edgeBands[1]!.pricePerMeterCents).toBe(500);
   });
 
+  it("propaga las variantes de tablero por material y aplica lista vacía por defecto", () => {
+    const parsed = parseCatalog(testCatalog);
+    expect(parsed.materials[0]!.boardSizes).toHaveLength(2);
+    expect(parsed.materials[0]!.boardSizes[0]).toEqual({
+      id: "mel-white-2400x3050",
+      code: "mel-white-2400x3050",
+      label: "Estándar",
+      widthMm: 2400,
+      heightMm: 3050,
+      lot: "Habitual",
+    });
+    expect(parsed.materials[1]!.boardSizes.map((size) => [size.widthMm, size.heightMm])).toEqual([
+      [1220, 2440],
+      [2400, 3050],
+    ]);
+
+    const legacy = parseCatalog({
+      ...testCatalog,
+      materials: [{ ...testCatalog.materials[0]!, boardSizes: undefined }],
+    });
+    expect(legacy.materials[0]!.boardSizes).toEqual([]);
+  });
+
+  it("rechaza variantes de tablero inválidas", () => {
+    const base = testCatalog.materials[0]!.boardSizes[0]!;
+    const invalidVariants = [
+      { ...base, widthMm: 99 },
+      { ...base, heightMm: 99 },
+      { ...base, widthMm: -1200 },
+      { ...base, heightMm: 2440.5 },
+      { ...base, id: "" },
+      { ...base, code: "" },
+      { ...base, label: "" },
+      { ...base, lot: "" },
+      { ...base, costPerBoardCents: -1 },
+      { ...base, costPerBoardCents: 12.5 },
+    ];
+    for (const variant of invalidVariants) {
+      expect(() =>
+        parseCatalog({
+          ...testCatalog,
+          materials: [{ ...testCatalog.materials[0]!, boardSizes: [variant] }],
+        })
+      ).toThrow();
+    }
+  });
+
+  it("lista tamaños de tablero con variantes o con el respaldo del material", () => {
+    const white = testCatalog.materials[0]!;
+    const sizes = listBoardSizes(white, testCatalog.pricing);
+    expect(sizes).toHaveLength(2);
+    expect(sizes[0]).toMatchObject({
+      id: "mel-white-2400x3050",
+      label: "Estándar",
+      widthMm: 2400,
+      heightMm: 3050,
+      lot: "Habitual",
+    });
+
+    const withoutVariants = { ...white, boardSizes: [], boardWidthMm: 2070, boardHeightMm: 2800 };
+    expect(listBoardSizes(withoutVariants, testCatalog.pricing)).toEqual([
+      {
+        id: "2070x2800",
+        widthMm: 2070,
+        heightMm: 2800,
+        label: "Tablero 2070 × 2800 mm",
+      },
+    ]);
+
+    const withoutMaterialBoard = { ...withoutVariants, boardWidthMm: undefined, boardHeightMm: undefined };
+    expect(listBoardSizes(withoutMaterialBoard, testCatalog.pricing)[0]).toMatchObject({
+      id: "2400x3050",
+      widthMm: 2400,
+      heightMm: 3050,
+    });
+  });
+
   it("acepta catálogos antiguos sin cantos ni tamaño de tablero por material", () => {
     const {
       boardWidthMm: _w,
       boardHeightMm: _h,
+      boardSizes: _s,
       defaultEdgeBandId: _e,
       ...legacyMaterial
     } = testCatalog.materials[0]!;
@@ -93,6 +171,7 @@ describe("catálogo y estado por defecto", () => {
     expect(parsed.edgeBands).toEqual([]);
     expect(parsed.materials[0]!.boardWidthMm).toBeUndefined();
     expect(parsed.materials[0]!.boardHeightMm).toBeUndefined();
+    expect(parsed.materials[0]!.boardSizes).toEqual([]);
   });
 
   it("rechaza tamaños de tablero y cantos inválidos", () => {

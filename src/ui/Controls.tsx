@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import type { Catalog, ConfiguratorState, ValidationResult } from "../core";
+import { listBoardSizes, type Catalog, type ConfiguratorState, type ValidationResult } from "../core";
 import {
   ARCHETYPE_LABELS,
   cmToDisplay,
@@ -553,6 +553,7 @@ function MaterialsSection({
           const hasTexture = material.hasTexture ?? Boolean(material.textureUrl);
           const typeLabel = material.typeLabel ?? material.type;
           const colorHex = material.colorHex.toUpperCase();
+          const boardSizes = listBoardSizes(material, catalog.pricing);
           return (
             <label
               key={material.id}
@@ -594,9 +595,20 @@ function MaterialsSection({
                   </span>
                   {hasTexture && <span className="material-badge">Textura</span>}
                 </span>
-                {material.boardWidthMm && material.boardHeightMm && (
+                {boardSizes.length > 0 && (
                   <span className="material-option__board">
-                    Tablero {material.boardWidthMm} × {material.boardHeightMm} mm
+                    {boardSizes.length === 1
+                      ? `Tablero ${boardSizes[0]!.widthMm} × ${boardSizes[0]!.heightMm} mm${
+                          boardSizes[0]!.lot ? ` · ${boardSizes[0]!.lot}` : ""
+                        }`
+                      : `Tableros disponibles: ${boardSizes
+                          .map(
+                            (size) =>
+                              `${size.label ? `${size.label} · ` : ""}${size.widthMm} × ${size.heightMm} mm${
+                                size.lot ? ` (${size.lot})` : ""
+                              }`
+                          )
+                          .join(" | ")}`}
                   </span>
                 )}
               </span>

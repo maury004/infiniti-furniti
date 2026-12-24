@@ -1,6 +1,6 @@
 # Infiniti Furniti — Configurador Paramétrico de Muebles y Despiece
 
-Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit), con precio y peso en tiempo real, despiece optimizado por tablero (guillotina 2D + retazos) y compra integrada con Odoo.
+Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit), con precio y peso en tiempo real, despiece optimizado por tablero (guillotina 2D + retazos, con varias variantes/lotes de tablero por material) y compra integrada con Odoo.
 
 ## Stack
 
@@ -19,7 +19,7 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`docs/05-acceptance-criteria.md`](./docs/05-acceptance-criteria.md) — criterios de aceptación.
 - [`docs/06-decision-arquitectura-odoo.md`](./docs/06-decision-arquitectura-odoo.md) — ADR-001: app independiente + BFF + Odoo.
 - [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
-- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-004`).
+- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-005`).
 - [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con capturas reales de la parametrización, despiece, carrito y móvil.
 
 ## Estructura
@@ -39,7 +39,7 @@ Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
 
 ```bash
 npm install
-npm run test          # 54 tests (core + BFF)
+npm run test          # 63 tests (core + BFF)
 npm run typecheck
 npm run build         # SPA en dist/web (base /configurador/)
 
@@ -69,7 +69,7 @@ npm run docs:screenshots
 
 Usa `playwright-core` con Microsoft Edge, Google Chrome o Chromium del sistema y crea un pedido borrador nuevo en Odoo por ejecución; ver [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md).
 
-> **Estado de verificación:** typecheck, tests, build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real (catálogo, tema del Website, carrito, impuestos, `/shop/cart` e idempotencia; pedido `S00001`). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
+> **Estado de verificación:** typecheck, tests (63/63), build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real (catálogo con 7 materiales, 15 variantes/lotes de tablero y cantos, tema del Website, carrito, impuestos, `/shop/cart` e idempotencia; pedidos `S00001`…`S00006`). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
 
 ## Publicación en GitHub
 

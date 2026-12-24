@@ -510,10 +510,17 @@ async function captureBenchFlow(browser, catalog, labels, log, errors) {
   await scrollInspectorTo(page, "#cutplan-title", -14);
   const inspectorText = (await page.locator(".inspector").innerText()).replace(/\s+/g, " ");
   const primaryMaterial = catalog.materials.find((material) => material.id === labels.bench.primaryId);
-  if (primaryMaterial && primaryMaterial.boardWidthMm && primaryMaterial.boardHeightMm) {
-    const expectedBoard = `${primaryMaterial.boardWidthMm} × ${primaryMaterial.boardHeightMm}`;
-    if (!inspectorText.includes(expectedBoard)) {
-      throw new Error(`El despiece del banco no muestra el tablero ${expectedBoard} de ${primaryMaterial.label}.`);
+  if (primaryMaterial) {
+    const expectedBoards =
+      Array.isArray(primaryMaterial.boardSizes) && primaryMaterial.boardSizes.length > 0
+        ? primaryMaterial.boardSizes.map((size) => `${size.widthMm} × ${size.heightMm}`)
+        : primaryMaterial.boardWidthMm && primaryMaterial.boardHeightMm
+          ? [`${primaryMaterial.boardWidthMm} × ${primaryMaterial.boardHeightMm}`]
+          : [];
+    if (expectedBoards.length > 0 && !expectedBoards.some((board) => inspectorText.includes(board))) {
+      throw new Error(
+        `El despiece del banco no muestra ninguno de los tableros de ${primaryMaterial.label}: ${expectedBoards.join(", ")}.`
+      );
     }
   }
   await screenshot(page, "16-banco-despiece.png", { log });

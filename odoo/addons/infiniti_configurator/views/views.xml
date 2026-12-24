@@ -60,6 +60,22 @@
                             <field name="texture_url"/>
                         </group>
                     </group>
+                    <notebook>
+                        <page string="Tamaños de tablero" name="board_sizes">
+                            <field name="board_size_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="code"/>
+                                    <field name="name"/>
+                                    <field name="width_mm"/>
+                                    <field name="height_mm"/>
+                                    <field name="lot"/>
+                                    <field name="cost_per_board"/>
+                                    <field name="active"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
@@ -68,6 +84,55 @@
     <record id="action_infiniti_material" model="ir.actions.act_window">
         <field name="name">Materiales</field>
         <field name="res_model">infiniti.material</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="view_infiniti_board_size_list" model="ir.ui.view">
+        <field name="name">infiniti.board.size.list</field>
+        <field name="model">infiniti.board.size</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="material_id"/>
+                <field name="width_mm"/>
+                <field name="height_mm"/>
+                <field name="lot"/>
+                <field name="cost_per_board"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_infiniti_board_size_form" model="ir.ui.view">
+        <field name="name">infiniti.board.size.form</field>
+        <field name="model">infiniti.board.size</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="material_id"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="width_mm"/>
+                            <field name="height_mm"/>
+                            <field name="lot"/>
+                            <field name="cost_per_board"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_infiniti_board_size" model="ir.actions.act_window">
+        <field name="name">Tamaños de tablero</field>
+        <field name="res_model">infiniti.board.size</field>
         <field name="view_mode">list,form</field>
     </record>
 
@@ -317,6 +382,7 @@
     <menuitem id="menu_infiniti_root" name="Configurador" sequence="90"/>
     <menuitem id="menu_infiniti_catalog" name="Catálogo" parent="menu_infiniti_root" sequence="10"/>
     <menuitem id="menu_infiniti_materials" name="Materiales" parent="menu_infiniti_catalog" action="action_infiniti_material" sequence="10"/>
+    <menuitem id="menu_infiniti_board_sizes" name="Tamaños de tablero" parent="menu_infiniti_catalog" action="action_infiniti_board_size" sequence="12"/>
     <menuitem id="menu_infiniti_edgebands" name="Cantos" parent="menu_infiniti_catalog" action="action_infiniti_edgeband" sequence="15"/>
     <menuitem id="menu_infiniti_hardware" name="Herrajes" parent="menu_infiniti_catalog" action="action_infiniti_hardware" sequence="20"/>
     <menuitem id="menu_infiniti_settings" name="Ajustes" parent="menu_infiniti_root" action="action_infiniti_settings" sequence="20"/>

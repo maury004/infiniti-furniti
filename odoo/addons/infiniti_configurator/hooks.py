@@ -138,6 +138,144 @@ MATERIAL_EDGEBAND_SEED = {
     "solid-oak-20": "pvc-oak-22",
 }
 
+BOARD_SIZE_SEED = [
+    {
+        "code": "mel-white-2400x3050",
+        "name": "Estándar",
+        "material_code": "mel-white-18",
+        "sequence": 10,
+        "width_mm": 2400,
+        "height_mm": 3050,
+        "lot": "Habitual",
+    },
+    {
+        "code": "mel-white-2070x2800",
+        "name": "Estándar reducido",
+        "material_code": "mel-white-18",
+        "sequence": 20,
+        "width_mm": 2070,
+        "height_mm": 2800,
+        "lot": "Lote alternativo",
+    },
+    {
+        "code": "mel-white-1220x2440",
+        "name": "Compacto",
+        "material_code": "mel-white-18",
+        "sequence": 30,
+        "width_mm": 1220,
+        "height_mm": 2440,
+        "lot": "Lote taller",
+    },
+    {
+        "code": "mel-oak-2400x3050",
+        "name": "Estándar",
+        "material_code": "mel-oak-18",
+        "sequence": 10,
+        "width_mm": 2400,
+        "height_mm": 3050,
+        "lot": "Habitual",
+    },
+    {
+        "code": "mel-oak-1220x2440",
+        "name": "Compacto",
+        "material_code": "mel-oak-18",
+        "sequence": 20,
+        "width_mm": 1220,
+        "height_mm": 2440,
+        "lot": "Lote taller",
+    },
+    {
+        "code": "mel-graphite-2070x2800",
+        "name": "Estándar",
+        "material_code": "mel-graphite-18",
+        "sequence": 10,
+        "width_mm": 2070,
+        "height_mm": 2800,
+        "lot": "Habitual",
+    },
+    {
+        "code": "mel-graphite-1220x2440",
+        "name": "Compacto",
+        "material_code": "mel-graphite-18",
+        "sequence": 20,
+        "width_mm": 1220,
+        "height_mm": 2440,
+        "lot": "Lote taller",
+    },
+    {
+        "code": "lac-grey-2070x2800",
+        "name": "Estándar",
+        "material_code": "lac-grey-19",
+        "sequence": 10,
+        "width_mm": 2070,
+        "height_mm": 2800,
+        "lot": "Habitual",
+    },
+    {
+        "code": "lac-grey-1220x2440",
+        "name": "Compacto",
+        "material_code": "lac-grey-19",
+        "sequence": 20,
+        "width_mm": 1220,
+        "height_mm": 2440,
+        "lot": "Lote taller",
+    },
+    {
+        "code": "tex-antracite-2070x2800",
+        "name": "Estándar",
+        "material_code": "tex-antracite-18",
+        "sequence": 10,
+        "width_mm": 2070,
+        "height_mm": 2800,
+        "lot": "Habitual",
+    },
+    {
+        "code": "tex-antracite-1220x2440",
+        "name": "Compacto",
+        "material_code": "tex-antracite-18",
+        "sequence": 20,
+        "width_mm": 1220,
+        "height_mm": 2440,
+        "lot": "Lote taller",
+    },
+    {
+        "code": "ply-birch-1220x2440",
+        "name": "Estándar",
+        "material_code": "ply-birch-18",
+        "sequence": 10,
+        "width_mm": 1220,
+        "height_mm": 2440,
+        "lot": "Habitual",
+    },
+    {
+        "code": "ply-birch-1525x2440",
+        "name": "Ancho",
+        "material_code": "ply-birch-18",
+        "sequence": 20,
+        "width_mm": 1525,
+        "height_mm": 2440,
+        "lot": "Lote alternativo",
+    },
+    {
+        "code": "solid-oak-1220x2440",
+        "name": "Estándar",
+        "material_code": "solid-oak-20",
+        "sequence": 10,
+        "width_mm": 1220,
+        "height_mm": 2440,
+        "lot": "Habitual",
+    },
+    {
+        "code": "solid-oak-2070x2800",
+        "name": "Estándar grande",
+        "material_code": "solid-oak-20",
+        "sequence": 20,
+        "width_mm": 2070,
+        "height_mm": 2800,
+        "lot": "Lote alternativo",
+    },
+]
+
 HARDWARE_SEED = [
     {
         "name": "Kit de cajón premium",
@@ -208,6 +346,36 @@ def ensure_material_boards(env):
     return updated
 
 
+def ensure_board_sizes(env):
+    """Crea las variantes de tablero de la semilla que falten (idempotente, no pisa ediciones)."""
+    BoardSize = env["infiniti.board.size"].sudo()
+    Material = env["infiniti.material"].sudo()
+    material_ids = {m.code: m.id for m in Material.search([])}
+    existing = set(BoardSize.with_context(active_test=False).search([]).mapped("code"))
+    missing = []
+    for row in BOARD_SIZE_SEED:
+        if row["code"] in existing:
+            continue
+        material_id = material_ids.get(row["material_code"])
+        if not material_id:
+            continue
+        missing.append(
+            {
+                "name": row["name"],
+                "code": row["code"],
+                "sequence": row["sequence"],
+                "material_id": material_id,
+                "width_mm": row["width_mm"],
+                "height_mm": row["height_mm"],
+                "lot": row.get("lot") or False,
+                "cost_per_board": row.get("cost_per_board", 0.0),
+            }
+        )
+    if missing:
+        BoardSize.create(missing)
+    return len(missing)
+
+
 def ensure_material_edgebands(env):
     """Asigna el canto por defecto de la semilla a materiales existentes sin canto configurado."""
     Material = env["infiniti.material"].sudo()
@@ -235,6 +403,7 @@ def post_init_hook(env):
     ensure_edgebands(env)
     ensure_materials(env)
     ensure_material_boards(env)
+    ensure_board_sizes(env)
     ensure_material_edgebands(env)
 
     Hardware = env["infiniti.hardware"].sudo()

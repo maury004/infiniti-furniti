@@ -27,6 +27,17 @@ export const EdgeBandSpecSchema = z.object({
 });
 export type EdgeBandSpec = z.infer<typeof EdgeBandSpecSchema>;
 
+export const BoardSizeSpecSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1),
+  label: z.string().min(1),
+  widthMm: z.number().int().min(100),
+  heightMm: z.number().int().min(100),
+  lot: z.string().min(1).optional(),
+  costPerBoardCents: z.number().int().nonnegative().optional(),
+});
+export type BoardSizeSpec = z.infer<typeof BoardSizeSpecSchema>;
+
 export const MaterialSpecSchema = z.object({
   id: z.string().min(1),
   code: z.string().min(1),
@@ -43,6 +54,7 @@ export const MaterialSpecSchema = z.object({
   hasTexture: z.boolean().optional(),
   boardWidthMm: z.number().int().min(100).optional(),
   boardHeightMm: z.number().int().min(100).optional(),
+  boardSizes: z.array(BoardSizeSpecSchema).default([]),
   defaultEdgeBandId: z.string().min(1).optional(),
 });
 export type MaterialSpec = z.infer<typeof MaterialSpecSchema>;

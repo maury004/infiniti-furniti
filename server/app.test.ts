@@ -43,6 +43,18 @@ describe("BFF", () => {
     expect(body.materials[0].boardWidthMm).toBe(2400);
     expect(body.materials[1].boardWidthMm).toBe(1220);
     expect(body.materials[1].boardHeightMm).toBe(2440);
+    expect(body.materials[0].boardSizes).toHaveLength(2);
+    expect(body.materials[0].boardSizes[0]).toMatchObject({
+      id: "mel-white-2400x3050",
+      code: "mel-white-2400x3050",
+      label: "Estándar",
+      widthMm: 2400,
+      heightMm: 3050,
+      lot: "Habitual",
+    });
+    expect(body.materials[1].boardSizes.map((size: { widthMm: number }) => size.widthMm)).toEqual([
+      1220, 2400,
+    ]);
     expect(body.edgeBands).toHaveLength(2);
     expect(body.edgeBands[0].pricePerMeterCents).toBe(250);
   });

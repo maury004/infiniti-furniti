@@ -48,6 +48,12 @@ export interface SheetLayout {
   boardWidthMm: number;
   boardHeightMm: number;
   isRemnant: boolean;
+  /** Identificador de la variante de tablero elegida (solo en tableros nuevos). */
+  boardSizeId?: string;
+  /** Nombre legible de la variante de tablero/lote elegida. */
+  boardLabel?: string;
+  boardLot?: string;
+  boardCostCents?: number;
   placements: PlacedPiece[];
   wasteAreaMm2: number;
   utilizationPct: number;
@@ -57,6 +63,12 @@ export interface SheetLayout {
 export interface BoardSize {
   widthMm: number;
   heightMm: number;
+  /** Identificador estable de la variante (p. ej. código de Odoo). */
+  id?: string;
+  label?: string;
+  lot?: string;
+  /** Coste por tablero en centavos; si falta el optimizador usa el área como coste. */
+  costCents?: number;
 }
 
 export interface NestingOptions {
@@ -65,8 +77,16 @@ export interface NestingOptions {
   minRemnantHeightMm: number;
   defaultBoardWidthMm: number;
   defaultBoardHeightMm: number;
-  /** Tamaño de tablero (mm) por `materialId`; si falta se usan los valores por defecto. */
+  /**
+   * Tamaño único de tablero (mm) por `materialId`; si falta se usan los valores por defecto.
+   * Se mantiene por compatibilidad cuando no hay variantes.
+   */
   boardSizeByMaterial?: Record<string, BoardSize>;
+  /**
+   * Variantes (tamaños y/o lotes) de tablero por `materialId`. Si un material tiene varias,
+   * el optimizador elige la combinación de menor coste y desperdicio.
+   */
+  boardSizesByMaterial?: Record<string, BoardSize[]>;
 }
 
 export interface CutPlanSummary {
@@ -314,10 +334,109 @@ function hashText(text: string): number {
   return hash >>> 0;
 }
 
+interface BoardOption {
+  widthMm: number;
+  heightMm: number;
+  id?: string;
+  label?: string;
+  lot?: string;
+  costCents?: number;
+  /** Coste comparable dentro del material: centavos si se conoce, si no área en mm². */
+  costScore: number;
+}
+
+function variantKey(variant: BoardOption): string {
+  return variant.id ?? `${variant.widthMm}x${variant.heightMm}`;
+}
+
+function normalizeBoardOption(
+  input: BoardSize,
+  fallbackWidthMm: number,
+  fallbackHeightMm: number
+): BoardOption | null {
+  const widthMm =
+    Number.isFinite(input.widthMm) && input.widthMm > 0 ? Math.round(input.widthMm) : Math.round(fallbackWidthMm);
+  const heightMm =
+    Number.isFinite(input.heightMm) && input.heightMm > 0
+      ? Math.round(input.heightMm)
+      : Math.round(fallbackHeightMm);
+  if (!(widthMm > 0) || !(heightMm > 0)) return null;
+  const costCents =
+    input.costCents !== undefined && Number.isFinite(input.costCents) && input.costCents >= 0
+      ? Math.round(input.costCents)
+      : undefined;
+  return {
+    widthMm,
+    heightMm,
+    id: input.id,
+    label: input.label,
+    lot: input.lot,
+    costCents,
+    costScore: costCents ?? widthMm * heightMm,
+  };
+}
+
+function resolveBoardVariants(materialId: string, opts: NestingOptions): BoardOption[] {
+  const fallbackWidth = opts.defaultBoardWidthMm > 0 ? Math.round(opts.defaultBoardWidthMm) : 2400;
+  const fallbackHeight = opts.defaultBoardHeightMm > 0 ? Math.round(opts.defaultBoardHeightMm) : 3050;
+  const configuredList = opts.boardSizesByMaterial?.[materialId];
+  const single = opts.boardSizeByMaterial?.[materialId];
+  const raw: BoardSize[] =
+    configuredList && configuredList.length > 0
+      ? configuredList
+      : single
+        ? [single]
+        : [{ widthMm: fallbackWidth, heightMm: fallbackHeight }];
+
+  const byDimensions = new Map<string, BoardOption>();
+  for (const item of raw) {
+    const option = normalizeBoardOption(item, fallbackWidth, fallbackHeight);
+    if (!option) continue;
+    const key = `${option.widthMm}x${option.heightMm}`;
+    const existing = byDimensions.get(key);
+    if (
+      !existing ||
+      option.costScore < existing.costScore ||
+      (option.costScore === existing.costScore && compareText(variantKey(option), variantKey(existing)) < 0)
+    ) {
+      byDimensions.set(key, option);
+    }
+  }
+  if (byDimensions.size === 0) {
+    const fallback = normalizeBoardOption(
+      { widthMm: fallbackWidth, heightMm: fallbackHeight },
+      fallbackWidth,
+      fallbackHeight
+    )!;
+    byDimensions.set(`${fallback.widthMm}x${fallback.heightMm}`, fallback);
+  }
+  return [...byDimensions.values()].sort(
+    (a, b) =>
+      compareText(variantKey(a), variantKey(b)) ||
+      a.widthMm - b.widthMm ||
+      a.heightMm - b.heightMm
+  );
+}
+
+function dynamicBoardOrder(variants: BoardOption[]): BoardOption[] {
+  return [...variants].sort(
+    (a, b) =>
+      a.costScore - b.costScore ||
+      pieceArea(a) - pieceArea(b) ||
+      a.widthMm - b.widthMm ||
+      a.heightMm - b.heightMm ||
+      compareText(variantKey(a), variantKey(b))
+  );
+}
+
 interface GroupContext {
   materialId: string;
   thicknessMm: number;
-  boardSize: BoardSize;
+  variants: BoardOption[];
+  /** Variante fija a usar en cada tablero nuevo; `null` elige la más barata que quepa. */
+  fixedVariant: BoardOption | null;
+  /** Orden de variantes candidatas al abrir un tablero nuevo. */
+  freshOrder: BoardOption[];
   opts: NestingOptions;
 }
 
@@ -326,6 +445,7 @@ interface StrategyOutput {
   returnedRemnants: BoardStock[];
   unplaced: CutPiece[];
   freshBoardCount: number;
+  freshCostScore: number;
   boardAreaMm2: number;
 }
 
@@ -340,12 +460,13 @@ function runStrategy(
   config: StrategyConfig,
   ctx: GroupContext
 ): StrategyOutput {
-  const { materialId, thicknessMm, boardSize, opts } = ctx;
+  const { materialId, thicknessMm, opts } = ctx;
   const { heuristic, splitRule } = config;
   const unplaced: CutPiece[] = [];
 
   const activeSheets: Array<{
     stock: BoardStock;
+    variant?: BoardOption;
     free: FreeRect[];
     placements: PlacedPiece[];
   }> = matchingRemnants.map((stock) => ({
@@ -355,25 +476,40 @@ function runStrategy(
   }));
 
   let freshSeq = 1;
-  let freshBoardCount = 0;
 
-  const openFreshSheet = () => {
+  const openFreshSheet = (variant: BoardOption) => {
+    const stockId = variant.id
+      ? `board-${materialId}-${thicknessMm}-${variant.id}-${freshSeq++}`
+      : `board-${materialId}-${thicknessMm}-${freshSeq++}`;
     const stock: BoardStock = {
-      id: `board-${materialId}-${thicknessMm}-${freshSeq++}`,
+      id: stockId,
       materialId,
       thicknessMm,
-      widthMm: boardSize.widthMm,
-      heightMm: boardSize.heightMm,
+      widthMm: variant.widthMm,
+      heightMm: variant.heightMm,
       isRemnant: false,
+      ...(variant.costCents !== undefined ? { cost: variant.costCents } : {}),
     };
-    freshBoardCount += 1;
     const sheet = {
       stock,
+      variant,
       free: [{ x: 0, y: 0, w: stock.widthMm, h: stock.heightMm }],
       placements: [],
     };
     activeSheets.push(sheet);
     return sheet;
+  };
+
+  const pickFreshVariant = (piece: CutPiece): BoardOption | null => {
+    for (const variant of ctx.freshOrder) {
+      const fits = canFit(
+        piece,
+        { x: 0, y: 0, w: variant.widthMm, h: variant.heightMm },
+        opts.kerfMm
+      );
+      if (fits.length > 0) return variant;
+    }
+    return null;
   };
 
   const choosePlacement = (piece: CutPiece) => {
@@ -415,17 +551,13 @@ function runStrategy(
   for (const piece of orderedPieces) {
     let chosen = choosePlacement(piece);
     if (!chosen) {
-      // Solo se abre un tablero nuevo si la pieza cabe en el tamaño de tablero del material.
-      const fitsBoard = canFit(
-        piece,
-        { x: 0, y: 0, w: boardSize.widthMm, h: boardSize.heightMm },
-        opts.kerfMm
-      );
-      if (!fitsBoard.length) {
+      // Solo se abre un tablero nuevo si la pieza cabe en alguna variante de tablero del material.
+      const variant = pickFreshVariant(piece);
+      if (!variant) {
         unplaced.push(piece);
         continue;
       }
-      openFreshSheet();
+      openFreshSheet(variant);
       chosen = choosePlacement(piece);
       if (!chosen) {
         unplaced.push(piece);
@@ -453,6 +585,8 @@ function runStrategy(
   const sheets: SheetLayout[] = [];
   const returnedRemnants: BoardStock[] = [];
   let boardAreaMm2 = 0;
+  let freshBoardCount = 0;
+  let freshCostScore = 0;
 
   for (const sheet of activeSheets) {
     if (sheet.placements.length === 0) {
@@ -478,7 +612,7 @@ function runStrategy(
     }
 
     boardAreaMm2 += boardArea;
-    sheets.push({
+    const layout: SheetLayout = {
       boardId: sheet.stock.id,
       materialId,
       thicknessMm,
@@ -494,16 +628,29 @@ function runStrategy(
         widthMm: Math.floor(r.w),
         heightMm: Math.floor(r.h),
       })),
-    });
+    };
+    if (!sheet.stock.isRemnant && sheet.variant) {
+      const variant = sheet.variant;
+      if (variant.id !== undefined) layout.boardSizeId = variant.id;
+      if (variant.label !== undefined) layout.boardLabel = variant.label;
+      if (variant.lot !== undefined) layout.boardLot = variant.lot;
+      if (variant.costCents !== undefined) layout.boardCostCents = variant.costCents;
+      freshBoardCount += 1;
+      freshCostScore += variant.costScore;
+    }
+    sheets.push(layout);
   }
 
-  return { sheets, returnedRemnants, unplaced, freshBoardCount, boardAreaMm2 };
+  return { sheets, returnedRemnants, unplaced, freshBoardCount, freshCostScore, boardAreaMm2 };
 }
 
 function compareStrategyOutputs(a: StrategyOutput, b: StrategyOutput): number {
   if (a.unplaced.length !== b.unplaced.length) return a.unplaced.length - b.unplaced.length;
-  if (a.freshBoardCount !== b.freshBoardCount) return a.freshBoardCount - b.freshBoardCount;
+  // Primero menor coste de tableros nuevos; con un único tablero equivale a menos tableros nuevos.
+  if (a.freshCostScore !== b.freshCostScore) return a.freshCostScore - b.freshCostScore;
+  // Después menor área total de tablero (menor desperdicio) y menos tableros nuevos.
   if (a.boardAreaMm2 !== b.boardAreaMm2) return a.boardAreaMm2 - b.boardAreaMm2;
+  if (a.freshBoardCount !== b.freshBoardCount) return a.freshBoardCount - b.freshBoardCount;
   if (a.sheets.length !== b.sheets.length) return a.sheets.length - b.sheets.length;
   // Desempate estable: menos retazos sin usar deja el inventario lo más intacto posible.
   if (a.returnedRemnants.length !== b.returnedRemnants.length) {
@@ -613,35 +760,80 @@ function improveOrder(
   return { order: bestOrder, output: bestOutput, config: bestConfig };
 }
 
+function makeGroupContext(
+  materialId: string,
+  thicknessMm: number,
+  variants: BoardOption[],
+  fixedVariant: BoardOption | null,
+  opts: NestingOptions
+): GroupContext {
+  return {
+    materialId,
+    thicknessMm,
+    variants,
+    fixedVariant,
+    freshOrder: fixedVariant ? [fixedVariant] : dynamicBoardOrder(variants),
+    opts,
+  };
+}
+
 function optimizeGroup(
   groupPieces: CutPiece[],
   matchingRemnants: BoardStock[],
-  ctx: GroupContext
+  materialId: string,
+  thicknessMm: number,
+  variants: BoardOption[],
+  opts: NestingOptions
 ): StrategyOutput {
-  // 1) Cartera determinista de estrategias: 7 ordenaciones × 4 heurísticas × 4 reglas de corte.
-  let best: { order: CutPiece[]; output: StrategyOutput; config: StrategyConfig } | null = null;
-  for (const sort of SORTS) {
-    const ordered = [...groupPieces].sort(sort.compare);
-    for (const heuristic of HEURISTICS) {
-      for (const splitRule of SPLIT_RULES) {
-        const config = { heuristic, splitRule };
-        const output = runStrategy(ordered, matchingRemnants, config, ctx);
-        if (!best || compareStrategyOutputs(output, best.output) < 0) {
-          best = { order: ordered, output, config };
+  // Modos de tablero: cada variante por separado y, si hay varias, un modo dinámico que
+  // combina tamaños/lotes eligiendo el tablero nuevo más económico que quepa en cada pieza.
+  const modes: Array<BoardOption | null> =
+    variants.length <= 1 ? [variants[0]!] : [...variants, null];
+
+  // 1) Cartera determinista de estrategias: 7 ordenaciones × 4 heurísticas × 4 reglas de corte
+  //    para cada modo de tablero.
+  let best: {
+    order: CutPiece[];
+    output: StrategyOutput;
+    config: StrategyConfig;
+    fixedVariant: BoardOption | null;
+  } | null = null;
+  for (const fixedVariant of modes) {
+    const ctx = makeGroupContext(materialId, thicknessMm, variants, fixedVariant, opts);
+    for (const sort of SORTS) {
+      const ordered = [...groupPieces].sort(sort.compare);
+      for (const heuristic of HEURISTICS) {
+        for (const splitRule of SPLIT_RULES) {
+          const config = { heuristic, splitRule };
+          const output = runStrategy(ordered, matchingRemnants, config, ctx);
+          if (!best || compareStrategyOutputs(output, best.output) < 0) {
+            best = { order: ordered, output, config, fixedVariant };
+          }
         }
       }
     }
   }
 
   const initial = best!;
+  const ctx = makeGroupContext(
+    materialId,
+    thicknessMm,
+    variants,
+    initial.fixedVariant,
+    opts
+  );
 
   // 2) Búsqueda local determinista sobre el orden de corte (intercambios, inserciones,
   //    inversiones y bloques). Presupuesto adaptativo para mantener la UI interactiva.
   const n = groupPieces.length;
   const totalIterations = n < 2 ? 0 : Math.min(320, Math.max(48, Math.round(4800 / n)));
-  const seed = hashText(
-    `${ctx.materialId}|${ctx.thicknessMm}|${ctx.boardSize.widthMm}x${ctx.boardSize.heightMm}|${n}`
-  );
+  const boardKey =
+    variants.length === 1
+      ? `${variants[0]!.widthMm}x${variants[0]!.heightMm}`
+      : `${variants.map((v) => `${v.widthMm}x${v.heightMm}`).join(",")}|${
+          initial.fixedVariant ? variantKey(initial.fixedVariant) : "dynamic"
+        }`;
+  const seed = hashText(`${materialId}|${thicknessMm}|${boardKey}|${n}`);
   const rng = mulberry32(seed);
   const firstPhase = Math.max(1, Math.round(totalIterations * 0.6));
   const phase1 = improveOrder(
@@ -708,17 +900,7 @@ export function optimizeCutList(
     const group = groups.get(key)!;
     const { materialId, thicknessMm } = group;
 
-    const configuredSize = opts.boardSizeByMaterial?.[materialId];
-    const boardSize: BoardSize = {
-      widthMm:
-        configuredSize && configuredSize.widthMm > 0
-          ? Math.round(configuredSize.widthMm)
-          : opts.defaultBoardWidthMm,
-      heightMm:
-        configuredSize && configuredSize.heightMm > 0
-          ? Math.round(configuredSize.heightMm)
-          : opts.defaultBoardHeightMm,
-    };
+    const variants = resolveBoardVariants(materialId, opts);
 
     const matchingRemnants = remnantPool
       .filter(
@@ -735,8 +917,14 @@ export function optimizeCutList(
       if (idx >= 0) remnantPool.splice(idx, 1);
     }
 
-    const ctx: GroupContext = { materialId, thicknessMm, boardSize, opts };
-    const chosen = optimizeGroup(group.pieces, matchingRemnants, ctx);
+    const chosen = optimizeGroup(
+      group.pieces,
+      matchingRemnants,
+      materialId,
+      thicknessMm,
+      variants,
+      opts
+    );
 
     sheets.push(...chosen.sheets);
     unplaced.push(...chosen.unplaced);
@@ -777,19 +965,77 @@ export interface FurnitureCutsCatalog {
     defaultBoardHeightMm: number;
   };
   offcuts?: BoardStock[];
-  materials?: Array<{ id: string; boardWidthMm?: number; boardHeightMm?: number }>;
+  materials?: Array<{
+    id: string;
+    boardWidthMm?: number;
+    boardHeightMm?: number;
+    pricePerM2Cents?: number;
+    boardSizes?: Array<{
+      id?: string;
+      code?: string;
+      label?: string;
+      widthMm: number;
+      heightMm: number;
+      lot?: string;
+      costPerBoardCents?: number;
+    }>;
+  }>;
+}
+
+function deriveBoardCostCents(
+  widthMm: number,
+  heightMm: number,
+  explicitCostCents: number | undefined,
+  pricePerM2Cents: number | undefined
+): number | undefined {
+  if (explicitCostCents !== undefined && Number.isFinite(explicitCostCents) && explicitCostCents >= 0) {
+    return Math.round(explicitCostCents);
+  }
+  if (pricePerM2Cents !== undefined && Number.isFinite(pricePerM2Cents) && pricePerM2Cents >= 0) {
+    return Math.round(((widthMm * heightMm) / 1_000_000) * pricePerM2Cents);
+  }
+  return undefined;
 }
 
 export function optimizeFurnitureCuts(
   pieces: CutPiece[],
   catalog: FurnitureCutsCatalog
 ): CutPlanResult {
-  const boardSizeByMaterial: Record<string, BoardSize> = {};
+  const boardSizesByMaterial: Record<string, BoardSize[]> = {};
   for (const material of catalog.materials ?? []) {
-    boardSizeByMaterial[material.id] = {
-      widthMm: material.boardWidthMm ?? catalog.pricing.defaultBoardWidthMm,
-      heightMm: material.boardHeightMm ?? catalog.pricing.defaultBoardHeightMm,
-    };
+    const fallbackWidth = material.boardWidthMm ?? catalog.pricing.defaultBoardWidthMm;
+    const fallbackHeight = material.boardHeightMm ?? catalog.pricing.defaultBoardHeightMm;
+    const variants: BoardSize[] =
+      material.boardSizes && material.boardSizes.length > 0
+        ? material.boardSizes.map((size) => {
+            const id = size.id ?? size.code;
+            return {
+              widthMm: size.widthMm,
+              heightMm: size.heightMm,
+              ...(id !== undefined ? { id } : {}),
+              ...(size.label !== undefined ? { label: size.label } : {}),
+              ...(size.lot !== undefined ? { lot: size.lot } : {}),
+              costCents: deriveBoardCostCents(
+                size.widthMm,
+                size.heightMm,
+                size.costPerBoardCents,
+                material.pricePerM2Cents
+              ),
+            };
+          })
+        : [
+            {
+              widthMm: fallbackWidth,
+              heightMm: fallbackHeight,
+              costCents: deriveBoardCostCents(
+                fallbackWidth,
+                fallbackHeight,
+                undefined,
+                material.pricePerM2Cents
+              ),
+            },
+          ];
+    boardSizesByMaterial[material.id] = variants;
   }
   const opts: NestingOptions = {
     kerfMm: catalog.pricing.kerfMm,
@@ -797,7 +1043,7 @@ export function optimizeFurnitureCuts(
     minRemnantHeightMm: catalog.pricing.minRemnantHeightMm,
     defaultBoardWidthMm: catalog.pricing.defaultBoardWidthMm,
     defaultBoardHeightMm: catalog.pricing.defaultBoardHeightMm,
-    boardSizeByMaterial,
+    boardSizesByMaterial,
   };
   const remnants: BoardStock[] = (catalog.offcuts ?? []).map((o) => ({
     ...o,

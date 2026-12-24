@@ -1,6 +1,6 @@
 # 08 — Next Steps (backlog de fixes)
 
-- **Fecha:** 2026-12-21
+- **Fecha:** 2026-12-24
 - **Contexto:** despliegue Docker Compose activo y verificado contra Odoo 19 (`docs/07-despliegue-docker.md`). Estas tareas son la siguiente iteración; cada una tiene un **código de fix** estable para referenciarla en commits, PRs e incidencias.
 
 ## Tablero de tareas
@@ -11,6 +11,7 @@
 | [FIX-002](#fix-002--colores-y-tipos-de-tablero-integrados-desde-odoo) | Colores y tipos de tablero integrados con Odoo | Odoo / Catálogo / UI / 3D | Alta | Hecho |
 | [FIX-003](#fix-003--optimización-de-cortes-y-tamaños-de-tablero-por-material-en-odoo) | Optimizar cortes y parametrizar tamaños de tablero por material en Odoo | Odoo / Core / UI | Alta | Hecho |
 | [FIX-004](#fix-004--tema-del-configurador-acorde-a-los-colores-de-odoo) | Tema del configurador acorde a los colores de Odoo | UI / Odoo / Nginx | Media | Hecho |
+| [FIX-005](#fix-005--varios-tamaños-de-tablero-por-material) | Varios tamaños de tablero por material | Odoo / Core / UI | Alta | Hecho |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
 
@@ -180,7 +181,62 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 ---
 
+## FIX-005 — Varios tamaños de tablero por material
+
+**Objetivo:** permitir varios tamaños/lotes de tablero por material en Odoo y que el optimizador elija la variante o combinación de menor coste y desperdicio, respetando kerf, veta y retazos.
+
+**Situación actual (antes de FIX-005):** cada material tenía un único `board_width_mm`/`board_height_mm` en `infiniti.material`; el optimizador solo aceptaba un tamaño por material y no podía combinar tableros grandes y pequeños ni comparar lotes por coste.
+
+**Alcance:**
+
+- **Odoo (`infiniti_configurator`):**
+  - Nuevo modelo `infiniti.board.size` por material con código único, nombre, dimensiones en mm (`>= 100`), lote/procedencia, coste por tablero (`>= 0`, `0` = precio por m² del material), orden y activo.
+  - One2many `board_size_ids` en `infiniti.material` (pestaña **Tamaños de tablero** en el formulario), menú **Configurador → Catálogo → Tamaños de tablero** y permisos de sistema/lectura ventas.
+  - Semilla idempotente con varias variantes por material y migración `migrations/19.0.1.4.0/post-migrate.py`.
+  - Exponer `boardSizes[]` por material en `/infiniti/api/v1/catalog` y `/api/v1/catalog`, manteniendo `boardWidthMm`/`boardHeightMm` como respaldo; la versión del catálogo incluye las variantes.
+- **Core / BFF:**
+  - Zod: `BoardSizeSpecSchema` y `MaterialSpec.boardSizes` (default `[]`, medidas enteras `>= 100`, coste no negativo, códigos/etiquetas no vacíos).
+  - `listBoardSizes(material, pricing)` para UI y fallback al tablero del material o al global.
+  - `optimizeCutList`/`optimizeFurnitureCuts`: varias variantes por material, modo fijo por variante y modo dinámico que elige la más económica que quepa; coste por tablero explícito o derivado de `pricePerM2Cents`; objetivo lexicográfico por coste de tableros nuevos, desperdicio, nº de tableros, hojas y retazos; salida determinista e independiente del orden.
+  - Metadatos de hoja (`boardSizeId`, `boardLabel`, `boardLot`, `boardCostCents`) y tests de selección, combinación, coste, veta, retazos, determinismo y BFF.
+- **UI:**
+  - `Controls` muestra los tamaños/lotes disponibles de cada material; `CutPlan2D` indica la variante/lote elegido en cada tablero.
+- **Documentación y capturas:** reglas de dominio, arquitectura, criterios de aceptación, despliegue Docker, instructivo y script de capturas adaptado a `boardSizes`.
+
+**Criterios de aceptación:**
+
+- [x] Se pueden definir varios tamaños/lotes de tablero por material en Odoo y el catálogo los devuelve validados.
+- [x] El optimizador elige el tamaño o combinación de menor coste/desperdicio respetando kerf, veta, retazos y determinismo.
+- [x] La UI muestra los tamaños disponibles y el tamaño/variante elegido en el despiece.
+- [x] Variantes con medidas `1–99`, coste negativo o código duplicado se rechazan en Odoo y en Zod.
+- [x] Tests core/BFF, build, despliegue Docker con `-u infiniti_configurator`, verificación RPC/API real y capturas en verde.
+
+**Implementado (v1.4.0 del addon, 2026-12-24):**
+
+- **Odoo (`infiniti_configurator`):**
+  - Nuevo modelo `infiniti.board.size` (`infiniti_board_size.py`): `name`, `code` único, `sequence`, `material_id` (`ondelete="cascade"`), `width_mm`/`height_mm` (`>= 100`), `lot`, `cost_per_board` (`>= 0`), `active`; `models.Constraint` + `@api.constrains` con mensajes en español. `infiniti.material` añade `board_size_ids` (One2many) y conserva `board_width_mm`/`board_height_mm` como respaldo para materiales sin variantes; formulario con pestaña **Tamaños de tablero** editable.
+  - Semilla `BOARD_SIZE_SEED` con 15 variantes para los 7 materiales (p. ej. `mel-white-18`: 2400×3050 Habitual, 2070×2800 Lote alternativo, 1220×2440 Lote taller; `mel-oak-18`: 2400×3050 y 1220×2440; `ply-birch-18`: 1220×2440 y 1525×2440; resto de materiales con 2 variantes cada uno), `ensure_board_sizes(env)` idempotente en `post_init_hook`, migración `migrations/19.0.1.4.0/post-migrate.py` y manifiesto `1.4.0`. Vistas de listado/formulario, acción y menú **Configurador → Catálogo → Tamaños de tablero**; permisos de sistema (CRUD) y lectura para ventas.
+  - `/infiniti/api/v1/catalog`: `boardSizes[]` por material (`id`, `code`, `label`, `widthMm`, `heightMm`, `lot?`, `costPerBoardCents?` solo si `cost_per_board > 0`); `boardWidthMm`/`boardHeightMm` se mantienen como respaldo; `version` incluye `write_date` de las variantes.
+- **Core (`src/core`):**
+  - `schema.ts`: `BoardSizeSpecSchema`/`BoardSizeSpec` y `MaterialSpec.boardSizes` (default `[]`, compatible con catálogos antiguos).
+  - `catalog.ts`: `listBoardSizes(material, pricing)` devuelve las variantes o el tablero de respaldo del material o el global.
+  - `nesting.ts`: `BoardSize` ampliado (`id`, `label`, `lot`, `costCents`), `NestingOptions.boardSizesByMaterial`, `SheetLayout` con metadatos de variante y `optimizeFurnitureCuts` deriva `costCents = costPerBoardCents ?? round(areaM2 × pricePerM2Cents)` (fallback al área si no hay precio). Deduplicación por dimensiones conservando el menor coste; modos por material (cada variante fija + modo dinámico que combina la variante más económica que quepa); objetivo lexicográfico: menos piezas sin colocar → menor coste total de tableros nuevos (`freshCostScore`) → menor área de tablero (desperdicio) → menos tableros nuevos → menos hojas → menos retazos devueltos. Con un único tablero la salida es idéntica a FIX-003 y los 54 tests previos siguen pasando.
+  - Tests nuevos (9): catálogo (propagación/default de `boardSizes`, rechazo de variantes inválidas y `listBoardSizes`), nesting (elección por coste, combinación de variantes, coste explícito sobre área, veta bloqueada, coste derivado/override en `optimizeFurnitureCuts` y determinismo/independencia del orden con retazos) y BFF (`boardSizes` en `/api/v1/catalog`). Total: **63 tests** (53 core + 10 BFF).
+- **UI:**
+  - `Controls.tsx`: cada material lista sus tamaños disponibles con `listBoardSizes` (etiqueta, dimensiones y lote; p. ej. «Tableros disponibles: Estándar · 2400 × 3050 mm (Habitual) | …»).
+  - `CutPlan2D.tsx`: la cabecera de cada tablero nuevo muestra dimensiones + variante y lote elegidos (`Estándar · Habitual`) y lo incluye en el `aria-label`.
+  - `scripts/capturas-instructivo.mjs`: valida que el despiece del banco muestre cualquiera de los tableros de `boardSizes` del material principal (o el respaldo legacy).
+- **Verificación real (Odoo 19 + Docker):**
+  - `npm run typecheck`, `npm test` (63/63), `npm run build`, `npm run server:build`, `-u infiniti_configurator` (migración `19.0.1.4.0` aplicada) y `docker compose up -d --build server web` en verde. Catálogo `odoo-20261224202221436862`, USD, 7 materiales y 15 variantes de tablero.
+  - RPC contra Odoo real: `infiniti.board.size` rechaza ancho 99, alto 50, coste negativo y código duplicado con los mensajes del modelo; creación temporal `test-lac-tmp` (1800×2600, lote `Prueba`, coste 12,50) → catálogo con `costPerBoardCents: 1250` y nueva versión; actualización a coste 0 elimina `costPerBoardCents` y cambia la versión; borrado restaura las 2 variantes de `lac-grey-19` y las 15 totales; escritura inválida `width_mm=10` rechazada sin modificar el registro.
+  - `npm run docs:screenshots` completo sin errores de consola: capturas 05/05b con «Tableros disponibles» y 09/16 regeneradas con los rótulos de variante/lote; ejemplo `custom_bench` usa grafito `2070 × 2800` (Estándar · Habitual) y roble `2400 × 3050` (Estándar · Habitual); pedido `S00006` verificado en `/shop/cart`. Benchmark local con 3 variantes: ~14–34 ms por grupo (media ~19,5 ms).
+  - Documentado en `docs/02-domain-rules.md`, `docs/03-architecture.md`, `docs/05-acceptance-criteria.md`, `docs/07-despliegue-docker.md`, `docs/guias/instructivo-parametrizacion.md` y `README.md`.
+
+**Archivos previstos:** `odoo/addons/infiniti_configurator/models/infiniti_board_size.py`, `infiniti_material.py`, `models/__init__.py`, `hooks.py`, `controllers/api.py`, `views/views.xml`, `security/ir.model.access.csv`, `__manifest__.py`, `migrations/19.0.1.4.0/post-migrate.py`, `src/core/schema.ts`, `catalog.ts`, `nesting.ts`, `src/core/__tests__/catalog.test.ts`, `nesting.test.ts`, `fixtures.ts`, `server/app.test.ts`, `src/ui/Controls.tsx`, `CutPlan2D.tsx`, `scripts/capturas-instructivo.mjs`, `docs/`.
+
+---
+
 ## Orden recomendado
 
-1. **FIX-001**, **FIX-002**, **FIX-003** y **FIX-004** están completados: instructivo con capturas reales, catálogo de Odoo (materiales, colores, tableros y cantos), motor de corte y tema visual alineado con el Website de Odoo.
-2. **No hay tareas pendientes del backlog FIX-001–FIX-004.** La tabla «Componentes y cantos» ya cubre la demanda que muestra Cutting Optimization Pro (medidas, cantidad, material, fibra, etiqueta, tipo de canto y bordes); no se requiere integración adicional.
+1. **FIX-001**, **FIX-002**, **FIX-003**, **FIX-004** y **FIX-005** están completados: instructivo con capturas reales, catálogo de Odoo (materiales, colores, tableros con varias variantes/lotes y cantos), motor de corte por coste/desperdicio y tema visual alineado con el Website de Odoo.
+2. **No hay tareas pendientes del backlog FIX-001–FIX-005.** La tabla «Componentes y cantos» ya cubre la demanda que muestra Cutting Optimization Pro (medidas, cantidad, material, fibra, etiqueta, tipo de canto y bordes); no se requiere integración adicional.

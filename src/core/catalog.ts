@@ -1,4 +1,11 @@
-import { CatalogSchema, type Catalog, type ConfiguratorState, type HardwareSpec, type MaterialSpec } from "./schema";
+import {
+  CatalogSchema,
+  type Catalog,
+  type ConfiguratorState,
+  type HardwareSpec,
+  type MaterialSpec,
+  type PricingConfig,
+} from "./schema";
 
 export class CatalogError extends Error {
   constructor(message: string) {
@@ -23,6 +30,45 @@ export function requireMaterial(catalog: Catalog, id: string): MaterialSpec {
 
 export function findHardware(catalog: Catalog, id: string): HardwareSpec | undefined {
   return catalog.hardware.find((h) => h.id === id);
+}
+
+export interface EffectiveBoardSize {
+  id: string;
+  widthMm: number;
+  heightMm: number;
+  label?: string;
+  lot?: string;
+  costPerBoardCents?: number;
+}
+
+/**
+ * Devuelve los tamaños de tablero disponibles para un material.
+ * Si el material no tiene variantes específicas, usa su tamaño por defecto o el global.
+ */
+export function listBoardSizes(
+  material: MaterialSpec,
+  pricing: Pick<PricingConfig, "defaultBoardWidthMm" | "defaultBoardHeightMm">
+): EffectiveBoardSize[] {
+  if (material.boardSizes.length > 0) {
+    return material.boardSizes.map((size) => ({
+      id: size.id,
+      widthMm: size.widthMm,
+      heightMm: size.heightMm,
+      label: size.label,
+      lot: size.lot,
+      costPerBoardCents: size.costPerBoardCents,
+    }));
+  }
+  const widthMm = material.boardWidthMm ?? pricing.defaultBoardWidthMm;
+  const heightMm = material.boardHeightMm ?? pricing.defaultBoardHeightMm;
+  return [
+    {
+      id: `${widthMm}x${heightMm}`,
+      widthMm,
+      heightMm,
+      label: `Tablero ${widthMm} × ${heightMm} mm`,
+    },
+  ];
 }
 
 export function requireHardware(catalog: Catalog, id: string): HardwareSpec {

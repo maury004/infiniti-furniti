@@ -130,6 +130,10 @@ export function CutPlan2D({ cutPlan, catalog, units, pieces }: CutPlan2DProps) {
           {cutPlan.sheets.map((sheet, index) => {
             const material = catalog.materials.find((m) => m.id === sheet.materialId);
             const label = material?.label ?? sheet.materialId;
+            const variantParts = [sheet.boardLabel, sheet.boardLot].filter(
+              (part): part is string => Boolean(part)
+            );
+            const variantLabel = !sheet.isRemnant && variantParts.length > 0 ? variantParts.join(" · ") : "";
             const fontSize = Math.max(sheet.boardWidthMm, sheet.boardHeightMm) * 0.017;
             return (
               <figure className="sheet" key={sheet.boardId}>
@@ -138,6 +142,7 @@ export function CutPlan2D({ cutPlan, catalog, units, pieces }: CutPlan2DProps) {
                     <strong>{sheet.isRemnant ? "Retazo" : `Tablero ${index + 1}`}</strong>{" "}
                     {label} · {sheet.thicknessMm} mm · {sheet.boardWidthMm} × {sheet.boardHeightMm}{" "}
                     mm
+                    {variantLabel && <> · {variantLabel}</>}
                   </span>
                   <span className="sheet__util">{sheet.utilizationPct.toFixed(1)} %</span>
                 </figcaption>
@@ -145,7 +150,9 @@ export function CutPlan2D({ cutPlan, catalog, units, pieces }: CutPlan2DProps) {
                   className="sheet__svg"
                   viewBox={`0 0 ${sheet.boardWidthMm} ${sheet.boardHeightMm}`}
                   role="img"
-                  aria-label={`Despiece sobre ${sheet.isRemnant ? "retazo" : "tablero"} de ${sheet.boardWidthMm} por ${sheet.boardHeightMm} milímetros, ${sheet.placements.length} piezas`}
+                  aria-label={`Despiece sobre ${sheet.isRemnant ? "retazo" : "tablero"} de ${sheet.boardWidthMm} por ${sheet.boardHeightMm} milímetros${
+                    variantLabel ? ` (${variantLabel})` : ""
+                  }, ${sheet.placements.length} piezas`}
                   preserveAspectRatio="xMidYMid meet"
                 >
                   <rect

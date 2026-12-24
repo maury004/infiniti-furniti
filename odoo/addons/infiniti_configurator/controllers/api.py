@@ -243,10 +243,18 @@ class InfinitiConfiguratorController(http.Controller):
         edgebands = env["infiniti.edgeband"].sudo().search(
             [("active", "=", True)], order="sequence, id"
         )
+        board_sizes = env["infiniti.board.size"].sudo().search(
+            [("active", "=", True)], order="sequence, id"
+        )
 
         stamps = [
             r.write_date
-            for r in list(materials) + list(hardware) + list(edgebands) + [settings] + list(offcuts)
+            for r in list(materials)
+            + list(hardware)
+            + list(edgebands)
+            + list(board_sizes)
+            + [settings]
+            + list(offcuts)
             if r.write_date
         ]
         version = "odoo-" + max(stamps).strftime("%Y%m%d%H%M%S%f") if stamps else "odoo-0"
@@ -255,6 +263,22 @@ class InfinitiConfiguratorController(http.Controller):
         type_labels = dict(
             materials._fields["material_type"]._description_selection(env)
         )
+        board_sizes_by_material = {}
+        for board in board_sizes:
+            if not board.material_id:
+                continue
+            size_row = {
+                "id": board.code,
+                "code": board.code,
+                "label": board.name,
+                "widthMm": board.width_mm,
+                "heightMm": board.height_mm,
+            }
+            if board.lot:
+                size_row["lot"] = board.lot
+            if board.cost_per_board and board.cost_per_board > 0:
+                size_row["costPerBoardCents"] = int(round(board.cost_per_board * 100))
+            board_sizes_by_material.setdefault(board.material_id.id, []).append(size_row)
         material_rows = []
         for m in materials:
             row = {
@@ -272,6 +296,7 @@ class InfinitiConfiguratorController(http.Controller):
                 "hasTexture": bool(m.texture_url),
                 "boardWidthMm": m.board_width_mm or settings.default_board_width_mm,
                 "boardHeightMm": m.board_height_mm or settings.default_board_height_mm,
+                "boardSizes": board_sizes_by_material.get(m.id, []),
             }
             if m.texture_url:
                 row["textureUrl"] = m.texture_url

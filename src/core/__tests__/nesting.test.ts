@@ -269,6 +269,260 @@ describe("optimización de cortes", () => {
     expect(reversed).toEqual(result);
   });
 
+  it("elige la variante de tablero más económica que cabe y expone sus metadatos", () => {
+    const opts: NestingOptions = {
+      ...baseOpts,
+      boardSizesByMaterial: {
+        "mel-white-18": [
+          {
+            id: "large",
+            label: "Grande",
+            widthMm: 2000,
+            heightMm: 2000,
+            lot: "Lote grande",
+            costCents: 8000,
+          },
+          {
+            id: "small",
+            label: "Compacto",
+            widthMm: 1220,
+            heightMm: 610,
+            lot: "Lote taller",
+            costCents: 1000,
+          },
+        ],
+      },
+    };
+    const result = optimizeCutList(
+      [
+        piece({ id: "a", widthMm: 400, heightMm: 300, grain: "none" }),
+        piece({ id: "b", widthMm: 400, heightMm: 300, grain: "none" }),
+      ],
+      [],
+      opts
+    );
+    expect(result.unplaced).toHaveLength(0);
+    expect(result.sheets).toHaveLength(1);
+    expect(result.sheets[0]).toMatchObject({
+      boardSizeId: "small",
+      boardLabel: "Compacto",
+      boardLot: "Lote taller",
+      boardCostCents: 1000,
+      boardWidthMm: 1220,
+      boardHeightMm: 610,
+    });
+    expect(result.summary.boardAreaMm2).toBe(1220 * 610);
+  });
+
+  it("combina variantes de tablero en un mismo lote cuando conviene", () => {
+    const result = optimizeCutList(
+      [
+        piece({ id: "big", label: "Grande", widthMm: 1900, heightMm: 900, grain: "vertical" }),
+        piece({ id: "small", label: "Pequeña", widthMm: 500, heightMm: 500, grain: "vertical" }),
+      ],
+      [],
+      {
+        ...baseOpts,
+        boardSizesByMaterial: {
+          "mel-white-18": [
+            { id: "large", label: "Grande", widthMm: 2000, heightMm: 1000, costCents: 5000 },
+            { id: "small", label: "Compacto", widthMm: 600, heightMm: 600, costCents: 1000 },
+          ],
+        },
+      }
+    );
+    expect(result.unplaced).toHaveLength(0);
+    expect(result.sheets).toHaveLength(2);
+    expect(result.sheets.map((sheet) => sheet.boardSizeId).sort()).toEqual(["large", "small"]);
+    const bigSheet = result.sheets.find((sheet) => sheet.boardSizeId === "large");
+    const smallSheet = result.sheets.find((sheet) => sheet.boardSizeId === "small");
+    expect(bigSheet?.placements.map((placement) => placement.pieceId)).toEqual(["big"]);
+    expect(smallSheet?.placements.map((placement) => placement.pieceId)).toEqual(["small"]);
+    expect((bigSheet?.boardCostCents ?? 0) + (smallSheet?.boardCostCents ?? 0)).toBe(6000);
+  });
+
+  it("prioriza el coste explícito por tablero sobre el área", () => {
+    const result = optimizeCutList(
+      [piece({ id: "a", widthMm: 900, heightMm: 900, grain: "none" })],
+      [],
+      {
+        ...baseOpts,
+        boardSizesByMaterial: {
+          "mel-white-18": [
+            { id: "small", label: "Compacto", widthMm: 1000, heightMm: 1000, costCents: 8000 },
+            { id: "large", label: "Grande", widthMm: 2000, heightMm: 1000, costCents: 5000 },
+          ],
+        },
+      }
+    );
+    expect(result.unplaced).toHaveLength(0);
+    expect(result.sheets).toHaveLength(1);
+    expect(result.sheets[0]).toMatchObject({
+      boardSizeId: "large",
+      boardCostCents: 5000,
+      boardWidthMm: 2000,
+      boardHeightMm: 1000,
+    });
+  });
+
+  it("respeta la veta bloqueada al elegir la variante de tablero", () => {
+    const result = optimizeCutList(
+      [piece({ id: "a", widthMm: 900, heightMm: 1700, grain: "vertical" })],
+      [],
+      {
+        ...baseOpts,
+        boardSizesByMaterial: {
+          "mel-white-18": [
+            { id: "tall", label: "Alto", widthMm: 1000, heightMm: 1800, costCents: 7000 },
+            { id: "wide", label: "Ancho", widthMm: 1800, heightMm: 1000, costCents: 3000 },
+          ],
+        },
+      }
+    );
+    expect(result.unplaced).toHaveLength(0);
+    expect(result.sheets).toHaveLength(1);
+    expect(result.sheets[0]).toMatchObject({
+      boardSizeId: "tall",
+      boardWidthMm: 1000,
+      boardHeightMm: 1800,
+    });
+    expect(result.sheets[0]?.placements[0]?.rotated).toBe(false);
+  });
+
+  it("optimizeFurnitureCuts deriva el coste por tablero y respeta el coste explícito", () => {
+    const pricing = {
+      kerfMm: 4,
+      minRemnantWidthMm: 150,
+      minRemnantHeightMm: 150,
+      defaultBoardWidthMm: 2400,
+      defaultBoardHeightMm: 3050,
+    };
+    const result = optimizeFurnitureCuts(
+      [piece({ id: "a", widthMm: 400, heightMm: 300, grain: "none" })],
+      {
+        pricing,
+        materials: [
+          {
+            id: "mel-white-18",
+            pricePerM2Cents: 2800,
+            boardWidthMm: 2400,
+            boardHeightMm: 3050,
+            boardSizes: [
+              {
+                id: "mel-white-2400x3050",
+                code: "mel-white-2400x3050",
+                label: "Estándar",
+                widthMm: 2400,
+                heightMm: 3050,
+                lot: "Habitual",
+              },
+              {
+                id: "mel-white-1220x2440",
+                code: "mel-white-1220x2440",
+                label: "Compacto",
+                widthMm: 1220,
+                heightMm: 2440,
+                lot: "Lote taller",
+              },
+            ],
+          },
+        ],
+      }
+    );
+    expect(result.unplaced).toHaveLength(0);
+    expect(result.sheets).toHaveLength(1);
+    expect(result.sheets[0]).toMatchObject({
+      boardSizeId: "mel-white-1220x2440",
+      boardLabel: "Compacto",
+      boardLot: "Lote taller",
+      boardWidthMm: 1220,
+      boardHeightMm: 2440,
+      boardCostCents: 8335,
+    });
+
+    const override = optimizeFurnitureCuts(
+      [piece({ id: "a", widthMm: 900, heightMm: 900, grain: "none" })],
+      {
+        pricing,
+        materials: [
+          {
+            id: "mel-white-18",
+            pricePerM2Cents: 2800,
+            boardSizes: [
+              {
+                id: "small",
+                code: "small",
+                label: "Compacto",
+                widthMm: 1000,
+                heightMm: 1000,
+                costPerBoardCents: 9000,
+              },
+              {
+                id: "large",
+                code: "large",
+                label: "Grande",
+                widthMm: 2000,
+                heightMm: 1000,
+                lot: "Liquidación",
+                costPerBoardCents: 4000,
+              },
+            ],
+          },
+        ],
+      }
+    );
+    expect(override.sheets).toHaveLength(1);
+    expect(override.sheets[0]).toMatchObject({
+      boardSizeId: "large",
+      boardLabel: "Grande",
+      boardLot: "Liquidación",
+      boardCostCents: 4000,
+      boardWidthMm: 2000,
+      boardHeightMm: 1000,
+    });
+  });
+
+  it("con varias variantes es determinista, independiente del orden y reutiliza retazos", () => {
+    const opts: NestingOptions = {
+      ...baseOpts,
+      boardSizesByMaterial: {
+        "mel-white-18": [
+          { id: "a-large", widthMm: 2400, heightMm: 3050, costCents: 20000 },
+          { id: "b-compact", label: "Compacto", widthMm: 1220, heightMm: 2440, costCents: 8000 },
+          { id: "c-small", widthMm: 1000, heightMm: 1000, costCents: 3000 },
+        ],
+      },
+    };
+    const pieces = [
+      piece({ id: "p1", widthMm: 900, heightMm: 500, grain: "none" }),
+      piece({ id: "p2", widthMm: 700, heightMm: 600, grain: "none" }),
+      piece({ id: "p3", widthMm: 400, heightMm: 300, grain: "none" }),
+      piece({ id: "p4", widthMm: 600, heightMm: 550, grain: "none" }),
+    ];
+    const forward = optimizeCutList(pieces, [], opts);
+    const reverse = optimizeCutList([...pieces].reverse(), [], opts);
+    expect(reverse).toEqual(forward);
+    expect(forward.unplaced).toHaveLength(0);
+    expect(JSON.stringify(optimizeCutList(pieces, [], opts))).toBe(JSON.stringify(forward));
+
+    const remnant: BoardStock = {
+      id: "rem-board",
+      materialId: "mel-white-18",
+      thicknessMm: 18,
+      widthMm: 1000,
+      heightMm: 1000,
+      isRemnant: true,
+    };
+    const withRemnant = optimizeCutList(
+      [piece({ id: "r1", widthMm: 500, heightMm: 400, grain: "none" })],
+      [remnant],
+      opts
+    );
+    expect(withRemnant.sheets).toHaveLength(1);
+    expect(withRemnant.sheets[0]?.isRemnant).toBe(true);
+    expect(withRemnant.sheets[0]?.boardSizeId).toBeUndefined();
+  });
+
   it("registra retazos reutilizables y métricas globales", () => {
     const board: NestingOptions = {
       ...baseOpts,

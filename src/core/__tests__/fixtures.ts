@@ -20,6 +20,24 @@ export const testCatalog: Catalog = {
       hasTexture: false,
       boardWidthMm: 2400,
       boardHeightMm: 3050,
+      boardSizes: [
+        {
+          id: "mel-white-2400x3050",
+          code: "mel-white-2400x3050",
+          label: "Estándar",
+          widthMm: 2400,
+          heightMm: 3050,
+          lot: "Habitual",
+        },
+        {
+          id: "mel-white-1220x2440",
+          code: "mel-white-1220x2440",
+          label: "Compacto",
+          widthMm: 1220,
+          heightMm: 2440,
+          lot: "Lote taller",
+        },
+      ],
     },
     {
       id: "mel-oak-18",
@@ -34,6 +52,24 @@ export const testCatalog: Catalog = {
       metalness: 0,
       boardWidthMm: 1220,
       boardHeightMm: 2440,
+      boardSizes: [
+        {
+          id: "mel-oak-1220x2440",
+          code: "mel-oak-1220x2440",
+          label: "Compacto",
+          widthMm: 1220,
+          heightMm: 2440,
+          lot: "Habitual",
+        },
+        {
+          id: "mel-oak-2400x3050",
+          code: "mel-oak-2400x3050",
+          label: "Estándar",
+          widthMm: 2400,
+          heightMm: 3050,
+          lot: "Lote alternativo",
+        },
+      ],
     },
   ],
   hardware: [

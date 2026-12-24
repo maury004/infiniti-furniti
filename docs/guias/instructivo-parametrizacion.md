@@ -116,7 +116,7 @@ La pantalla se organiza en cinco zonas:
 
 ![Paso 5 con Melamina blanca como tablero principal, Roble natural como secundario y Kit de cajón premium](./img/05-materiales.png)
 
-- Cada opción muestra muestra de color (o textura), **tipo** de material, **espesor**, **precio por m²** en la moneda de Odoo, código de color `#RRGGBB`, indicador **Textura** si aplica y el **tamaño de tablero** configurado para ese material en Odoo.
+- Cada opción muestra muestra de color (o textura), **tipo** de material, **espesor**, **precio por m²** en la moneda de Odoo, código de color `#RRGGBB`, indicador **Textura** si aplica y los **tamaños de tablero disponibles** (variantes y lotes) configurados para ese material en Odoo.
 - **Tablero principal:** estructura (laterales, base, repisas).
 - **Tablero secundario:** cubierta y frentes de cajón.
 - **Herraje de cajones:** precio por kit y peso unitario; se aplica un kit por cajón.
@@ -126,17 +126,17 @@ La pantalla se organiza en cinco zonas:
 
 ### Catálogo de ejemplo observado en Odoo 19
 
-Estos son los 7 materiales y 2 herrajes sembrados por el addon `infiniti_configurator` en la base de integración (moneda `USD`). Puedes cambiarlos en Odoo (listado **Configurador → Materiales / Herrajes / Cantos**) y el configurador los mostrará al recargar:
+Estos son los 7 materiales y 2 herrajes sembrados por el addon `infiniti_configurator` en la base de integración (moneda `USD`). Puedes cambiarlos en Odoo (listado **Configurador → Materiales**, **Catálogo → Tamaños de tablero**, **Herrajes** y **Cantos**) y el configurador los mostrará al recargar:
 
-| Material | Código | Tipo | Espesor | Precio/m² | Tablero (mm) | Canto por defecto |
+| Material | Código | Tipo | Espesor | Precio/m² | Tableros disponibles (mm) | Canto por defecto |
 | --- | --- | --- | --- | --- | --- | --- |
-| Melamina blanca 18 mm | `mel-white-18` | Melamina | 18 mm | 28,00 US$ | 2400 × 3050 | Canto PVC blanco 22 mm |
-| Roble natural 18 mm | `mel-oak-18` | Melamina | 18 mm | 39,00 US$ | 2400 × 3050 | Canto PVC roble 22 mm |
-| Melamina grafito 18 mm | `mel-graphite-18` | Melamina | 18 mm | 34,00 US$ | 2070 × 2800 | Canto ABS grafito 22 mm |
-| Lacado gris perla 19 mm | `lac-grey-19` | MDF lacado | 19 mm | 54,00 US$ | 2070 × 2800 | Canto PVC blanco 22 mm |
-| Melamina texturizada antracita 18 mm | `tex-antracite-18` | Melamina texturizada | 18 mm | 33,00 US$ | 2070 × 2800 | Canto ABS grafito 22 mm |
-| Contrachapado de abedul 18 mm | `ply-birch-18` | Contrachapado | 18 mm | 52,00 US$ | 1220 × 2440 | Canto PVC roble 22 mm |
-| Roble macizo 20 mm | `solid-oak-20` | Madera maciza | 20 mm | 96,00 US$ | 1220 × 2440 | Canto PVC roble 22 mm |
+| Melamina blanca 18 mm | `mel-white-18` | Melamina | 18 mm | 28,00 US$ | 2400 × 3050 (Habitual), 2070 × 2800 (Lote alternativo), 1220 × 2440 (Lote taller) | Canto PVC blanco 22 mm |
+| Roble natural 18 mm | `mel-oak-18` | Melamina | 18 mm | 39,00 US$ | 2400 × 3050 (Habitual), 1220 × 2440 (Lote taller) | Canto PVC roble 22 mm |
+| Melamina grafito 18 mm | `mel-graphite-18` | Melamina | 18 mm | 34,00 US$ | 2070 × 2800 (Habitual), 1220 × 2440 (Lote taller) | Canto ABS grafito 22 mm |
+| Lacado gris perla 19 mm | `lac-grey-19` | MDF lacado | 19 mm | 54,00 US$ | 2070 × 2800 (Habitual), 1220 × 2440 (Lote taller) | Canto PVC blanco 22 mm |
+| Melamina texturizada antracita 18 mm | `tex-antracite-18` | Melamina texturizada | 18 mm | 33,00 US$ | 2070 × 2800 (Habitual), 1220 × 2440 (Lote taller) | Canto ABS grafito 22 mm |
+| Contrachapado de abedul 18 mm | `ply-birch-18` | Contrachapado | 18 mm | 52,00 US$ | 1220 × 2440 (Habitual), 1525 × 2440 (Lote alternativo) | Canto PVC roble 22 mm |
+| Roble macizo 20 mm | `solid-oak-20` | Madera maciza | 20 mm | 96,00 US$ | 1220 × 2440 (Habitual), 2070 × 2800 (Lote alternativo) | Canto PVC roble 22 mm |
 
 | Herraje | Código | Precio/kit | Peso |
 | --- | --- | --- | --- |
@@ -201,9 +201,9 @@ El inspector derecho calcula el plan de corte con el motor determinista de `src/
 ![Despiece 2D en milímetros con el resumen de aprovechamiento y dos tableros](./img/09-despiece.png)
 
 - **Resumen global:** número de tableros (nuevos y retazos), % de aprovechamiento y área de desperdicio.
-- **Tamaño de tablero por material:** cada hoja usa el tamaño configurado en Odoo para su material (por ejemplo, `2400 × 3050 mm` para melaminas y `2070 × 2800 mm` para grafito/lacado/texturizado). El plano muestra las piezas colocadas, las piezas giradas y los retazos reutilizables (recuadros discontinuos).
+- **Tamaños y variantes de tablero por material:** cada material puede tener varias variantes/lotes en Odoo (por ejemplo, melamina blanca `2400 × 3050`, `2070 × 2800` y `1220 × 2440 mm`); la cabecera de cada hoja muestra las dimensiones y la variante/lote elegidos (p. ej. `2400 × 3050 mm · Estándar · Habitual`). El plano muestra las piezas colocadas, las piezas giradas y los retazos reutilizables (recuadros discontinuos).
 - **Kerf y retazos:** se descuenta el espesor de corte (`kerfMm`, 4 mm por defecto), se respeta la dirección de veta cuando la pieza la tiene bloqueada, se reutilizan retazos/sobrantes si los hay y se marcan las piezas que no caben.
-- **Optimización del tablero:** el motor guillotina determinista evalúa 112 combinaciones de orden de piezas, heurística de colocación y regla de corte, y después refina el orden con búsqueda local para minimizar tableros nuevos y desperdicio (kerf, veta y retazos incluidos), con el mismo objetivo que programas de optimización de corte como Cutting Optimization Pro.
+- **Optimización del tablero:** el motor guillotina determinista evalúa 112 combinaciones de orden de piezas, heurística de colocación y regla de corte por cada variante de tablero y por un modo dinámico que combina la variante más económica que quepa en cada pieza, y después refina el orden con búsqueda local para minimizar coste de tableros nuevos, desperdicio y número de tableros (kerf, veta y retazos incluidos), con el mismo objetivo que programas de optimización de corte como Cutting Optimization Pro. El coste de cada tablero puede fijarse en Odoo (`cost_per_board`) o derivarse del precio por m² del material.
 - Las piezas se pintan con el color de acento del tema de Odoo y las etiquetas con su tinta de contraste.
 
 ![Tabla de componentes y cantos del despiece](./img/10-componentes-cantos.png)
@@ -277,7 +277,7 @@ Recorrido de las capturas 01–12. Todos los valores son válidos con el catálo
 | Cotas 3D | Activadas |
 | Silueta humana | Desactivada (estatura de referencia 175 cm) |
 
-**Resultado:** configuración válida sin errores ni avisos. El despiece muestra dos tableros de 2400 × 3050 mm (piezas de melamina blanca y de roble natural) y la tabla de componentes incluye cantos PVC blanco y PVC roble con sus bordes. Al añadir al carrito se creó un pedido borrador nuevo (`S0000x`) y `/shop/cart` mostró el producto configurado.
+**Resultado:** configuración válida sin errores ni avisos. El despiece muestra dos tableros de 2400 × 3050 mm, variante Estándar · Habitual (piezas de melamina blanca y de roble natural), y la tabla de componentes incluye cantos PVC blanco y PVC roble con sus bordes. Al añadir al carrito se creó un pedido borrador nuevo (`S0000x`) y `/shop/cart` mostró el producto configurado.
 
 Configuración lista para pegar en **Importar JSON**:
 
@@ -328,11 +328,11 @@ Ejemplo recto con una sola altura, un cajón y materiales con tableros de distin
 | Maletero superior | **Desactivado** |
 | Repisas | **1** |
 | Cajones | **1**, holgura **4 mm** |
-| Tablero principal | **Melamina grafito 18 mm** (`mel-graphite-18`, tablero 2070 × 2800 mm) |
-| Tablero secundario | **Roble natural 18 mm** (`mel-oak-18`, tablero 2400 × 3050 mm) |
+| Tablero principal | **Melamina grafito 18 mm** (`mel-graphite-18`, variante Estándar 2070 × 2800 mm) |
+| Tablero secundario | **Roble natural 18 mm** (`mel-oak-18`, variante Estándar 2400 × 3050 mm) |
 | Herraje de cajones | **Kit de cajón básico** (`kit-drawer-basic`) |
 
-**Resultado:** configuración válida. El cajón mide 120 mm de alto (mínimo permitido) y cabe de sobra en los 404 mm de altura interior. El despiece agrupa las piezas por material y usa el tamaño de tablero configurado en Odoo para cada uno.
+**Resultado:** configuración válida. El cajón mide 120 mm de alto (mínimo permitido) y cabe de sobra en los 404 mm de altura interior. El despiece agrupa las piezas por material y elige la variante/lote de tablero configurado en Odoo para cada uno (`Estándar · Habitual` en ambos casos, 2070 × 2800 mm para grafito y 2400 × 3050 mm para roble).
 
 ![Despiece del banco con tableros por material: melamina grafito y roble natural](./img/16-banco-despiece.png)
 
@@ -403,7 +403,7 @@ npm run docs:screenshots
 - Abre un contexto limpio (sin `localStorage` ni cookies previas), espera el `canvas` 3D y los estados reales del configurador, rellena los controles reales de los pasos 1–6, cambia a modo Experto y unidades `mm`, revisa el despiece, pulsa **Añadir al carrito** y verifica `/shop/cart` en Odoo.
 - También recorre el ejemplo `custom_bench` y toma capturas móviles a `390 × 844`; las de escritorio son `1440 × 900`.
 - **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes. No se usan credenciales, tokens ni datos personales en las capturas.
-- El script falla con código de salida ≠ 0 si algún ejemplo no es válido, si el despiece no muestra el tablero esperado, si falla `/shop/cart` o si aparece algún error de consola/JavaScript.
+- El script falla con código de salida ≠ 0 si algún ejemplo no es válido, si el despiece no muestra ninguna de las variantes de tablero disponibles del material principal, si falla `/shop/cart` o si aparece algún error de consola/JavaScript.
 
 Capturas generadas:
 
