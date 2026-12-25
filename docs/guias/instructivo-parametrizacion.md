@@ -99,18 +99,20 @@ La pantalla se organiza en cinco zonas:
 
 ## 5. Paso 4 — Interior
 
-**Qué se configura:** número de repisas y cajones, holgura entre frentes y apertura de cajones para la vista previa.
+**Qué se configura:** número de repisas, **divisiones verticales por repisa**, cajones, holgura entre frentes y apertura de cajones para la vista previa.
 
-![Paso 4 con 3 repisas, 2 cajones, holgura de 4 mm y cajones abiertos al 100 %](./img/04-interior.png)
+![Paso 4 con 3 repisas, divisiones verticales, 2 cajones, holgura de 4 mm y cajones abiertos al 100 %](./img/04-interior.png)
 
 | Control | Rango válido (semilla) | Ejemplo (armario) | Notas |
 | --- | --- | --- | --- |
 | **Repisas** | 0–12 (entero) | 3 | Cada repisa ocupa una balda horizontal en el cuerpo principal. Si quedan demasiado juntas bajo la cubierta se muestra un aviso. |
+| **Divisiones verticales por repisa** | 0–6 (entero) | 1 | Añade paneles verticales sobre cada repisa (hasta la repisa siguiente o el techo interior), repartidos en el ancho interior. Se incluyen en el 3D, despiece, componentes, peso y costos. Deshabilitado si no hay repisas. |
 | **Cajones** | 0–8 (entero) | 2 | Cada cajón consume un kit de herraje del catálogo. |
 | **Holgura entre frentes** | 3–20 mm | 4 mm | Se descuenta del ancho del frente. El rango y el deslizador usan los límites del arquetipo (`minDrawerGapMm`/`maxDrawerGapMm`); en la semilla la validación exige ≥ 3 mm. |
 | **Abrir cajones (vista)** | 0–100 % | 100 % | Solo afecta a la animación de la escena 3D; no cambia medidas ni precio. |
 
-- Los mínimos/máximos de repisas, cajones y holgura se leen de `archetype.limits` en Odoo; los botones `−` / `+` cambian la cantidad de uno en uno.
+- Los mínimos/máximos de repisas, divisiones verticales por repisa, cajones y holgura se leen de `archetype.limits` en Odoo; los botones `−` / `+` cambian la cantidad de uno en uno.
+- Si las divisiones verticales dejan compartimentos de menos de 80 mm de ancho, se muestra el aviso `VERTICAL_DIVISIONS_TOO_TIGHT`.
 - Los cajones se colocan apilados en la zona más baja de la cubierta: cada frente debe medir al menos **120 mm** de alto y **50 mm** de ancho, y la pila completa (con holguras) debe caber en la altura interior disponible.
 - Si los cajones no caben bajo la inclinación o el frente queda demasiado estrecho, el error se lista inline en este paso, se bloquea **Siguiente →** y se desactiva el carrito.
 
@@ -118,13 +120,13 @@ La pantalla se organiza en cinco zonas:
 
 ## 6. Paso 5 — Materiales y herrajes
 
-**Qué se configura:** tablero principal (laterales, base y repisas), tablero secundario (cubierta y frentes de cajón) y kit de herraje de cajones. Todo sale del catálogo de Odoo; no hay colores ni tipos fijos en el frontend.
+**Qué se configura:** tablero principal (laterales, base, repisas y divisiones verticales), tablero secundario (cubierta y frentes de cajón) y kit de herraje de cajones. Todo sale del catálogo de Odoo; no hay colores ni tipos fijos en el frontend.
 
 ![Paso 5 con Melamina blanca como tablero principal, Roble natural como secundario y Kit de cajón premium](./img/05-materiales.png)
 
 - Cada opción muestra muestra de color (o textura), **tipo** de material, **color** (nombre y código `#RRGGBB`), **espesor**, **precio por m²** en la moneda de Odoo, indicador **Textura** si aplica y los **tamaños de tablero disponibles** (variantes y lotes) configurados para ese material en Odoo.
 - Si el arquetipo restringe tipos o colores, el paso muestra una nota **Filtrado por arquetipo** y solo lista los materiales permitidos; las etiquetas de tipo y color se resuelven desde `materialTypes[]` y `colors[]` del catálogo de Odoo.
-- **Tablero principal:** estructura (laterales, base, repisas).
+- **Tablero principal:** estructura (laterales, base, repisas y divisiones verticales).
 - **Tablero secundario:** cubierta y frentes de cajón.
 - **Herraje de cajones:** precio por kit y peso unitario; se aplica un kit por cajón.
 - El ejemplo usa **Melamina blanca 18 mm** (principal), **Roble natural 18 mm** (secundario) y **Kit de cajón premium**.
@@ -133,7 +135,7 @@ La pantalla se organiza en cinco zonas:
 
 ### Catálogo de ejemplo observado en Odoo 19
 
-Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrados por el addon `infiniti_configurator` v1.7.0 en la base de integración (moneda `USD`; fee fijo de fabricación 10 USD por arquetipo y tarifas/hora de centros configurables). Puedes cambiarlos en Odoo (**Configurador → Arquetipos**, **Catálogo → Materiales / Tipos de material / Colores de material / Tamaños de tablero / Cantos / Herrajes**; menú visible solo para administradores; procedimiento en la [`guía de administración del catálogo`](./guia-administracion-catalogo-odoo.md)) y el configurador los mostrará al recargar o al expirar la caché de 5 s del BFF:
+Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrados por el addon `infiniti_configurator` v1.8.0 en la base de integración (moneda `USD`; fee fijo de fabricación 10 USD por arquetipo, tarifas/hora de centros y divisiones verticales por repisa 1–6 configurables). Puedes cambiarlos en Odoo (**Configurador → Arquetipos**, **Catálogo → Materiales / Tipos de material / Colores de material / Tamaños de tablero / Cantos / Herrajes**; menú visible solo para administradores; procedimiento en la [`guía de administración del catálogo`](./guia-administracion-catalogo-odoo.md)) y el configurador los mostrará al recargar o al expirar la caché de 5 s del BFF:
 
 - **Tipos de material:** Melamina (`melamine`), Melamina texturizada (`textured_melamine`), Contrachapado (`plywood`), MDF lacado (`mdf_lacquered`), Madera maciza (`solid_wood`).
 - **Colores:** Blanco (`white`, `#F2EFE8`), Roble natural (`oak`, `#B88A5A`), Grafito (`graphite`, `#5B5F66`), Gris perla (`grey`, `#C9C7C1`), Antracita (`antracite`, `#3A3D42`), Abedul (`birch`, `#D9B77C`), Roble macizo (`solid_oak`, `#9C6B3F`).
@@ -163,7 +165,7 @@ Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrado
 
 ![Paso 6 con el resumen del armario válido y el mensaje Todo correcto](./img/06-resumen.png)
 
-- **Ficha rápida:** arquetipo, medidas (ancho × fondo × alto izq./der.), interior (repisas y cajones), maletero y materiales seleccionados (principal, secundario y herraje).
+- **Ficha rápida:** arquetipo, medidas (ancho × fondo × alto izq./der.), interior (repisas, divisiones verticales por repisa y cajones), maletero y materiales seleccionados (principal, secundario y herraje).
 - **Estado por pasos:** lista los 6 pasos con su estado (**Correcto**, **Aviso** o **Error**) y el número de incidencias; los pasos 1–5 incluyen un botón **Ir al paso** para corregir directamente lo que corresponda.
 - **Mostrar cotas:** activa/desactiva las etiquetas de medidas sobre la escena 3D.
 - **Silueta humana de referencia:** muestra una figura de escala junto al mueble; la **estatura de referencia** se ajusta entre 100 y 230 cm (175 cm por defecto).
@@ -197,7 +199,7 @@ Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrado
 
 ## 10. Visor 3D, cotas y escala humana
 
-- **Geometría:** los arquetipos activos del catálogo (en la semilla, armario bajo escalera y banco/mueble bajo) se generan de forma determinista a partir del estado JSON; la cubierta inclinada, el maletero, las repisas y los frentes de cajón se reconstruyen al instante.
+- **Geometría:** los arquetipos activos del catálogo (en la semilla, armario bajo escalera y banco/mueble bajo) se generan de forma determinista a partir del estado JSON; la cubierta inclinada, el maletero, las repisas, las divisiones verticales por repisa y los frentes de cajón se reconstruyen al instante.
 - **Materiales PBR:** color, rugosidad, metalicidad y textura (si existe) se toman del material seleccionado en el catálogo de Odoo. Los colores de acento, suelo, líneas de cota y etiquetas proceden del tema de Odoo aplicado como variables CSS y se regeneran al cambiar la versión del tema.
 - **Cotas 3D:** etiquetas de ancho, fondo y alturas sobre el mueble (activables en Resumen o Experto). En la captura del paso 2 se ven `Ancho 180 cm`, `Fondo 50 cm`, `Alto 190 cm` y `Alto 110 cm`.
 - **Cajones:** el deslizador **Abrir cajones (vista)** anima la apertura para revisar el interior; en la captura del paso 4 están al 100 %.
@@ -211,13 +213,13 @@ Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrado
 El configurador del cliente **no muestra el despiece, las piezas, los tableros ni los cortes**. El motor determinista de `src/core` sigue calculando internamente el BOM y el plan de corte para:
 
 - calcular costes (tableros, canto, herrajes), peso y el snapshot de fabricación que viaja al BFF/Odoo;
-- generar el **documento histórico de despiece** (`infiniti.despiece.document`) con snapshot JSON, hash, imagen de referencia y PDF en Odoo;
+- generar el **documento histórico de despiece** (`infiniti.despiece.document`) con snapshot JSON, hash, imagen de referencia y PDF en Odoo, incluidas las piezas `División vertical repisa i - j` cuando están configuradas;
 - alimentar la orden de fabricación, las operaciones por centro y el consumo de materiales.
 
 El fabricante consulta el despiece desde Odoo:
 
 - **Configurador → Despieces históricos** o **Fabricación → Operaciones → Despieces históricos**;
-- botón **Despiece** en la orden de fabricación (PDF con piezas, componentes, tableros y referencia visual);
+- botón **Despiece** en la orden de fabricación (PDF con piezas, componentes —incluidas las divisiones verticales—, tableros y referencia visual);
 - componentes y operaciones en la ficha de la orden de fabricación.
 
 El script de capturas verifica que el inspector del cliente no contiene `Despiece y cortes`, `Componentes y cantos` ni el visor de corte. El diseño del despiece (guillotina 2D, kerf, veta, variantes/lotes de tablero y retazos) se documenta en [`docs/02-domain-rules.md`](../../02-domain-rules.md) y [`docs/guias/guia-fabricacion-odoo.md`](./guia-fabricacion-odoo.md).
@@ -291,7 +293,7 @@ Configuración lista para pegar en **Importar JSON**:
     "heightRightCm": 110
   },
   "topCompartment": { "enabled": true, "heightCm": 35 },
-  "interior": { "shelvesCount": 3, "drawersCount": 2, "drawerGapMm": 4 },
+  "interior": { "shelvesCount": 3, "verticalDivisionsPerShelf": 1, "drawersCount": 2, "drawerGapMm": 4 },
   "materials": {
     "primaryId": "mel-white-18",
     "secondaryId": "mel-oak-18",
@@ -346,7 +348,7 @@ Configuración lista para pegar en **Importar JSON**:
     "heightRightCm": 45
   },
   "topCompartment": { "enabled": false, "heightCm": 35 },
-  "interior": { "shelvesCount": 1, "drawersCount": 1, "drawerGapMm": 4 },
+  "interior": { "shelvesCount": 1, "verticalDivisionsPerShelf": 1, "drawersCount": 1, "drawerGapMm": 4 },
   "materials": {
     "primaryId": "mel-graphite-18",
     "secondaryId": "mel-oak-18",
@@ -377,6 +379,7 @@ Configuración lista para pegar en **Importar JSON**:
 | Inclinación en bajo escalera | Alturas distintas | Aviso `SLOPE_NOT_SET` si son iguales (se muestra como mueble recto). |
 | Maletero superior | 15–80 cm si está activado | `TOP_COMPARTMENT_TOO_TALL` si deja menos de 80 mm de cuerpo útil. |
 | Repisas | 0–12 (entero) | Aviso `SHELVES_TOO_TIGHT` si no caben con holgura. |
+| Divisiones verticales por repisa | 0–6 (entero) | Error `OUT_OF_RANGE` fuera de límites; aviso `VERTICAL_DIVISIONS_TOO_TIGHT` si el compartimento queda < 80 mm. Sin repisas no se generan paneles. |
 | Cajones | 0–8 (entero) | `DRAWER_EXCEEDS_SLOPE` si la pila no cabe; `DRAWER_TOO_NARROW` si el frente mide menos de 50 mm; `DRAWER_TOO_SHORT` si el frente mide menos de 120 mm. |
 | Holgura entre frentes | 3–20 mm | Error `OUT_OF_RANGE` fuera de 3–20 mm (el deslizador permite 0–20, pero la validación exige ≥ 3 mm). |
 | Abrir cajones (vista) | 0–100 % | Solo visual; deshabilitado si no hay cajones. |
@@ -401,7 +404,7 @@ npm run docs:screenshots
 - El script `scripts/capturas-instructivo.mjs` usa `playwright-core` con **Microsoft Edge, Google Chrome o Chromium** instalado en el sistema (no descarga navegadores). Si el navegador está en una ruta no estándar, define `PLAYWRIGHT_CHROMIUM_EXECUTABLE`; si el stack no está en `http://localhost:8080`, define `INSTRUCTIVO_BASE_URL`.
 - Abre un contexto limpio (sin `localStorage` ni cookies previas), espera el `canvas` 3D y los estados reales del configurador, rellena los controles reales de los pasos 1–6 (incluidos tarjetas de arquetipo, límites dinámicos y selectores de material/herraje), cambia a modo Experto y unidades `mm`, comprueba que el despiece **no** se muestra al cliente, pulsa **Añadir al carrito** y verifica `/shop/cart` en Odoo.
 - También recorre el ejemplo `custom_bench` y toma capturas móviles a `390 × 844`; las de escritorio son `1440 × 900`.
-- **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes (última verificación: catálogo `odoo-20261224231409068966`, pedido `S00022`, fee de fabricación incluido). No se usan credenciales, tokens ni datos personales en las capturas.
+- **Datos reales:** cada ejecución añade una línea a un pedido borrador nuevo de Odoo (como un visitante anónimo) y usa el catálogo, moneda, impuesto y tema vigentes (última verificación: catálogo `odoo-20261224233218314187`, pedido `S00025`, fee de fabricación y divisiones verticales incluidos). No se usan credenciales, tokens ni datos personales en las capturas.
 - El script falla con código de salida ≠ 0 si algún ejemplo no es válido, si el despiece aparece en el inspector del cliente, si falla `/shop/cart` o si aparece algún error de consola/JavaScript.
 - Las capturas reflejan el asistente mejorado: estado por pasos, tarjetas de arquetipo con dimensiones recomendadas, botón **Cargar valores recomendados**, límites dinámicos, filtro de materiales y resumen con materiales y accesos **Ir al paso**.
 - Las 8 capturas de la guía de administración del catálogo (`docs/guias/img/odoo/`) se regeneran aparte con `npm run docs:screenshots:odoo` (solo lectura en Odoo, requiere administrador; ver [`guia-administracion-catalogo-odoo.md`](./guia-administracion-catalogo-odoo.md#10-regenerar-las-capturas-de-esta-guía)).
@@ -413,7 +416,7 @@ Capturas generadas:
 | `01-arquetipo.png` | Vista inicial y paso 1 (Arquetipo). |
 | `02-dimensiones.png` | Paso 2 con las medidas del armario bajo escalera. |
 | `03-maletero.png` | Paso 3 con maletero de 35 cm. |
-| `04-interior.png` | Paso 4 con 3 repisas, 2 cajones y apertura al 100 %. |
+| `04-interior.png` | Paso 4 con 3 repisas, divisiones verticales por repisa, 2 cajones y apertura al 100 %. |
 | `05-materiales.png` | Paso 5 con tableros y herraje seleccionados. |
 | `05b-materiales-herraje.png` | Paso 5 desplazado al herraje de cajón premium y su nota. |
 | `06-resumen.png` | Paso 6 con comprobaciones correctas. |

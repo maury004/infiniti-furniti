@@ -2,7 +2,7 @@
 
 - **Versión del documento:** 1.0 (2026-12-24)
 - **Aplicación:** configurador paramétrico 3D de muebles a medida + carrito e integración de fabricación con Odoo 19 Community (el despiece es interno del fabricante; no visible al cliente).
-- **Estado:** FIX-001 a FIX-021 implementados y verificados en Docker + Odoo 19 real (2026-12-24); costos con fee de fabricación y sitio web Odoo con enlaces a configuradores incluidos.
+- **Estado:** FIX-001 a FIX-023 implementados y verificados en Docker + Odoo 19 real (2026-12-24); costos con fee de fabricación, sitio web Odoo con enlaces a configuradores, guardado visual de arquetipos y divisiones verticales por repisa incluidos.
 - **Documentación relacionada:** [`README.md`](../README.md), [`docs/03-architecture.md`](./03-architecture.md), [`docs/06-decision-arquitectura-odoo.md`](./06-decision-arquitectura-odoo.md), [`docs/09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md), [`docs/07-despliegue-docker.md`](./07-despliegue-docker.md), [`docs/08-next-steps.md`](./08-next-steps.md), [`docs/10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md) y [`docs/11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md).
 
 ---
@@ -104,14 +104,14 @@ Navegador
 ### 4.1 Esquema del configurador (`src/core/schema.ts`)
 
 - `Catalog`: `version`, `currency`, `product`, `materials[]`, `materialTypes[]`, `colors[]`, `archetypes[]`, `hardware[]`, `edgeBands[]`, `pricing`, `offcuts[]`.
-- `ConfiguratorState` (`schemaVersion: "2.0.0"`): `archetype`, `units` (`cm`/`mm`), `dimensions` (ancho, fondo, alto izquierdo/derecho), `topCompartment`, `interior` (repisas, cajones, holgura), `materials` (principal, secundario, herraje), `viewport`.
+- `ConfiguratorState` (`schemaVersion: "2.0.0"`): `archetype`, `units` (`cm`/`mm`), `dimensions` (ancho, fondo, alto izquierdo/derecho), `topCompartment`, `interior` (`shelvesCount`, `verticalDivisionsPerShelf`, `drawersCount`, `drawerGapMm`), `materials` (principal, secundario, herraje), `viewport`.
 - `MaterialSpec`: tipo/etiqueta, color PBR, espesor, precio/m², densidad, PBR (`roughness`, `metalness`, `textureUrl`), `boardSizes[]`, canto por defecto. `MaterialTypeSpec` añade `operationDurationMinutes` y `costPerHourCents` opcionales.
-- `ArchetypeSpec`: geometría (`sloped_cabinet`/`flat_bench`), defaults y límites dinámicos, restricciones de tipos/colores, recomendados, `referenceImageDataUrl` opcional y `fabricationFeeFixedCents` opcional.
+- `ArchetypeSpec`: geometría (`sloped_cabinet`/`flat_bench`), defaults y límites dinámicos (incluidos `verticalDivisionsPerShelf`, `minVerticalDivisionsPerShelf` y `maxVerticalDivisionsPerShelf`), restricciones de tipos/colores, recomendados, `referenceImageDataUrl` opcional y `fabricationFeeFixedCents` opcional.
 - `PricingConfig`: margen, canto global, tablero/kerf/retazo y `assemblyDurationMinutes`/`assemblyCostPerHourCents` + `finishingDurationMinutes`/`finishingCostPerHourCents` opcionales (FIX-020).
 
 ### 4.2 Cortes y BOM (`src/core/bom.ts`, `src/core/nesting.ts`)
 
-- `solveGeometry(state, catalog)` calcula paneles/piezas, herrajes, cotas y colisiones.
+- `solveGeometry(state, catalog)` calcula paneles/piezas, herrajes, cotas y colisiones; incluye paneles `vertical_divider` por cada repisa y división vertical configurada (material principal, vano sobre la repisa hasta la siguiente o el techo, repartidos en el ancho interior, canto frontal) que alimentan BOM, corte, componentes, peso y costos (FIX-023).
 - `buildBom(model, catalog, state)` calcula piezas, precio material/canto/herraje, **fee de fabricación** (operaciones por tipo de material + ensamblaje + acabados si hay canto + fee fijo del arquetipo), margen, peso y totales (centavos); expone también `fabricationOperations[]` con minutos, tarifa/hora y coste por operación (FIX-020).
 - `optimizeFurnitureCuts` / `optimizeCutList` optimizan corte guillotina 2D con kerf, veta, retazos, variantes de tablero por material y búsqueda local determinista con semilla fija.
 - Regla: las piezas no colocadas se devuelven en `unplaced`; el BFF rechaza el carrito si el snapshot de fabricación queda con piezas sin colocar.
@@ -120,7 +120,7 @@ Navegador
 
 `buildManufacturingSnapshot(state, catalog)` devuelve un JSON determinista con:
 
-- `schemaVersion: "1.0.0"`, `catalogVersion`, `displayName`, `archetype`, `archetypeLabel`, `units`, `dimensions`, `interior`.
+- `schemaVersion: "1.0.0"`, `catalogVersion`, `displayName`, `archetype`, `archetypeLabel`, `units`, `dimensions`, `interior` (incluye `verticalDivisionsPerShelf`).
 - `materials[]` (código, etiqueta, tipo, color PBR, espesor, tablero) y `materialTypeIds[]`.
 - `pieces[]`: pieza, material, dimensiones, espesor, veta, bordes y longitud de canto; `edgeBandId` resuelto.
 - `cutPlan`: `summary` + `sheets[]` con tableros, ubicaciones, retazos sobrantes y aprovechamiento.
@@ -136,6 +136,8 @@ Navegador
 - **Arquetipo (FIX-018):** `infiniti.archetype.reference_image` (`fields.Image`, máx. 960×720) se sube en el formulario visual **Configurador → Arquetipos**; `/infiniti/api/v1/catalog` lo expone como `referenceImageDataUrl` (data URL base64, MIME detectado con Pillow) y la tarjeta del arquetipo en el cliente muestra la imagen (`choice-card__image`) o el icono si no hay imagen. El campo es opcional y compatible con catálogos antiguos (Zod lo valida si está presente).
 - **Despiece oculto al cliente (FIX-019):** el inspector del configurador no renderiza `CutPlan2D` ni la tabla de componentes; solo precio, peso, cajones y desglose comercial agregado (incluye filas **Fee de fabricación** y **Costo total**, sin operaciones por centro). El BFF/`src/core` siguen calculando BOM/corte/snapshot para costos y fabricación, y el fabricante consulta el despiece y el PDF de costos en Odoo.
 - **Costos con fee de fabricación (FIX-020):** `bom.ts`/`manufacturing.ts` calculan y congelan el fee por operaciones y fee fijo; `/infiniti/api/v1/catalog` expone tarifas/hora y duraciones; el PDF histórico incluye **Costos de fabricación (uso interno)**. Detalle en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md).
+- **Guardado visual de arquetipos (FIX-022):** el formulario de arquetipo incluye **Guardar arquetipo** (`special="save"`) y **Guardar y abrir configurador visual** (guarda el registro pendiente y abre `/configurador/?arquetipo=<code>`); la acción exige código antes de abrir.
+- **Divisiones verticales por repisa (FIX-023):** `interior.verticalDivisionsPerShelf` (default 1; límites 0–6 del arquetipo) en el paso 4 **Interior**; cada división es una pieza `vertical_divider` en geometría, despiece, snapshot, PDF y componentes. Validación `VERTICAL_DIVISIONS_TOO_TIGHT` si el compartimento queda <80 mm; sin repisas no se generan divisiones.
 
 ### 4.3.2 Captura y contrato de la imagen de referencia del mueble
 
@@ -151,7 +153,7 @@ Navegador
 | `infiniti.material` | Nombre, código único, tipo normalizado, color normalizado, espesor, precio/m², densidad, PBR, tablero, canto por defecto; extendido en fabricación con `product_id`. |
 | `infiniti.material.type` | Tipo normalizado (código único, nombre, secuencia, descripción, activo); extendido con centro de trabajo, operación, duración y tarifa/hora efectiva vía centro (`costs_hour`). |
 | `infiniti.material.color` | Color normalizado con `color_hex` `#RRGGBB` validado y propagación PBR. |
-| `infiniti.archetype` | Arquetipo con geometría, defaults, límites, restricciones de catálogo, recomendados, `reference_image` (imagen de referencia opcional 960×720, FIX-018), `fabrication_fee_fixed` (fee fijo de fabricación, FIX-020) y acción **Abrir en configurador visual** (`/configurador/?arquetipo=<code>`); en web sus tarjetas enlazan al configurador (FIX-021). |
+| `infiniti.archetype` | Arquetipo con geometría, defaults, límites, restricciones de catálogo, recomendados, `reference_image` (960×720, FIX-018), `fabrication_fee_fixed` (FIX-020), `default/min/max_vertical_divisions_per_shelf` (FIX-023), acción **Guardar y abrir configurador visual** (`/configurador/?arquetipo=<code>`) y guardado explícito (FIX-022); en web sus tarjetas enlazan al configurador (FIX-021). |
 | `infiniti.board.size` | Variantes/lotes de tablero por material (dimensiones, lote, coste). |
 | `infiniti.edgeband` | Cantos (color, espesor, precio/m); extendido con `product_id`. |
 | `infiniti.hardware` | Herrajes (precio, peso); extendido con `product_id`. |
@@ -179,7 +181,7 @@ Navegador
 
 ### 4.6 Datos semilla
 
-- **Catálogo:** 7 materiales, 5 tipos de material, 7 colores, 2 arquetipos, 15 variantes/lotes de tablero, 3 cantos, 2 herrajes, producto configurable `INFINITI-CUSTOM-FURNITURE`.
+- **Catálogo:** 7 materiales, 5 tipos de material, 7 colores, 2 arquetipos semilla (en la base local convive además `org_001` de prueba), 15 variantes/lotes de tablero, 3 cantos, 2 herrajes, producto configurable `INFINITI-CUSTOM-FURNITURE`; arquetipos semilla con fee fijo 10 USD y divisiones verticales por repisa por defecto 1 (límites 0–6).
 - **Fabricación:** 6 centros de trabajo (`WC-MELAMINA`, `WC-MDF`, `WC-MADERA`, `WC-METAL`, `WC-ENSAMBLAJE`, `WC-ACABADOS`), mapeo inicial de los 5 tipos de material, ruta MTO activa, plantilla **Mueble configurado (fabricación)** y atributo **Configuración**.
 - **Productos de inventario:** `INF-MAT-<CÓDIGO>` (m²), `INF-EDGE-<CÓDIGO>` (m), `INF-HW-<CÓDIGO>` (ud), con `standard_price` inicial tomado del catálogo.
 - **Tarifas y fee (FIX-020):** fee fijo semilla 10 USD en ambos arquetipos; centros `WC-MELAMINA` 12, `WC-MDF` 14, `WC-MADERA` 16, `WC-METAL` 18, `WC-ENSAMBLAJE` 15 y `WC-ACABADOS` 13 USD/h; duraciones 30/30/40/35/45 min por tipo + ensamblaje 45 y acabados 30 (configurables en Odoo).
@@ -195,7 +197,7 @@ Navegador
 | --- | --- | --- |
 | `GET /api/health` | Liveness | `{ ok: true }` |
 | `GET /api/v1/theme` | Tema del Website activo de Odoo (colores/fuentes) validado con Zod, cacheado TTL y con fallback `DEFAULT_THEME` | `{ version, colors, fonts }` |
-| `GET /api/v1/catalog` | Snapshot validado del catálogo de Odoo | `Catalog` (`version`, `currency`, `product`, `materials[]`, `materialTypes[]` con duración/tarifa/hora, `colors[]`, `archetypes[]` con `referenceImageDataUrl` y `fabricationFeeFixedCents` opcionales, `hardware[]`, `edgeBands[]`, `pricing` con tarifas de ensamblaje/acabados, `offcuts[]`) |
+| `GET /api/v1/catalog` | Snapshot validado del catálogo de Odoo | `Catalog` (`version`, `currency`, `product`, `materials[]`, `materialTypes[]` con duración/tarifa/hora, `colors[]`, `archetypes[]` con `referenceImageDataUrl`, `fabricationFeeFixedCents` y defaults/límites de `verticalDivisionsPerShelf` opcionales, `hardware[]`, `edgeBands[]`, `pricing` con tarifas de ensamblaje/acabados, `offcuts[]`) |
 | `POST /api/v1/cart` | Valida con Zod + `src/core`, recalcula precio/peso/BOM/corte con fee de fabricación, construye el snapshot de fabricación y valida `referenceImage` opcional; exige `Idempotency-Key`, comprueba `Origin`, reenvía cookie/host/proto | `{ cartUrl, orderId, orderName, lineId, configurationId, totals }` (totales con fee/costo/margen) |
 
 - Cabeceras del carrito: `Content-Type: application/json`, `Origin` permitido, `Idempotency-Key` (8–128; se convierte en `config_uuid`).
@@ -218,7 +220,7 @@ Navegador
 ### 6.1 Configuración y carrito
 
 1. La SPA carga `/api/v1/catalog` y `/api/v1/theme`; si la URL trae `?arquetipo=<code>` o `?archetype=<code>` (enlaces desde la web/arquetipos), preselecciona el arquetipo activo con sus valores recomendados y limpia el parámetro. La barra superior enlaza Inicio (`/`), Muebles a medida (`/muebles-a-medida`) y Tienda (`/shop`).
-2. El usuario configura en wizard de 6 pasos o modo experto; `src/core/` valida límites del arquetipo, materiales permitidos y calcula geometría, BOM, fee de fabricación, coste/peso y plan de corte.
+2. El usuario configura en wizard de 6 pasos o modo experto; `src/core/` valida límites del arquetipo, materiales permitidos y calcula geometría (repisas y divisiones verticales por repisa), BOM, fee de fabricación, coste/peso y plan de corte.
 3. **Añadir al carrito** genera/reutiliza `Idempotency-Key`, captura la imagen de referencia del mueble (3D o fallback 2D) y llama `POST /api/v1/cart`.
 4. El BFF valida, recalcula con fee y construye `manufacturingSnapshot`; Odoo verifica el hash SHA-256, valida/almacena la imagen de referencia, crea/reutiliza la variante configurada + BOM y genera el documento histórico con PDF (imagen de referencia + desglose interno de costos).
 5. La línea del pedido usa la variante configurada; el precio sin impuestos (con fee de fabricación) lo fija el BFF y Odoo aplica impuestos/moneda.
@@ -228,7 +230,7 @@ Navegador
 - **Páginas:** `/` (Inicio), `/fabrica`, `/muebles-a-medida`, `/guias`, `/contacto`, `/contacto-gracias`, `/privacidad`, `/terminos`, `/envios-devoluciones` y `/garantia`; menú **Inicio · Fábrica · Muebles a medida · Tienda · Guías · Contacto · Configurar mi mueble** y pie de página propio con enlaces legales.
 - **Tienda:** 4 categorías y 8 productos publicados (`/shop`), con ficha HTML, especificaciones, SEO, imagen generada, precio de ejemplo y stock inicial de 25 ud (editable por el negocio).
 - **Enlaces en productos:** cada ficha incluye el bloque **¿Necesitas un mueble a medida?** con enlaces a `/configurador/`, `/muebles-a-medida`, `/shop` y a los configuradores por arquetipo (`/configurador/?arquetipo=under_stairs_cabinet`, `/configurador/?arquetipo=custom_bench` y los arquetipos activos que publique Odoo).
-- **Enlaces en arquetipos:** las tarjetas de `/muebles-a-medida` y la portada enlazan al configurador visual con el arquetipo preseleccionado; en Odoo, la lista y el formulario de `infiniti.archetype` ofrecen **Abrir en configurador visual** con el mismo deep link.
+- **Enlaces en arquetipos:** las tarjetas de `/muebles-a-medida` y la portada enlazan al configurador visual con el arquetipo preseleccionado; en Odoo, la lista y el formulario de `infiniti.archetype` ofrecen **Guardar y abrir configurador visual** (y **Guardar arquetipo**) con el mismo deep link.
 - **Capturas:** 6 capturas reales en `docs/guias/img/web/` regenerables con `npm run docs:screenshots:web` (ver [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md)).
 
 ### 6.2 Venta → orden de fabricación
@@ -320,7 +322,7 @@ docker compose up -d odoo
 
 - `post_init_hook` de `infiniti_manufacturing` es idempotente: crea productos de inventario, centros, mapeo, rutas y plantilla sin pisar ediciones.
 - El comando de arranque de `docker-compose.yml` instala en base nueva `website_sale,infiniti_configurator,infiniti_manufacturing`.
-- Migraciones del addon base: `19.0.1.1.0`, `19.0.1.2.0`, `19.0.1.4.0`, `19.0.1.5.0`, `19.0.1.7.0` (fee fijo + contenido web); versión actual `infiniti_configurator` `1.7.0` e `infiniti_manufacturing` `1.1.0` (`19.0.1.1.0`, tarifas/hora de centros).
+- Migraciones del addon base: `19.0.1.1.0`, `19.0.1.2.0`, `19.0.1.4.0`, `19.0.1.5.0`, `19.0.1.7.0` y `19.0.1.8.0` (divisiones verticales); versión actual `infiniti_configurator` `1.8.0` e `infiniti_manufacturing` `1.1.0` (`19.0.1.1.0`, tarifas/hora de centros).
 
 ### 8.4 Documentación reproducible (capturas)
 
@@ -331,7 +333,7 @@ npm run docs:screenshots:fabricacion  # 9 PNG de guía de fabricación (crea ped
 npm run docs:screenshots:web          # 6 PNG del sitio web Odoo (solo lectura; verifica enlaces y deep links)
 ```
 
-Requieren Edge/Chrome/Chromium del sistema (`PLAYWRIGHT_CHROMIUM_EXECUTABLE` opcional), stack Docker activo y credenciales admin (`ODOO_ADMIN_LOGIN`/`ODOO_ADMIN_PASSWORD`, por defecto `admin`/`admin`). `docs:screenshots:fabricacion` crea datos de prueba en la base de integración desde la UI real (última ejecución verificada: `S00023`, configuración `25`, `WH/MO/00009` finalizada al 100 %, 3 operaciones, 5 retazos, imagen `source=scene` hash `291b2c67…` adjunto `939`, PDF 71 KB con desglose de costos).
+Requieren Edge/Chrome/Chromium del sistema (`PLAYWRIGHT_CHROMIUM_EXECUTABLE` opcional), stack Docker activo y credenciales admin (`ODOO_ADMIN_LOGIN`/`ODOO_ADMIN_PASSWORD`, por defecto `admin`/`admin`). `docs:screenshots:fabricacion` crea datos de prueba en la base de integración desde la UI real (última ejecución verificada: `S00026`, configuración `27`, `WH/MO/00010` finalizada al 100 %, 3 operaciones, 10 piezas con 2 divisiones verticales, 5 retazos, imagen `source=scene` hash `47170bf6…` adjunto `946`, PDF 72,5 KB con desglose de costos).
 
 ---
 
@@ -340,17 +342,19 @@ Requieren Edge/Chrome/Chromium del sistema (`PLAYWRIGHT_CHROMIUM_EXECUTABLE` opc
 ### 9.1 Automatizadas
 
 - `npm run typecheck`: TypeScript estricto en cliente, core, BFF y scripts.
-- `npm test`: **101/101** pruebas en 8 archivos: 83 core (schema/catálogo/validación/geometría/wizard/BOM con fee/nesting/tema/fabricación con costos) + 18 BFF (catálogo con imagen de arquetipo, tema, carrito, snapshot, fee configurable en precio/snapshot, reenvío/validación de imagen de referencia, errores, caché).
+- `npm test`: **106/106** pruebas en 8 archivos: 88 core (schema/catálogo/validación/geometría con divisiones verticales/wizard/BOM con fee/nesting/tema/fabricación con costos y divisiones) + 18 BFF (catálogo con imagen de arquetipo, tema, carrito, snapshot, fee configurable en precio/snapshot, reenvío/validación de imagen de referencia, errores, caché).
 - `npm run build`: compilación de la SPA (Vite).
 - `npm run server:build`: bundle ESM autocontenido del BFF.
 - Validación en vivo contra Odoo 19 real mediante RPC/HTTP y E2E de capturas de fabricación.
 
 ### 9.2 Evidencia de integración real
 
-- Base de integración con catálogo `odoo-20261224231409068966` (7 materiales, 5 tipos con duración/tarifa, 7 colores, 2 arquetipos con fee fijo 1000 ¢, 15 variantes de tablero, 3 cantos, 2 herrajes, 4 categorías y 8 productos web publicados).
-- Pedidos de prueba `S00001`–`S00023`; flujo de fabricación `S00008`–`S00023` con `WH/MO/00001`–`WH/MO/00009`; última ejecución `docs:screenshots:fabricacion`: `S00023` → configuración `25` → `WH/MO/00009` finalizada al 100 %, 3 operaciones, empleado demo asignado, consumos de BOM, stock terminado y 5 retazos; PDF histórico (71 KB) con bloque de costos internos y bloqueo de inmutabilidad verificados; imagen de referencia `source=scene` (`image/jpeg`, hash `291b2c67…`) adjunta a la MO (`Referencia - WH/MO/00009.jpg`, adjunto `939`) y embebida en el PDF. `totals_json` y `snapshot_json` registran `fabricationOperationsCents=2375`, `fabricationFeeFixedCents=1000`, `fabricationFeeCents=3375`, `costTotalCents=25383`, `marginCents=7615` y `totalCents=32998` (operaciones: melamina 600, ensamblaje 1125, acabados 650). Instructivo regenerado con pedido `S00022` y 14 capturas sin despiece visible; capturas de administración regeneradas (8 PNG) con botón **Abrir en configurador visual** y fee fijo.
-- **FIX-020 (2026-12-24):** configurador real muestra **329,98 USD** (ejemplo A, por defecto) y **217,23 USD** con deep link `?arquetipo=custom_bench` (ejemplo C), con desglose de fee/costo total/margen y sin despiece; `06-resumen.png` muestra **500,80 USD** (ejemplo B); tests **101/101**.
+- Base de integración con catálogo `odoo-20261224233218314187` (7 materiales, 5 tipos con duración/tarifa, 7 colores, 2 arquetipos semilla + `org_001` con fee fijo 1000 ¢ y divisiones verticales por defecto 1 / límites 0–6, 15 variantes de tablero, 3 cantos, 2 herrajes, 4 categorías y 8 productos web publicados).
+- Pedidos de prueba `S00001`–`S00026`; flujo de fabricación `S00008`–`S00026` con `WH/MO/00001`–`WH/MO/00010`; última ejecución `docs:screenshots:fabricacion`: `S00026` → configuración `27` → `WH/MO/00010` finalizada al 100 %, 3 operaciones, empleado demo asignado, consumos de BOM, stock terminado y 5 retazos; PDF histórico (72,5 KB) con bloque de costos internos y bloqueo de inmutabilidad verificados; imagen de referencia `source=scene` (`image/jpeg`, hash `47170bf6…`) adjunta a la MO (`Referencia - WH/MO/00010.jpg`, adjunto `946`) y embebida en el PDF. `totals_json` y `snapshot_json` registran `fabricationOperationsCents=2375`, `fabricationFeeFixedCents=1000`, `fabricationFeeCents=3375`, `costTotalCents=26277`, `marginCents=7883` y `totalCents=34160` (operaciones: melamina 600, ensamblaje 1125, acabados 650), 10 piezas (2 divisiones verticales) y componentes actualizados. Instructivo regenerado con pedido `S00025` (configuración 26, **510,69 USD**) y 14 capturas sin despiece visible; capturas de administración regeneradas (8 PNG) con botón **Guardar arquetipo**, **Guardar y abrir configurador visual**, fee fijo y divisiones verticales.
+- **FIX-020 (2026-12-24):** configurador real muestra **341,60 USD** (ejemplo A, por defecto) y **221,62 USD** con deep link `?arquetipo=custom_bench` (ejemplo C), con desglose de fee/costo total/margen y sin despiece; `06-resumen.png` muestra **510,69 USD** (ejemplo B); tests **106/106**.
 - **FIX-021 (2026-12-24):** páginas, tienda, menú y enlaces verificados: **32 destinos internos, 0 fallos**; todas las páginas responden `200`; `?arquetipo=custom_bench` carga Banco / mueble bajo y limpia la URL con 0 errores de consola; 6 capturas reales en `docs/guias/img/web/` mediante `npm run docs:screenshots:web` (solo lectura).
+- **FIX-022 (2026-12-24):** alta de arquetipo temporal desde **Nuevo** con **Guardar arquetipo** (persistido) y con **Guardar y abrir configurador visual** (persistido y abierto `/configurador/?arquetipo=<code>`); sin errores de consola; registros temporales eliminados.
+- **FIX-023 (2026-12-24):** configuración por defecto con 2 divisiones verticales (10 piezas) y **341,60 USD**; snapshot de `S00026` con piezas `División vertical repisa 1 - 1` y `División vertical repisa 2 - 1`; componentes de material/canto actualizados; tests de geometría, validación, wizard y snapshot en verde.
 - Pruebas de permisos: operario denegado en `infiniti.material`, `infiniti.configuration`, `infiniti.settings`, `infiniti.material.type`; lectura permitida de workorders, empleados y despieces.
 - **FIX-018/019 (2026-12-24):** alta visual del arquetipo temporal `demo_imagen` con imagen PNG guardada y mostrada en la tarjeta del cliente (3 tarjetas, `choice-card__image` cargada, `naturalWidth > 0`), limpieza posterior; inspector del cliente sin `#cutplan-title`, sin `.cutplan` y sin textos `Despiece y cortes`/`Componentes y cantos`; `npm run docs:screenshots` regenerado (14 capturas del instructivo) y `npm run docs:screenshots:odoo` actualizado (8 capturas de catálogo).
 - Nota: la base local de integración acumula pedidos/MOs de prueba y no tiene stock inicial de materias primas, por lo que los consumos dejan stock negativo hasta recibir/ajustar inventario. Es esperado en pruebas.
@@ -395,8 +399,10 @@ Guías completas con todas las capturas:
 - **FIX-017:** **imagen de referencia del mueble a fabricar** — **Hecho** (2026-12-24). Captura 3D/fallback 2D en el configurador, validación y almacenamiento inmutable en documento/MO, PDF con imagen, botón **Referencia** en la MO, respaldo PNG de Odoo sin imagen y verificación real (ver [`docs/08-next-steps.md`](./08-next-steps.md#fix-017--imagen-de-referencia-del-mueble-a-fabricar)).
 - **FIX-018:** **imagen de referencia en el alta visual de arquetipos** — **Hecho** (2026-12-24). `infiniti.archetype.reference_image`, `referenceImageDataUrl` en catálogo y tarjeta del cliente; verificado con alta/guardado visual y limpieza.
 - **FIX-019:** **despiece exclusivo del fabricante** — **Hecho** (2026-12-24). Despiece oculto en el configurador del cliente; el cálculo interno, el snapshot, el PDF histórico y los componentes en Odoo siguen activos para costos y fabricación.
-- **FIX-020:** **flujo de estimación de costos con fee de fabricación** — **Hecho** (2026-12-24). Fee fijo por arquetipo + tarifas/hora de centros × duraciones, cálculo determinista en core/BFF/Odoo, snapshot/PDF con operaciones y ejemplos A–D en [`docs/10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md); pedido `S00023`/`WH/MO/00009` verificado.
+- **FIX-020:** **flujo de estimación de costos con fee de fabricación** — **Hecho** (2026-12-24). Fee fijo por arquetipo + tarifas/hora de centros × duraciones, cálculo determinista en core/BFF/Odoo, snapshot/PDF con operaciones y ejemplos A–D en [`docs/10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md); pedido `S00026`/`WH/MO/00010` verificado.
 - **FIX-021:** **sitio web Odoo y enlaces a configuradores** — **Hecho** (2026-12-24). Páginas, menú, 4 categorías, 8 productos publicados, enlaces en fichas de producto y arquetipos → `/configurador/?arquetipo=<code>`, botón en Odoo, barra superior del configurador y 6 capturas en `docs/guias/img/web/`; detalle en [`docs/11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md).
+- **FIX-022:** **guardar arquetipo desde la configuración visual** — **Hecho** (2026-12-24). Botones **Guardar arquetipo** (`special="save"`) y **Guardar y abrir configurador visual** en el formulario de `infiniti.archetype`; guarda el registro pendiente y abre `/configurador/?arquetipo=<code>`; validación de código y verificación real.
+- **FIX-023:** **divisiones verticales por repisa** — **Hecho** (2026-12-24). `interior.verticalDivisionsPerShelf` (default 1; límites por arquetipo 0–6), control en paso 4, paneles `vertical_divider` en geometría/despiece/componentes/PDF/peso/costos, migración `19.0.1.8.0` y pedido `S00026`/`WH/MO/00010` verificado.
 
 ---
 
@@ -412,7 +418,7 @@ Guías completas con todas las capturas:
 - **Portal cliente:** el documento histórico/PDF es interno de producción; no se publica en el portal del cliente.
 - **Dominio de costos (FIX-020):** el fee de fabricación (tarifas/hora de centros × duraciones + fee fijo del arquetipo) se suma antes del margen y se congela en el snapshot/PDF; la base de materiales usa el área neta de piezas del BOM y la valoración del consumo real de tableros/retazos queda como mejora futura. Las tarifas/fee de la semilla son configurables en Odoo y deben ajustarse a costes reales; el fee no se contabiliza como ingreso separado.
 - **Producción:** cambiar credenciales por defecto, activar TLS/HSTS, rate limit, backup de PostgreSQL/filestore y revisar logs.
-- **`docs/nextversions/`:** la especificación de la siguiente versión quedó versionada en `a4e0032`; el backlog FIX-001 a FIX-021 está completado y verificado el 2026-12-24 (contenido web y tarifas de ejemplo editables por el negocio).
+- **`docs/nextversions/`:** la especificación de la siguiente versión quedó versionada en `a4e0032`; el backlog FIX-001 a FIX-023 está completado y verificado el 2026-12-24 (contenido web y tarifas de ejemplo editables por el negocio).
 
 ---
 

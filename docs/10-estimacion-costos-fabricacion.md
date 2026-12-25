@@ -69,7 +69,7 @@ fee_fabricacion = fee_fijo_arquetipo
 
 | Dónde | Campo / dato | Uso |
 | --- | --- | --- |
-| `infiniti.archetype` | `fabrication_fee_fixed` | Fee fijo por arquetipo (opcional, moneda empresa). Semilla local: 10,00 USD; editable en **Configurador → Arquetipos → Fabricación**. |
+| `infiniti.archetype` | `fabrication_fee_fixed`; también `default/min/max_vertical_divisions_per_shelf` (FIX-023) | Fee fijo por arquetipo (opcional, moneda empresa). Semilla local: 10,00 USD; editable en **Configurador → Arquetipos → Fabricación**. Divisiones verticales por repisa: semilla 1, límites 0–6. |
 | `mrp.workcenter` | `costs_hour` | Tarifa por hora de cada centro; semilla local: `WC-MELAMINA` 12, `WC-MDF` 14, `WC-MADERA` 16, `WC-METAL` 18, `WC-ENSAMBLAJE` 15, `WC-ACABADOS` 13 USD/h. Editable en **Fabricación → Configuración → Centros de trabajo**. |
 | `infiniti.material.type` | `operation_duration_minutes`, `workcenter_id` | Duración y centro por tipo de material; semilla 30/35/40/45 min según tipo. |
 | `infiniti.settings` | `assembly_duration_minutes`, `finishing_duration_minutes` y centros | Duración de operaciones globales (45 y 30 min) y centros `WC-ENSAMBLAJE`/`WC-ACABADOS`. |
@@ -85,21 +85,22 @@ fee_fabricacion = fee_fijo_arquetipo
 - Tarifas de centro ilustrativas: Melamina **12 USD/h**, MDF lacado **14 USD/h**, Madera/contrachapado **16 USD/h**, Ensamblaje **15 USD/h**, Acabados **13 USD/h**.
 - Duraciones de operación: Melamina 30 min, MDF 35 min, Contrachapado/Madera 40 min, Ensamblaje 45 min, Acabados 30 min (si hay canto).
 - Fee fijo de arquetipo ilustrativo: **10,00 USD** por mueble.
+- **Divisiones verticales:** 1 división vertical por repisa (valor por defecto de la semilla), con 1 tablero vertical por vano sobre cada repisa; los importes de tableros, canto, peso y totales ya las incluyen (FIX-023).
 - Los costos de materiales mostrados corresponden al desglose actual por BOM (área de pieza), para comparar contra el precio vigente.
 
 | Caso | Arquetipo / configuración | Tableros | Canto | Herrajes | Fee centros | Fee fijo | Costo total | Margen 30 % | Precio sin imp. | Precio actual (sin fee) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **A** | `under_stairs_cabinet` 120×45×180/100, melamina blanca + roble, 2 repisas, 2 cajones, kit premium | 114,37 | 55,71 | 50,00 | 23,75 | 10,00 | **253,83** | 76,15 | **329,98** | 286,10 |
-| **B** | `under_stairs_cabinet` 180×50×190/110, maletero 35 cm, 3 repisas, 2 cajones, melamina blanca + roble, kit premium | 219,42 | 82,06 | 50,00 | 23,75 | 10,00 | **385,23** | 115,57 | **500,80** | 456,92 |
-| **C** | `custom_bench` 140×40×45, melamina grafito + roble, 1 repisa, 1 cajón, kit básico | 76,60 | 44,25 | 12,50 | 23,75 | 10,00 | **167,10** | 50,13 | **217,23** | 173,36 |
-| **D** | `custom_bench` 140×40×45, MDF lacado `lac-grey-19` + contrachapado `ply-birch-18`, 1 repisa, 1 cajón, kit básico | 114,38 | 36,26 | 12,50 | 36,59 | 10,00 | **209,73** | 62,92 | **272,65** | 212,08 |
+| **A** | `under_stairs_cabinet` 120×45×180/100, melamina blanca + roble, 2 repisas (1 div. c/u), 2 cajones, kit premium | 121,77 | 57,25 | 50,00 | 23,75 | 10,00 | **262,77** | 78,83 | **341,60** | 297,73 |
+| **B** | `under_stairs_cabinet` 180×50×190/110, maletero 35 cm, 3 repisas (1 div. c/u), 2 cajones, melamina blanca + roble, kit premium | 225,83 | 83,26 | 50,00 | 23,75 | 10,00 | **392,84** | 117,85 | **510,69** | 466,82 |
+| **C** | `custom_bench` 140×40×45, melamina grafito + roble, 1 repisa (1 div.), 1 cajón, kit básico | 79,21 | 45,02 | 12,50 | 23,75 | 10,00 | **170,48** | 51,14 | **221,62** | 177,75 |
+| **D** | `custom_bench` 140×40×45, MDF lacado `lac-grey-19` + contrachapado `ply-birch-18`, 1 repisa (1 div.), 1 cajón, kit básico | 118,50 | 36,77 | 12,50 | 36,59 | 10,00 | **214,36** | 64,31 | **278,67** | 218,10 |
 
 Desglose del fee de centros en el caso **D** (tiene dos tipos de material):
 
 - Corte MDF (35 min × 14 USD/h) = 8,17 USD; Corte contrachapado (40 min × 16 USD/h) = 10,67 USD; Ensamblaje (45 min × 15 USD/h) = 11,25 USD; Acabados (30 min × 13 USD/h) = 6,50 USD → **36,59 USD**.
 - Casos A/B/C (solo tipo melamina): 6,00 + 11,25 + 6,50 = **23,75 USD**.
 
-> **Lectura:** el fee de fabricación y su margen incrementan el precio sin impuestos en **43,88 USD** (A/B/C) o **60,57 USD** (D) respecto de la fórmula anterior sin fee. Los valores de tarifas y fee fijo son parámetros configurables en Odoo (semilla local); el negocio debe ajustar tarifas reales/hora y decidir si mantiene el fee fijo por arquetipo, por pedido o lo desactiva (`0`).
+> **Lectura:** el fee de fabricación y su margen incrementan el precio sin impuestos en **43,87 USD** (A/B/C) o **60,57 USD** (D) respecto de la fórmula anterior sin fee (con las divisiones verticales ya incluidas en ambos importes). Los valores de tarifas y fee fijo son parámetros configurables en Odoo (semilla local); el negocio debe ajustar tarifas reales/hora y decidir si mantiene el fee fijo por arquetipo, por pedido o lo desactiva (`0`).
 
 ## 6. Decisiones aplicadas en FIX-020
 
@@ -117,11 +118,12 @@ Desglose del fee de centros en el caso **D** (tiene dos tipos de material):
 - [x] El cliente solo ve el precio final y desglose comercial agregado, nunca piezas/cortes/operaciones internas.
 - [x] El fabricante dispone del desglose completo (materiales, operaciones por centro/tipo, fee, margen) en Odoo/MO/PDF.
 - [x] Existen ejemplos documentados y probados contra el catálogo semilla; tests core/BFF/Odoo y documentación actualizados.
+- [x] Las divisiones verticales por repisa (FIX-023) se incluyen en los costos, piezas y componentes de los ejemplos y de la fabricación.
 
 ## 8. Implementación y verificación (FIX-020, 2026-12-24)
 
 - **Core:** `MaterialTypeSpecSchema` añade `operationDurationMinutes`/`costPerHourCents`; `ArchetypeSpecSchema` añade `fabricationFeeFixedCents`; `PricingConfigSchema` añade duraciones/tarifas de ensamblaje y acabados. `bom.ts` calcula `fabricationOperationsCents`, `fabricationFeeFixedCents`, `fabricationFeeCents`, `costTotalCents` y `fabricationOperations[]`; `manufacturing.ts` congela `costs` con `operations[]` y moneda en el snapshot determinista.
-- **BFF/Odoo:** `controllers/api.py` serializa tarifas/duraciones desde los centros/tipos de material y ajustes; el precio autoritativo enviado al carrito ya incluye el fee. Odoo actualiza manifiesto `infiniti_configurator` **1.7.0** (migración `19.0.1.7.0` que completa el fee fijo semilla) e `infiniti_manufacturing` **1.1.0** (migración `19.0.1.1.0` que completa tarifas/hora de centros). El PDF histórico incluye el bloque **Costos de fabricación (uso interno)**.
-- **UI:** el inspector del cliente muestra las filas **Subtotal materiales**, **Fee de fabricación**, **Costo total**, **Margen** y **Total sin impuestos**, sin despiece ni detalle de operaciones.
-- **Tests:** `npm run typecheck`, `npm test` (**101/101**: nuevos tests de fee, operaciones multi-tipo y snapshot; test BFF de precio/snapshot con fee), `npm run build` y `npm run server:build` en verde.
-- **Evidencia real:** `GET /api/v1/catalog` devuelve `fabricationFeeFixedCents=1000` en ambos arquetipos, tarifas de tipos de material y `pricing.assemblyCostPerHourCents=1500`/`finishingCostPerHourCents=1300`; configurador por defecto muestra **329,98 USD** (ejemplo A) y el arquetipo banco con deep link `?arquetipo=custom_bench` muestra **217,23 USD** (ejemplo C). Pedido E2E `S00023` / configuración `25` / `WH/MO/00009` (finalizada) guarda `totals_json` y `snapshot_json` con `fabricationFeeCents=3375`, `costTotalCents=25383`, `marginCents=7615`, `totalCents=32998` y operaciones `[melamina 600, ensamblaje 1125, acabados 650]`; PDF histórico de 71 KB con el desglose. Capturas del instructivo y de administración regeneradas (`06-resumen.png` muestra **500,80 USD** del ejemplo B con fee).
+- **BFF/Odoo:** `controllers/api.py` serializa tarifas/duraciones desde los centros/tipos de material y ajustes, y los campos de divisiones verticales de arquetipos; el precio autoritativo enviado al carrito ya incluye el fee. Odoo actualiza manifiesto `infiniti_configurator` **1.8.0** (migraciones `19.0.1.7.0` y `19.0.1.8.0` para fee fijo, contenido web y divisiones verticales) e `infiniti_manufacturing` **1.1.0** (migración `19.0.1.1.0` que completa tarifas/hora de centros). El PDF histórico incluye el bloque **Costos de fabricación (uso interno)** y las piezas `División vertical repisa i - j` cuando aplican.
+- **UI:** el inspector del cliente muestra las filas **Subtotal materiales**, **Fee de fabricación**, **Costo total**, **Margen** y **Total sin impuestos**, sin despiece ni detalle de operaciones. El paso 4 permite configurar **Divisiones verticales por repisa**.
+- **Tests:** `npm run typecheck`, `npm test` (**106/106**: 88 core + 18 BFF; nuevos tests de fee, operaciones multi-tipo, snapshot, divisiones verticales y validaciones), `npm run build` y `npm run server:build` en verde.
+- **Evidencia real:** `GET /api/v1/catalog` devuelve `fabricationFeeFixedCents=1000` en los arquetipos semilla, tarifas de tipos de material, `pricing.assemblyCostPerHourCents=1500`/`finishingCostPerHourCents=1300` y `defaults.verticalDivisionsPerShelf=1` / límites `0–6`; configurador por defecto muestra **341,60 USD** (ejemplo A con 2 divisiones verticales) y el arquetipo banco con deep link `?arquetipo=custom_bench` muestra **221,62 USD** (ejemplo C con 1 división). Pedido E2E `S00026` / configuración `27` / `WH/MO/00010` (finalizada) guarda `totals_json` y `snapshot_json` con `fabricationFeeCents=3375`, `costTotalCents=26277`, `marginCents=7883`, `totalCents=34160`, operaciones `[melamina 600, ensamblaje 1125, acabados 650]`, 10 piezas (2 divisiones verticales) y PDF histórico de 72,5 KB con el desglose. Capturas del instructivo y de administración regeneradas (`06-resumen.png` muestra **510,69 USD** del ejemplo B con fee y 3 divisiones).
