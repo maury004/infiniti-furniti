@@ -120,7 +120,8 @@ async function main() {
       name: "02-muebles-a-medida.png",
       url: "/muebles-a-medida",
       expected: [
-        "Abrir en el configurador visual",
+        "Configurar este arquetipo",
+        "Ver producto en la tienda",
         "/configurador/?arquetipo=under_stairs_cabinet",
         "/configurador/?arquetipo=custom_bench",
       ],
@@ -175,6 +176,8 @@ async function main() {
         "Caja organizadora plegable 30×30 cm gris x1",
         "Corredera telescópica 45 cm para cajón (par)",
         "Tablero de melamina 18 mm",
+        "Armario bajo escalera a medida",
+        "Banco / mueble bajo a medida",
       ],
       "/shop"
     );
@@ -203,6 +206,43 @@ async function main() {
       "ficha de producto"
     );
     await shot(page, "06-producto-enlaces-configurador.png", log);
+
+    // Producto de arquetipo: la tienda lo muestra como producto configurable y
+    // reemplaza el carrito directo por el acceso al configurador con deep link.
+    await page.goto(`${BASE_URL}/shop`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    const archetypeProductHref = await page
+      .locator('a[href*="inf-arch-under-stairs-cabinet"]')
+      .first()
+      .getAttribute("href");
+    if (!archetypeProductHref) {
+      throw new Error("No se encontró en /shop el producto del arquetipo under_stairs_cabinet.");
+    }
+    await page.goto(`${BASE_URL}${archetypeProductHref}`, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    await page.waitForTimeout(600);
+    await checkLinks(
+      page,
+      [
+        "Configura tu",
+        "Armario bajo escalera",
+        "Configurar este arquetipo",
+        "/configurador/?arquetipo=under_stairs_cabinet",
+        "Producto configurable",
+      ],
+      "producto de arquetipo"
+    );
+    const addWrapDisplay = await page
+      .locator("#add_to_cart_wrap")
+      .evaluate((element) => getComputedStyle(element).display)
+      .catch(() => "missing");
+    if (addWrapDisplay !== "none" && addWrapDisplay !== "missing") {
+      throw new Error(
+        `El carrito directo debe ocultarse en el producto de arquetipo (display=${addWrapDisplay}).`
+      );
+    }
+    await shot(page, "07-producto-arquetipo.png", log);
 
     if (errors.length > 0) {
       throw new Error(`Errores de JavaScript durante las capturas:\n${errors.join("\n")}`);

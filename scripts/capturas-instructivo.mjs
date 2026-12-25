@@ -361,6 +361,9 @@ async function captureUnderStairsFlow(browser, catalog, labels, log, errors) {
   await scrollControlsToTop(page);
   await settle(page, 400);
   await screenshot(page, "05-materiales.png", { log });
+  await page.locator(".back-panel-fieldset").scrollIntoViewIfNeeded();
+  await settle(page, 350);
+  await screenshot(page, "05c-respaldo.png", { log });
   await scrollControlsToBottom(page);
   await settle(page, 300);
   await screenshot(page, "05b-materiales-herraje.png", { log });

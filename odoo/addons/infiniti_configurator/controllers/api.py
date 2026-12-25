@@ -267,14 +267,18 @@ class InfinitiConfiguratorController(http.Controller):
         top_compartment = config.get("topCompartment") or {}
         interior = config.get("interior") or {}
         materials = config.get("materials") or {}
-        if not all(isinstance(item, dict) for item in (dimensions, top_compartment, interior, materials)):
+        back_panel = config.get("backPanel") or {}
+        if not all(
+            isinstance(item, dict)
+            for item in (dimensions, top_compartment, interior, materials, back_panel)
+        ):
             raise ValidationError("La configuración del arquetipo está incompleta.")
 
         Material = env["infiniti.material"].sudo().with_context(active_test=False)
         Hardware = env["infiniti.hardware"].sudo().with_context(active_test=False)
 
-        def resolve(records, key, label):
-            code_value = materials.get(key)
+        def resolve(records, key, label, container=materials):
+            code_value = container.get(key)
             if not isinstance(code_value, str) or not code_value.strip():
                 raise ValidationError("Falta el %s del arquetipo." % label)
             record = records.search([("code", "=", code_value.strip())], limit=1)
@@ -303,10 +307,21 @@ class InfinitiConfiguratorController(http.Controller):
             "default_drawer_gap_mm": _number_value(
                 interior, "drawerGapMm", "holgura de cajones recomendada", 0
             ),
+            "back_panel_required": bool(back_panel.get("enabled")),
+            "default_back_panel_thickness_mode": (
+                "same" if back_panel.get("thicknessMode") == "same" else "custom"
+            ),
+            "default_back_panel_thickness_mm": _number_value(
+                back_panel, "thicknessMm", "espesor de respaldo recomendado", 0.5
+            ),
             "default_primary_material_id": resolve(Material, "primaryId", "material principal"),
             "default_secondary_material_id": resolve(Material, "secondaryId", "material secundario"),
             "default_hardware_id": resolve(Hardware, "hardwareId", "herraje"),
         }
+        if back_panel.get("materialId"):
+            vals["default_back_panel_material_id"] = resolve(
+                Material, "materialId", "material de respaldo", back_panel
+            )
         reference_saved = False
         if reference is not None:
             vals["reference_image"] = _parse_archetype_reference_image(reference)
@@ -567,6 +582,9 @@ class InfinitiConfiguratorController(http.Controller):
                     ),
                     "drawersCount": int(archetype.default_drawers_count),
                     "drawerGapMm": archetype.default_drawer_gap_mm,
+                    "backPanelThicknessMode": archetype.default_back_panel_thickness_mode
+                    or "custom",
+                    "backPanelThicknessMm": archetype.default_back_panel_thickness_mm or 3.0,
                 },
                 "limits": {
                     "minWidthCm": archetype.min_width_cm,
@@ -592,6 +610,7 @@ class InfinitiConfiguratorController(http.Controller):
                 },
                 "allowedMaterialTypeIds": archetype.allowed_material_type_ids.mapped("code"),
                 "allowedColorIds": archetype.allowed_color_ids.mapped("code"),
+                "backPanelRequired": bool(archetype.back_panel_required),
                 "fabricationFeeFixedCents": int(
                     round((archetype.fabrication_fee_fixed or 0.0) * 100)
                 ),
@@ -600,6 +619,8 @@ class InfinitiConfiguratorController(http.Controller):
                 row["defaultPrimaryMaterialId"] = archetype.default_primary_material_id.code
             if archetype.default_secondary_material_id:
                 row["defaultSecondaryMaterialId"] = archetype.default_secondary_material_id.code
+            if archetype.default_back_panel_material_id:
+                row["defaultBackPanelMaterialId"] = archetype.default_back_panel_material_id.code
             if archetype.default_hardware_id:
                 row["defaultHardwareId"] = archetype.default_hardware_id.code
             if archetype.reference_image:

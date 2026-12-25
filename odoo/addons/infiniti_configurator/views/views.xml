@@ -522,6 +522,19 @@
                     </group>
                     <group string="Fabricación">
                         <field name="fabrication_fee_fixed"/>
+                        <field name="website_price"/>
+                        <field name="website_product_id" readonly="1"/>
+                    </group>
+                    <group string="Respaldo trasero">
+                        <group>
+                            <field name="back_panel_required"/>
+                            <field name="default_back_panel_material_id"/>
+                        </group>
+                        <group>
+                            <field name="default_back_panel_thickness_mode"/>
+                            <field name="default_back_panel_thickness_mm"
+                                   invisible="default_back_panel_thickness_mode != 'custom'"/>
+                        </group>
                     </group>
                     <group string="Valores recomendados">
                         <group>

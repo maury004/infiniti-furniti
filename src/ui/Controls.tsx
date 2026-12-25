@@ -227,14 +227,16 @@ function Toggle({
   hint,
   checked,
   onChange,
+  disabled,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
-    <label className="toggle-field">
+    <label className={`toggle-field${disabled ? " toggle-field--disabled" : ""}`}>
       <span className="toggle-field__text">
         <span className="toggle-field__label">{label}</span>
         {hint && <span className="field-hint">{hint}</span>}
@@ -243,6 +245,7 @@ function Toggle({
         type="checkbox"
         role="switch"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
     </label>
@@ -789,6 +792,127 @@ function MaterialsSection({
         "Tablero secundario (cubierta y frentes)",
         config.materials.secondaryId
       )}
+      <fieldset className="fieldset back-panel-fieldset">
+        <legend>Respaldo trasero</legend>
+        <Toggle
+          label="Incluir respaldo"
+          hint={
+            archetype.backPanelRequired
+              ? "Requerido por este arquetipo"
+              : "Opcional: fondo trasero del mueble"
+          }
+          checked={config.backPanel.enabled}
+          disabled={archetype.backPanelRequired}
+          onChange={(enabled) =>
+            onChange((draft) => ({
+              ...draft,
+              backPanel: { ...draft.backPanel, enabled },
+            }))
+          }
+        />
+        {config.backPanel.enabled && (
+          <div className="stack back-panel-config">
+            <div className="dim-field">
+              <div className="dim-field__row">
+                <label htmlFor="back-panel-material">Color y tipo de material</label>
+              </div>
+              <select
+                id="back-panel-material"
+                className="select-input"
+                value={config.backPanel.materialId}
+                onChange={(event) =>
+                  onChange((draft) => ({
+                    ...draft,
+                    backPanel: { ...draft.backPanel, materialId: event.target.value },
+                  }))
+                }
+              >
+                {allowedMaterials.map((material) => (
+                  <option key={material.id} value={material.id}>
+                    {`${material.label} · ${materialTypeLabel(catalog, material)} · ${
+                      materialColorLabel(catalog, material) ?? material.colorHex.toUpperCase()
+                    }`}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="dim-field">
+              <div className="dim-field__row">
+                <label>Espesor del respaldo</label>
+                <span className="value-readout">
+                  {formatNumber(
+                    config.backPanel.thicknessMode === "same"
+                      ? primary?.thicknessMm ?? 18
+                      : config.backPanel.thicknessMm,
+                    2
+                  )}{" "}
+                  mm
+                </span>
+              </div>
+              <div className="segmented" role="group" aria-label="Espesor del respaldo">
+                <button
+                  type="button"
+                  className={`segmented__btn${
+                    config.backPanel.thicknessMode === "same" ? " segmented__btn--active" : ""
+                  }`}
+                  aria-pressed={config.backPanel.thicknessMode === "same"}
+                  onClick={() =>
+                    onChange((draft) => ({
+                      ...draft,
+                      backPanel: { ...draft.backPanel, thicknessMode: "same" },
+                    }))
+                  }
+                >
+                  Igual al mueble ({formatNumber(primary?.thicknessMm ?? 18, 2)} mm)
+                </button>
+                <button
+                  type="button"
+                  className={`segmented__btn${
+                    config.backPanel.thicknessMode === "custom" ? " segmented__btn--active" : ""
+                  }`}
+                  aria-pressed={config.backPanel.thicknessMode === "custom"}
+                  onClick={() =>
+                    onChange((draft) => ({
+                      ...draft,
+                      backPanel: {
+                        ...draft.backPanel,
+                        thicknessMode: "custom",
+                        thicknessMm: draft.backPanel.thicknessMm || 3,
+                      },
+                    }))
+                  }
+                >
+                  Personalizado
+                </button>
+              </div>
+            </div>
+            {config.backPanel.thicknessMode === "custom" && (
+              <div className="dim-field">
+                <div className="dim-field__row">
+                  <label htmlFor="back-panel-thickness">Espesor personalizado</label>
+                  <NumberInput
+                    id="back-panel-thickness"
+                    value={config.backPanel.thicknessMm}
+                    min={0.5}
+                    max={50}
+                    step={0.5}
+                    unitLabel="mm"
+                    onChange={(value) =>
+                      onChange((draft) => ({
+                        ...draft,
+                        backPanel: { ...draft.backPanel, thicknessMm: value },
+                      }))
+                    }
+                  />
+                </div>
+                <p className="note">
+                  Habitual para respaldos: 3 mm. Rango permitido 0,5–50 mm.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </fieldset>
       <fieldset className="fieldset">
         <legend>Herraje de cajones</legend>
         <div className="material-list" role="radiogroup" aria-label="Herraje de cajones">
@@ -910,6 +1034,12 @@ function ReviewSection({
   const primary = findMaterial(catalog, config.materials.primaryId);
   const secondary = findMaterial(catalog, config.materials.secondaryId);
   const hardware = catalog.hardware.find((item) => item.id === config.materials.hardwareId);
+  const backMaterial = findMaterial(catalog, config.backPanel.materialId);
+  const backThickness = config.backPanel.enabled
+    ? config.backPanel.thicknessMode === "same"
+      ? primary?.thicknessMm ?? 18
+      : config.backPanel.thicknessMm
+    : 0;
   const stepCount = WIZARD_STEPS.length;
 
   return (
@@ -951,6 +1081,17 @@ function ReviewSection({
             {primary?.label ?? config.materials.primaryId} ·{" "}
             {secondary?.label ?? config.materials.secondaryId} ·{" "}
             {hardware?.label ?? config.materials.hardwareId}
+          </dd>
+        </div>
+        <div className="quick-facts__wide">
+          <dt>Respaldo</dt>
+          <dd>
+            {config.backPanel.enabled
+              ? `Sí · ${backMaterial?.label ?? config.backPanel.materialId} · ${formatNumber(
+                  backThickness,
+                  2
+                )} mm`
+              : "No"}
           </dd>
         </div>
       </dl>

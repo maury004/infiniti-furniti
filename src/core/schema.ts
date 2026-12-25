@@ -62,6 +62,24 @@ export type MaterialColorSpec = z.infer<typeof MaterialColorSpecSchema>;
 export const ArchetypeGeometrySchema = z.enum(["sloped_cabinet", "flat_bench"]);
 export type ArchetypeGeometry = z.infer<typeof ArchetypeGeometrySchema>;
 
+export const BackPanelThicknessModeSchema = z.enum(["same", "custom"]);
+export type BackPanelThicknessMode = z.infer<typeof BackPanelThicknessModeSchema>;
+
+export const BackPanelConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  materialId: z.string().min(1).default("mel-white-18"),
+  thicknessMode: BackPanelThicknessModeSchema.default("custom"),
+  thicknessMm: z.number().positive().max(50).default(3),
+});
+export type BackPanelConfig = z.infer<typeof BackPanelConfigSchema>;
+
+export const DEFAULT_BACK_PANEL_CONFIG: BackPanelConfig = {
+  enabled: false,
+  materialId: "mel-white-18",
+  thicknessMode: "custom",
+  thicknessMm: 3,
+};
+
 export const ArchetypeDefaultsSchema = z.object({
   widthCm: z.number().positive(),
   depthCm: z.number().positive(),
@@ -73,6 +91,8 @@ export const ArchetypeDefaultsSchema = z.object({
   verticalDivisionsPerShelf: z.number().int().nonnegative().default(1),
   drawersCount: z.number().int().nonnegative().default(0),
   drawerGapMm: z.number().nonnegative(),
+  backPanelThicknessMode: BackPanelThicknessModeSchema.default("custom"),
+  backPanelThicknessMm: z.number().positive().max(50).default(3),
 });
 export type ArchetypeDefaults = z.infer<typeof ArchetypeDefaultsSchema>;
 
@@ -110,7 +130,9 @@ export const ArchetypeSpecSchema = z
     allowedColorIds: z.array(z.string().min(1)).default([]),
     defaultPrimaryMaterialId: z.string().min(1).optional(),
     defaultSecondaryMaterialId: z.string().min(1).optional(),
+    defaultBackPanelMaterialId: z.string().min(1).optional(),
     defaultHardwareId: z.string().min(1).optional(),
+    backPanelRequired: z.boolean().default(false),
     fabricationFeeFixedCents: z.number().int().nonnegative().optional(),
     referenceImageDataUrl: z
       .string()
@@ -292,6 +314,12 @@ export const ConfiguratorStateSchema = z.object({
     primaryId: z.string().min(1),
     secondaryId: z.string().min(1),
     hardwareId: z.string().min(1),
+  }),
+  backPanel: BackPanelConfigSchema.default({
+    enabled: false,
+    materialId: "mel-white-18",
+    thicknessMode: "custom",
+    thicknessMm: 3,
   }),
   viewport: z.object({
     mode: z.enum(["wizard", "expert"]),

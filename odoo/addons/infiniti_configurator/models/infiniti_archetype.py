@@ -42,6 +42,19 @@ class InfinitiArchetype(models.Model):
         default=0.0,
         help="Fee fijo en la moneda de la empresa que se suma al costo de fabricación de este arquetipo.",
     )
+    website_price = fields.Float(
+        "Precio de referencia en tienda",
+        default=0.0,
+        help="Precio desde el que se muestra el producto del arquetipo en la tienda web; el precio final se calcula en el configurador.",
+    )
+    website_product_id = fields.Many2one(
+        "product.template",
+        string="Producto de tienda web",
+        readonly=True,
+        copy=False,
+        ondelete="set null",
+        help="Producto publicado automáticamente en Odoo para que el cliente seleccione este arquetipo y lo configure a medida.",
+    )
 
     default_width_cm = fields.Float("Ancho recomendado (cm)", required=True, default=120.0)
     default_depth_cm = fields.Float("Fondo recomendado (cm)", required=True, default=45.0)
@@ -63,6 +76,29 @@ class InfinitiArchetype(models.Model):
     )
     default_drawers_count = fields.Integer("Cajones recomendados", required=True, default=2)
     default_drawer_gap_mm = fields.Float("Holgura de cajones recomendada (mm)", default=4.0)
+    back_panel_required = fields.Boolean(
+        "Requiere respaldo",
+        default=False,
+        help="Si está activo, el configurador obliga a incluir un respaldo trasero y lo dibuja en el visor 3D.",
+    )
+    default_back_panel_material_id = fields.Many2one(
+        "infiniti.material",
+        string="Material de respaldo recomendado",
+        ondelete="set null",
+        help="Color y tipo de material recomendados para el respaldo (el cliente puede cambiarlo entre los materiales permitidos).",
+    )
+    default_back_panel_thickness_mode = fields.Selection(
+        [("same", "Igual al espesor del resto del mueble"), ("custom", "Espesor específico")],
+        string="Espesor de respaldo recomendado",
+        required=True,
+        default="custom",
+    )
+    default_back_panel_thickness_mm = fields.Float(
+        "Espesor de respaldo recomendado (mm)",
+        required=True,
+        default=3.0,
+        help="Espesor recomendado cuando el modo es específico; habitualmente 3 mm para respaldos.",
+    )
 
     min_width_cm = fields.Float("Ancho mínimo (cm)", required=True, default=40.0)
     max_width_cm = fields.Float("Ancho máximo (cm)", required=True, default=400.0)
@@ -126,6 +162,20 @@ class InfinitiArchetype(models.Model):
             if record.fabrication_fee_fixed < 0:
                 raise ValidationError("El fee fijo de fabricación no puede ser negativo.")
 
+    @api.constrains("website_price")
+    def _check_website_price(self):
+        for record in self:
+            if record.website_price < 0:
+                raise ValidationError("El precio de referencia en tienda no puede ser negativo.")
+
+    @api.constrains("default_back_panel_thickness_mm")
+    def _check_back_panel_thickness(self):
+        for record in self:
+            if record.default_back_panel_thickness_mm < 0.5 or record.default_back_panel_thickness_mm > 50:
+                raise ValidationError(
+                    "El espesor de respaldo recomendado debe estar entre 0,5 y 50 mm."
+                )
+
     def action_open_visual_definer(self):
         """Abre el configurador visual en el arquetipo (definidor visual del mueble)."""
         self.ensure_one()
@@ -138,6 +188,54 @@ class InfinitiArchetype(models.Model):
             "url": "/configurador/?arquetipo=%s&modo=arquetipo" % self.code,
             "target": "new",
         }
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        if not self.env.context.get("infiniti_skip_archetype_product_sync"):
+            records._infiniti_sync_website_product()
+        return records
+
+    def write(self, vals):
+        res = super().write(vals)
+        sync_fields = {
+            "name",
+            "code",
+            "description",
+            "icon",
+            "geometry",
+            "active",
+            "reference_image",
+            "website_price",
+            "back_panel_required",
+            "default_back_panel_material_id",
+            "default_back_panel_thickness_mode",
+            "default_back_panel_thickness_mm",
+        }
+        if (
+            not self.env.context.get("infiniti_skip_archetype_product_sync")
+            and any(key in vals for key in sync_fields)
+        ):
+            self._infiniti_sync_website_product()
+        return res
+
+    def unlink(self):
+        products = self.mapped("website_product_id").exists()
+        res = super().unlink()
+        if products:
+            products.write({"is_published": False, "active": False})
+        return res
+
+    def _infiniti_sync_website_product(self):
+        """Mantiene publicado un producto de tienda por cada arquetipo activo."""
+        try:
+            from odoo.addons.infiniti_configurator.website_content import (
+                sync_archetype_product,
+            )
+        except Exception:
+            return
+        for record in self:
+            sync_archetype_product(self.env, record)
 
     @api.constrains("code")
     def _check_code(self):
@@ -274,13 +372,16 @@ class InfinitiArchetype(models.Model):
         "allowed_color_ids",
         "default_primary_material_id",
         "default_secondary_material_id",
+        "default_back_panel_material_id",
     )
     def _check_default_materials_allowed(self):
         for record in self:
             type_ids = set(record.allowed_material_type_ids.ids)
             color_ids = set(record.allowed_color_ids.ids)
             for material in (
-                record.default_primary_material_id | record.default_secondary_material_id
+                record.default_primary_material_id
+                | record.default_secondary_material_id
+                | record.default_back_panel_material_id
             ):
                 if not material:
                     continue

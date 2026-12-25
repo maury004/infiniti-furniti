@@ -330,7 +330,7 @@ def _muebles_medida_arch():
               </dl>
               <div class="mt-auto d-grid gap-2">
                 <a class="btn btn-primary" t-attf-href="/configurador/?arquetipo=#{arch.code}">Configurar este arquetipo</a>
-                <a class="btn btn-outline-primary btn-sm" t-attf-href="/configurador/?arquetipo=#{arch.code}">Abrir en el configurador visual</a>
+                <a t-if="arch.website_product_id" class="btn btn-outline-primary btn-sm" t-attf-href="#{arch.website_product_id.website_url or '/shop'}">Ver producto en la tienda</a>
               </div>
             </div>
           </div>
@@ -735,6 +735,11 @@ MENU_SEEDS = [
 ]
 
 CATEGORY_SEEDS = [
+    {
+        "name": "Muebles a medida",
+        "sequence": 5,
+        "website_description": "<p>Arquetipos de muebles a medida publicados como productos configurables: elige tu punto de partida y personaliza medidas, respaldo, materiales y herrajes en 3D.</p><p><a class=\"btn btn-primary btn-sm\" href=\"/configurador/\">Abrir configurador 3D</a></p>",
+    },
     {
         "name": "Organización y cajas",
         "sequence": 10,
@@ -1331,6 +1336,156 @@ def _ensure_products(env, website, categories):
     return products
 
 
+def _archetype_category(env, website):
+    """Categoría pública de tienda para los arquetipos configurables."""
+    Category = env["product.public.category"].sudo()
+    category = Category.search(
+        [
+            ("name", "=", "Muebles a medida"),
+            "|",
+            ("website_id", "=", website.id if website else False),
+            ("website_id", "=", False),
+        ],
+        limit=1,
+    )
+    if category:
+        return category
+    return Category.create(
+        {
+            "name": "Muebles a medida",
+            "sequence": 5,
+            "website_id": website.id if website else False,
+            "website_description": (
+                "<p>Arquetipos de muebles a medida publicados como productos "
+                "configurables: elige tu punto de partida y personaliza medidas, "
+                "respaldo, materiales y herrajes en 3D.</p>"
+            ),
+            "show_category_description": True,
+            "website_meta_title": "Muebles a medida | Infiniti Furniti",
+            "website_meta_description": (
+                "Elige un arquetipo de mueble a medida y configúralo a tu gusto en 3D."
+            ),
+        }
+    )
+
+
+def _archetype_product_html(archetype):
+    description = archetype.description or (
+        "Mueble configurable a medida: ajusta medidas, respaldo, materiales y herrajes."
+    )
+    back_panel = (
+        "Incluye respaldo trasero configurable (material, color y espesor)."
+        if getattr(archetype, "back_panel_required", False)
+        else "Respaldo trasero opcional configurable (material, color y espesor)."
+    )
+    return """
+<div class="infiniti-product-description s_text_block">
+  <p class="lead">%s</p>
+  <p>Producto configurable: elige este arquetipo como punto de partida, parametriza medidas, interior y respaldo, selecciona materiales y herrajes, y revisa el precio orientativo en 3D antes de añadirlo al carrito.</p>
+  <div class="s_features o_cc o_cc1 o_colored_level p-4 rounded">
+    <h4 class="h5 mb-3">Qué puedes personalizar</h4>
+    <ul class="mb-0">
+      <li>Medidas, alturas, maletero superior, repisas y cajones.</li>
+      <li>Divisiones verticales en cada división horizontal.</li>
+      <li>Tablero principal, tablero secundario y herrajes del catálogo.</li>
+      <li>%s</li>
+    </ul>
+  </div>
+</div>
+""" % (
+        description,
+        back_panel,
+    )
+
+
+def sync_archetype_product(env, archetype, website=None):
+    """Crea/actualiza el producto de tienda que representa un arquetipo configurable."""
+    if not archetype or "product.template" not in env:
+        return None
+    website = website or env["website"].sudo().search([], order="id", limit=1)
+    if not website:
+        return None
+    Template = env["product.template"].sudo().with_context(active_test=False)
+    sku = "INF-ARCH-%s" % archetype.code.upper()
+    product = archetype.website_product_id if archetype.website_product_id else Template.browse()
+    if not product:
+        product = Template.search([("default_code", "=", sku)], limit=1)
+    html = _archetype_product_html(archetype)
+    category = _archetype_category(env, website)
+    is_active = bool(getattr(archetype, "active", True))
+    short_description = archetype.description or (
+        "Mueble configurable a medida: ajusta medidas, respaldo, materiales y herrajes."
+    )
+    base_vals = {
+        "name": "%s a medida" % archetype.name,
+        "default_code": sku,
+        "description_sale": short_description,
+        "description_ecommerce": short_description,
+        "website_description": html,
+        "website_meta_title": "%s a medida | Infiniti Furniti" % archetype.name,
+        "website_meta_description": (
+            archetype.description
+            or "Configura %s a medida en 3D con tus medidas, materiales y respaldo."
+            % archetype.name
+        ),
+        "website_meta_keywords": "mueble a medida, configurador, %s" % archetype.code,
+        "public_categ_ids": [(6, 0, category.ids)],
+        "website_id": website.id,
+        "website_sequence": archetype.sequence,
+        "is_published": is_active,
+    }
+    if product:
+        update_vals = dict(base_vals)
+        if not product.description:
+            update_vals["description"] = SEED_INTERNAL_NOTE
+        if archetype.reference_image:
+            update_vals["image_1920"] = archetype.reference_image
+        elif not product.image_1920:
+            update_vals["image_1920"] = _generate_product_image(
+                "board", "#B88A5A", "%s a medida" % archetype.name
+            )
+        if archetype.website_price and archetype.website_price > 0:
+            update_vals["list_price"] = archetype.website_price
+        product.write(update_vals)
+    else:
+        if not is_active:
+            return None
+        tax = env.company.account_sale_tax_id
+        vals = dict(base_vals)
+        vals.update(
+            {
+                "type": "service",
+                "sale_ok": True,
+                "purchase_ok": False,
+                "list_price": archetype.website_price or 0.0,
+                "website_sequence": archetype.sequence,
+                "description": SEED_INTERNAL_NOTE,
+            }
+        )
+        if tax:
+            vals["taxes_id"] = [(6, 0, tax.ids)]
+        vals["image_1920"] = archetype.reference_image or _generate_product_image(
+            "board", "#B88A5A", "%s a medida" % archetype.name
+        )
+        product = Template.create(vals)
+    if archetype.website_product_id.id != product.id:
+        archetype.with_context(infiniti_skip_archetype_product_sync=True).write(
+            {"website_product_id": product.id}
+        )
+    return product
+
+
+def _ensure_archetype_products(env, website):
+    Archetype = env["infiniti.archetype"].sudo().with_context(active_test=False)
+    archetypes = Archetype.search([], order="sequence, id")
+    products = []
+    for archetype in archetypes:
+        product = sync_archetype_product(env, archetype, website)
+        if product:
+            products.append(product)
+    return len(products)
+
+
 def ensure_website_content(env):
     """Crea/actualiza el contenido web de fábrica, configurador y tienda."""
     if "website" not in env or "product.template" not in env:
@@ -1342,4 +1497,10 @@ def ensure_website_content(env):
     pages_created, _pages = _ensure_website_pages(env, website)
     categories = _ensure_categories(env, website)
     products = _ensure_products(env, website, categories)
-    return {"pages": pages_created, "products": len(products), "website": website.id}
+    archetype_products = _ensure_archetype_products(env, website)
+    return {
+        "pages": pages_created,
+        "products": len(products),
+        "archetype_products": archetype_products,
+        "website": website.id,
+    }

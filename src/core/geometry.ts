@@ -14,6 +14,7 @@ export type PanelRole =
   | "top"
   | "shelf"
   | "vertical_divider"
+  | "back_panel"
   | "drawer_front"
   | "top_compartment_base";
 
@@ -312,16 +313,22 @@ export function solveGeometry(
   }
 
   if (divisionsPerLevel > 0) {
+    // Cara inferior real de la cubierta en cada x: la cubierta plana apoya en
+    // hL y la inclinada sigue la pendiente entre hL y hR. Las divisiones deben
+    // llegar hasta esa cara (no hasta el techo util interior con holgura).
+    const coverUnderYAt = (x: number) => hL + ((hR - hL) * x) / W;
     const addVerticalDivisions = (
       idPrefix: string,
       labelBase: string,
       bottomY: number,
-      heightMm: number
+      topYAt: (x: number) => number
     ) => {
-      const roundedHeight = Math.floor(heightMm);
-      if (roundedHeight <= 0) return;
       for (let j = 0; j < divisionsPerLevel; j++) {
         const dividerX = t + (bounds.innerWidthMm * (j + 1)) / (divisionsPerLevel + 1);
+        const topY = topYAt(dividerX);
+        const heightMm = topY - bottomY;
+        if (heightMm <= 0) continue;
+        const flatHeight = Math.max(1, Math.round(heightMm));
         panels.push({
           id: `${idPrefix}-${j + 1}`,
           label: `${labelBase} ${j + 1}`,
@@ -329,14 +336,14 @@ export function solveGeometry(
           materialId: primary.id,
           thicknessMm: t,
           grain: "vertical",
-          sizeMm: { x: t, y: roundedHeight, z: shelfDepthMm },
+          sizeMm: { x: t, y: heightMm, z: shelfDepthMm },
           positionMm: {
             x: dividerX,
-            y: bottomY + roundedHeight / 2,
+            y: bottomY + heightMm / 2,
             z: D / 2,
           },
           rotationZRad: 0,
-          flat: { widthMm: shelfDepthMm, heightMm: roundedHeight },
+          flat: { widthMm: shelfDepthMm, heightMm: flatHeight },
           edgeBanding: { right: true },
         });
       }
@@ -347,27 +354,73 @@ export function solveGeometry(
     // espacio inferior se considera una división horizontal más.
     for (let level = 0; level <= shelfCount; level++) {
       const levelBottomY = level === 0 ? bounds.bottomYmm : shelfTops[level - 1]!;
-      const levelTopY =
-        level < shelfCount ? shelfTops[level]! - t : bounds.ceilingYmm;
-      addVerticalDivisions(
-        `${instanceId}-level-${level + 1}-divider`,
-        `División vertical nivel ${level + 1} -`,
-        levelBottomY,
-        levelTopY - levelBottomY
-      );
+      if (level < shelfCount) {
+        const levelTopY = shelfTops[level]! - t;
+        addVerticalDivisions(
+          `${instanceId}-level-${level + 1}-divider`,
+          `División vertical nivel ${level + 1} -`,
+          levelBottomY,
+          () => levelTopY
+        );
+      } else if (bounds.topCompartmentBaseTopYmm !== null) {
+        // Bajo el maletero, la división llega a la cara inferior de su base.
+        const levelTopY = bounds.topCompartmentBaseTopYmm - t;
+        addVerticalDivisions(
+          `${instanceId}-level-${level + 1}-divider`,
+          `División vertical nivel ${level + 1} -`,
+          levelBottomY,
+          () => levelTopY
+        );
+      } else {
+        addVerticalDivisions(
+          `${instanceId}-level-${level + 1}-divider`,
+          `División vertical nivel ${level + 1} -`,
+          levelBottomY,
+          coverUnderYAt
+        );
+      }
     }
 
-    // El maletero superior, cuando existe, es otra división horizontal con sus
-    // propias divisiones verticales.
+    // El maletero superior, cuando existe, es otra división horizontal que
+    // también llega hasta la cara inferior de la cubierta.
     if (bounds.topCompartmentBaseTopYmm !== null) {
-      const compHeightMm = toMm(state.topCompartment.heightCm);
       addVerticalDivisions(
         `${instanceId}-top-compartment-divider`,
         "División vertical maletero -",
         bounds.topCompartmentBaseTopYmm,
-        compHeightMm
+        coverUnderYAt
       );
     }
+  }
+
+  if (state.backPanel?.enabled) {
+    const backMaterial = requireMaterial(catalog, state.backPanel.materialId);
+    const backThicknessMm =
+      state.backPanel.thicknessMode === "same" ? primary.thicknessMm : state.backPanel.thicknessMm;
+    const safeThicknessMm = Math.min(Math.max(backThicknessMm, 0.5), 50);
+    // El respaldo se dibuja y se corta como un tablero propio, con su material,
+    // color y espesor; cubre el ancho interior entre laterales.
+    const backTopY = Math.min(
+      hL + ((hR - hL) * t) / W,
+      hL + ((hR - hL) * (W - t)) / W
+    );
+    const backHeightMm = Math.max(1, backTopY - bounds.bottomYmm);
+    panels.push({
+      id: `${instanceId}-back-panel`,
+      label: "Respaldo",
+      role: "back_panel",
+      materialId: backMaterial.id,
+      thicknessMm: safeThicknessMm,
+      grain: "vertical",
+      sizeMm: { x: bounds.innerWidthMm, y: backHeightMm, z: safeThicknessMm },
+      positionMm: {
+        x: W / 2,
+        y: bounds.bottomYmm + backHeightMm / 2,
+        z: safeThicknessMm / 2,
+      },
+      rotationZRad: 0,
+      flat: { widthMm: bounds.innerWidthMm, heightMm: Math.round(backHeightMm) },
+    });
   }
 
   const drawer = bounds.drawer;

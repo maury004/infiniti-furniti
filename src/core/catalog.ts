@@ -67,13 +67,17 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
       verticalDivisionsPerShelf: 1,
       drawersCount: 2,
       drawerGapMm: 4,
+      backPanelThicknessMode: "custom",
+      backPanelThicknessMm: 3,
     },
     limits: { ...COMMON_LIMITS },
     allowedMaterialTypeIds: [],
     allowedColorIds: [],
     defaultPrimaryMaterialId: "mel-white-18",
     defaultSecondaryMaterialId: "mel-oak-18",
+    defaultBackPanelMaterialId: "mel-white-18",
     defaultHardwareId: "kit-drawer-premium",
+    backPanelRequired: true,
     active: true,
   },
   {
@@ -94,13 +98,17 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
       verticalDivisionsPerShelf: 1,
       drawersCount: 1,
       drawerGapMm: 4,
+      backPanelThicknessMode: "custom",
+      backPanelThicknessMm: 3,
     },
     limits: { ...COMMON_LIMITS },
     allowedMaterialTypeIds: [],
     allowedColorIds: [],
     defaultPrimaryMaterialId: "mel-graphite-18",
     defaultSecondaryMaterialId: "mel-oak-18",
+    defaultBackPanelMaterialId: "mel-white-18",
     defaultHardwareId: "kit-drawer-basic",
+    backPanelRequired: true,
     active: true,
   },
 ];
@@ -290,6 +298,8 @@ export function createDefaultState(
   if (!hardware) throw new CatalogError("El catálogo no contiene herrajes");
   const selectedHardware =
     catalog.hardware.find((item) => item.id === archetype.defaultHardwareId) ?? hardware;
+  const backPanelMaterial =
+    pool.find((material) => material.id === archetype.defaultBackPanelMaterialId) ?? primary;
 
   const { defaults, limits } = archetype;
   const heightLeftCm = clampNumber(
@@ -344,6 +354,12 @@ export function createDefaultState(
       primaryId: primary.id,
       secondaryId: secondary.id,
       hardwareId: selectedHardware.id,
+    },
+    backPanel: {
+      enabled: archetype.backPanelRequired,
+      materialId: backPanelMaterial.id,
+      thicknessMode: defaults.backPanelThicknessMode,
+      thicknessMm: clampNumber(defaults.backPanelThicknessMm, 0.5, 50),
     },
     viewport: {
       mode: "wizard",

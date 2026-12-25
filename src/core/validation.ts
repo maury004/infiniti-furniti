@@ -145,6 +145,37 @@ export function validateConfig(state: ConfiguratorState, catalog: Catalog): Vali
     checkMaterialAllowed(secondary, "materials.secondaryId", "El material secundario");
   }
 
+  const backPanel = state.backPanel;
+  if (archetype?.backPanelRequired && !backPanel.enabled) {
+    add(
+      "BACK_PANEL_REQUIRED",
+      "Este arquetipo requiere respaldo trasero; actívalo en el paso Materiales.",
+      "backPanel.enabled"
+    );
+  }
+  if (backPanel.enabled) {
+    const backMaterial = findMaterial(catalog, backPanel.materialId);
+    if (!backMaterial) {
+      add(
+        "UNKNOWN_MATERIAL",
+        `Material de respaldo desconocido: ${backPanel.materialId}`,
+        "backPanel.materialId"
+      );
+    } else {
+      checkMaterialAllowed(backMaterial, "backPanel.materialId", "El material del respaldo");
+    }
+    if (backPanel.thicknessMode === "custom") {
+      inRange(
+        backPanel.thicknessMm,
+        0.5,
+        50,
+        "backPanel.thicknessMm",
+        "El espesor del respaldo",
+        " mm"
+      );
+    }
+  }
+
   inRange(
     state.interior.drawerGapMm,
     limits.minDrawerGapMm,

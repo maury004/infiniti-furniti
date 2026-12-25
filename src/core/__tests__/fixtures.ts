@@ -103,6 +103,8 @@ export const testCatalog: Catalog = {
         verticalDivisionsPerShelf: 0,
         drawersCount: 2,
         drawerGapMm: 4,
+        backPanelThicknessMode: "custom",
+        backPanelThicknessMm: 3,
       },
       limits: {
         minWidthCm: 40,
@@ -126,7 +128,9 @@ export const testCatalog: Catalog = {
       allowedColorIds: [],
       defaultPrimaryMaterialId: "mel-white-18",
       defaultSecondaryMaterialId: "mel-oak-18",
+      defaultBackPanelMaterialId: "mel-white-18",
       defaultHardwareId: "kit-drawer",
+      backPanelRequired: false,
       active: true,
     },
     {
@@ -147,6 +151,8 @@ export const testCatalog: Catalog = {
         verticalDivisionsPerShelf: 0,
         drawersCount: 1,
         drawerGapMm: 4,
+        backPanelThicknessMode: "custom",
+        backPanelThicknessMm: 3,
       },
       limits: {
         minWidthCm: 40,
@@ -170,7 +176,9 @@ export const testCatalog: Catalog = {
       allowedColorIds: [],
       defaultPrimaryMaterialId: "mel-oak-18",
       defaultSecondaryMaterialId: "mel-white-18",
+      defaultBackPanelMaterialId: "mel-white-18",
       defaultHardwareId: "kit-drawer",
+      backPanelRequired: false,
       active: true,
     },
   ],
@@ -249,6 +257,12 @@ export function makeState(overrides: Partial<ConfiguratorState> = {}): Configura
       primaryId: "mel-white-18",
       secondaryId: "mel-oak-18",
       hardwareId: "kit-drawer",
+    },
+    backPanel: {
+      enabled: false,
+      materialId: "mel-white-18",
+      thicknessMode: "custom",
+      thicknessMm: 3,
     },
     viewport: {
       mode: "wizard",

@@ -182,6 +182,32 @@ describe("snapshot de fabricación", () => {
     expect(edgeWith!.quantity).toBeGreaterThan(edgeWithout!.quantity);
   });
 
+  it("incluye el respaldo en piezas, componentes y costos del snapshot", () => {
+    const withoutBack = buildManufacturingSnapshot(makeState(), testCatalog);
+    const withBack = buildManufacturingSnapshot(
+      makeState({
+        backPanel: {
+          enabled: true,
+          materialId: "mel-oak-18",
+          thicknessMode: "custom",
+          thicknessMm: 3,
+        },
+      }),
+      testCatalog
+    );
+    expect(withBack.pieces.length).toBe(withoutBack.pieces.length + 1);
+    const backPiece = withBack.pieces.find((piece) => piece.label === "Respaldo");
+    expect(backPiece).toMatchObject({
+      materialId: "mel-oak-18",
+      materialCode: "mel-oak-18",
+      thicknessMm: 3,
+      widthMm: 1164,
+    });
+    expect(backPiece!.edgeLengthMm).toBe(0);
+    expect(withBack.costs.materialCostCents).toBeGreaterThan(withoutBack.costs.materialCostCents);
+    expect(withBack.totals.weightKg).toBeGreaterThan(withoutBack.totals.weightKg);
+  });
+
   it("normaliza las claves y omite propiedades indefinidas al canonicalizar", () => {
     const value = { b: 1, a: { d: undefined, c: [2, { z: true, y: "ok" }] } };
     expect(canonicalJson(value)).toBe('{"a":{"c":[2,{"y":"ok","z":true}]},"b":1}');

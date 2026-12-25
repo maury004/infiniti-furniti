@@ -20,11 +20,11 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`docs/05-acceptance-criteria.md`](./docs/05-acceptance-criteria.md) — criterios de aceptación.
 - [`docs/06-decision-arquitectura-odoo.md`](./docs/06-decision-arquitectura-odoo.md) — ADR-001: app independiente + BFF + Odoo.
 - [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
-- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-023`); FIX-001 a FIX-023 implementados y verificados.
+- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-024`); FIX-001 a FIX-024 implementados y verificados.
 - [`docs/09-decisiones-fabricacion-odoo.md`](./docs/09-decisiones-fabricacion-odoo.md) — decisiones D-01 a D-13 (ADR-002) aplicadas en la fabricación bajo demanda (variantes, BOM, inventario, PDF histórico, centros, empleados y estados).
 - [`docs/10-estimacion-costos-fabricacion.md`](./docs/10-estimacion-costos-fabricacion.md) — flujo implementado de estimación de costos desde el arquetipo base con fee de fabricación, tarifas/hora, ejemplos y verificación (FIX-020).
 - [`docs/11-contenido-sitio-web-odoo.md`](./docs/11-contenido-sitio-web-odoo.md) — contenido publicado del sitio web Odoo (fábrica de muebles, insumos y accesorios tipo Kywi/IKEA), enlaces a configuradores y capturas (FIX-021).
-- [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con 14 capturas reales de la parametrización, carrito y móvil (sin despiece visible al cliente).
+- [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con 15 capturas reales de la parametrización, carrito y móvil (sin despiece visible al cliente).
 - [`docs/guias/guia-administracion-catalogo-odoo.md`](./docs/guias/guia-administracion-catalogo-odoo.md) — guía de administración del catálogo en Odoo (arquetipos, tipos de material, colores, materiales, tableros y cantos) con capturas reales del menú **Configurador**.
 - [`docs/guias/guia-fabricacion-odoo.md`](./docs/guias/guia-fabricacion-odoo.md) — guía de fabricación bajo demanda (productos de inventario, centros, BOM, despiece PDF, pedido → MO, empleados, estados, consumos y entrega) con capturas reales.
 
@@ -47,7 +47,7 @@ Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
 
 ```bash
 npm install
-npm run test          # 109 tests (core + BFF)
+npm run test          # 113 tests (core + BFF)
 npm run typecheck
 npm run build         # SPA en dist/web (base /configurador/)
 
@@ -69,7 +69,7 @@ docker compose up -d --build
 - Odoo: <http://localhost:8080/>
 - Health del BFF: <http://localhost:8080/api/health>
 
-Para regenerar las capturas del instructivo (14 PNG reales en `docs/guias/img/`) con el stack levantado:
+Para regenerar las capturas del instructivo (15 PNG reales en `docs/guias/img/`) con el stack levantado:
 
 ```bash
 npm run docs:screenshots
@@ -93,7 +93,7 @@ npm run docs:screenshots:fabricacion
 
 Ver [`docs/guias/guia-fabricacion-odoo.md`](./docs/guias/guia-fabricacion-odoo.md).
 
-Para regenerar las capturas del sitio web Odoo (6 PNG reales en `docs/guias/img/web/`; solo lectura, verifica páginas, productos y enlaces a configuradores):
+Para regenerar las capturas del sitio web Odoo (7 PNG reales en `docs/guias/img/web/`; solo lectura, verifica páginas, productos, productos de arquetipo y enlaces a configuradores):
 
 ```bash
 npm run docs:screenshots:web
@@ -101,7 +101,7 @@ npm run docs:screenshots:web
 
 Ver [`docs/11-contenido-sitio-web-odoo.md`](./docs/11-contenido-sitio-web-odoo.md).
 
-> **Estado de verificación:** typecheck, tests (109/109), build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real con los addons `infiniti_configurator` v1.9.0 e `infiniti_manufacturing` v1.1.0 (catálogo con 7 materiales, 5 tipos de material con duración/tarifa, 7 colores, 2 arquetipos semilla con fee fijo 10 USD y divisiones verticales por división horizontal 1–6, 15 variantes/lotes de tablero y cantos; módulo **Configurador** solo para administradores; tema del Website, wizard de 6 pasos con validación por paso, carrito, impuestos, `/shop/cart` e idempotencia; pedidos `S00001`…`S00028` y flujo de fabricación `S00008`…`S00028` con `WH/MO/00001`…`WH/MO/00011`, despiece PDF histórico con costos internos y divisiones verticales por división horizontal, imagen de referencia 3D/fallback 2D adjunta a configuración/MO/PDF, operaciones por centro, empleado, consumos, stock terminado, retazos y entrega; arquetipos con imagen de referencia, botones **Guardar arquetipo** / **Guardar y abrir configurador visual** y divisiones verticales por división horizontal en despiece/componentes; sitio web con 10 páginas, 4 categorías y 8 productos publicados con componentes del theme Odoo Website, enlaces productos↔configurador y arquetipos→configurador visual con deep link `?arquetipo=`; despiece oculto al cliente y disponible para el fabricante en Odoo). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
+> **Estado de verificación:** typecheck, tests (113/113), build de SPA y bundle del BFF están verificados; el despliegue `docker compose up -d --build` está levantado y probado contra Odoo 19 real con los addons `infiniti_configurator` v1.10.0 e `infiniti_manufacturing` v1.1.0 (catálogo con 7 materiales, 5 tipos de material con duración/tarifa, 7 colores, 2 arquetipos semilla con fee fijo 10 USD, divisiones verticales por división horizontal 1–6 y respaldo trasero configurable de 3 mm, 3 productos de tienda para los arquetipos activos, 15 variantes/lotes de tablero y cantos; módulo **Configurador** solo para administradores; tema del Website, wizard de 6 pasos con validación por paso, carrito, impuestos, `/shop/cart` e idempotencia; pedidos `S00001`…`S00030` y flujo de fabricación `S00008`…`S00030` con `WH/MO/00001`…`WH/MO/00012`, despiece PDF histórico con costos internos, divisiones verticales por división horizontal y respaldo, imagen de referencia 3D/fallback 2D adjunta a configuración/MO/PDF, operaciones por centro, empleado, consumos, stock terminado, retazos y entrega; arquetipos con imagen de referencia, botones **Guardar arquetipo** / **Guardar y abrir configurador visual**, divisiones verticales y respaldo en despiece/componentes y producto publicado en tienda; sitio web con 10 páginas, 5 categorías, 8 productos de ejemplo + un producto configurable por arquetipo activo con componentes del theme Odoo Website, enlaces productos↔configurador y arquetipos→configurador visual con deep link `?arquetipo=`; despiece oculto al cliente y disponible para el fabricante en Odoo). La base de integración usa USD e impuesto del 15 % por defecto de Odoo. Detalle en [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md#3-estado-de-verificación-en-este-entorno).
 
 ## Publicación en GitHub
 

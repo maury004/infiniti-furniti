@@ -890,6 +890,42 @@ input {
   min-width: 0;
 }
 
+.toggle-field--disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.toggle-field input[role="switch"]:disabled {
+  cursor: not-allowed;
+}
+
+.select-input {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.select-input:focus {
+  outline: none;
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
+}
+
+.back-panel-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.back-panel-config {
+  padding-top: 2px;
+}
+
 .toggle-field__label {
   font-size: 13px;
   font-weight: 600;

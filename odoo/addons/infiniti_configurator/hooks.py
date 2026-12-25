@@ -394,7 +394,11 @@ ARCHETYPE_SEED = [
         "default_vertical_divisions_per_shelf": 1,
         "default_drawers_count": 2,
         "default_drawer_gap_mm": 4.0,
+        "back_panel_required": True,
+        "default_back_panel_thickness_mode": "custom",
+        "default_back_panel_thickness_mm": 3.0,
         "fabrication_fee_fixed": 10.0,
+        "website_price": 397.57,
         "min_width_cm": 40.0,
         "max_width_cm": 400.0,
         "min_depth_cm": 20.0,
@@ -413,6 +417,7 @@ ARCHETYPE_SEED = [
         "max_drawer_gap_mm": 20.0,
         "default_primary_material_code": "mel-white-18",
         "default_secondary_material_code": "mel-oak-18",
+        "default_back_panel_material_code": "mel-white-18",
         "default_hardware_code": "kit-drawer-premium",
     },
     {
@@ -432,7 +437,11 @@ ARCHETYPE_SEED = [
         "default_vertical_divisions_per_shelf": 1,
         "default_drawers_count": 1,
         "default_drawer_gap_mm": 4.0,
+        "back_panel_required": True,
+        "default_back_panel_thickness_mode": "custom",
+        "default_back_panel_thickness_mm": 3.0,
         "fabrication_fee_fixed": 10.0,
+        "website_price": 247.69,
         "min_width_cm": 40.0,
         "max_width_cm": 400.0,
         "min_depth_cm": 20.0,
@@ -451,6 +460,7 @@ ARCHETYPE_SEED = [
         "max_drawer_gap_mm": 20.0,
         "default_primary_material_code": "mel-graphite-18",
         "default_secondary_material_code": "mel-oak-18",
+        "default_back_panel_material_code": "mel-white-18",
         "default_hardware_code": "kit-drawer-basic",
     },
 ]
@@ -514,6 +524,7 @@ def ensure_archetypes(env):
     skip_keys = {
         "default_primary_material_code",
         "default_secondary_material_code",
+        "default_back_panel_material_code",
         "default_hardware_code",
     }
     for row in ARCHETYPE_SEED:
@@ -522,11 +533,14 @@ def ensure_archetypes(env):
         vals = {key: value for key, value in row.items() if key not in skip_keys}
         primary = material_ids.get(row.get("default_primary_material_code"))
         secondary = material_ids.get(row.get("default_secondary_material_code"))
+        back_panel = material_ids.get(row.get("default_back_panel_material_code"))
         hardware = hardware_ids.get(row.get("default_hardware_code"))
         if primary:
             vals["default_primary_material_id"] = primary
         if secondary:
             vals["default_secondary_material_id"] = secondary
+        if back_panel:
+            vals["default_back_panel_material_id"] = back_panel
         if hardware:
             vals["default_hardware_id"] = hardware
         missing.append(vals)
@@ -566,6 +580,40 @@ def ensure_archetype_fixed_fees(env):
         record = Archetype.search([("code", "=", row["code"])], limit=1)
         if record and not record.fabrication_fee_fixed:
             record.write({"fabrication_fee_fixed": row.get("fabrication_fee_fixed", 10.0)})
+            updated += 1
+        if record and row.get("website_price", 0) > 0 and not record.website_price:
+            record.with_context(infiniti_skip_archetype_product_sync=True).write(
+                {"website_price": row["website_price"]}
+            )
+    return updated
+
+
+def ensure_archetype_back_panel_defaults(env):
+    """Completa la configuración de respaldo de los arquetipos semilla existentes."""
+    Archetype = env["infiniti.archetype"].sudo().with_context(active_test=False)
+    Material = env["infiniti.material"].sudo().with_context(active_test=False)
+    updated = 0
+    for row in ARCHETYPE_SEED:
+        record = Archetype.search([("code", "=", row["code"])], limit=1)
+        if not record:
+            continue
+        vals = {}
+        if not record.back_panel_required:
+            vals["back_panel_required"] = True
+        if not record.default_back_panel_material_id:
+            material = Material.search(
+                [("code", "=", row.get("default_back_panel_material_code"))], limit=1
+            )
+            if material:
+                vals["default_back_panel_material_id"] = material.id
+        if record.default_back_panel_thickness_mode != "custom":
+            vals["default_back_panel_thickness_mode"] = "custom"
+        if record.default_back_panel_thickness_mm <= 0:
+            vals["default_back_panel_thickness_mm"] = row[
+                "default_back_panel_thickness_mm"
+            ]
+        if vals:
+            record.with_context(infiniti_skip_archetype_product_sync=True).write(vals)
             updated += 1
     return updated
 
@@ -717,4 +765,5 @@ def post_init_hook(env):
 
     ensure_archetype_fixed_fees(env)
     ensure_archetype_vertical_divisions(env)
+    ensure_archetype_back_panel_defaults(env)
     ensure_website_content(env)

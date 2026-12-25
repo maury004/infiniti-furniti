@@ -3,7 +3,35 @@
     <!-- Enlaces cruzados del configurador y arquetipos en la ficha de producto -->
     <template id="product_configurator_links" inherit_id="website_sale.product" name="Enlaces a configurador y arquetipos">
         <xpath expr="//div[@id='product_full_description']" position="before">
-            <section class="s_call_to_action o_cc o_cc2 o_colored_level pt32 pb32" data-snippet="s_call_to_action" data-name="Configurador de muebles">
+            <t t-set="infiniti_product_archetype" t-value="env['infiniti.archetype'].sudo().search([('website_product_id','=', product.id)], limit=1)"/>
+            <style t-if="infiniti_product_archetype">#add_to_cart_wrap { display: none !important; }</style>
+            <section t-if="infiniti_product_archetype" class="s_call_to_action o_cc o_cc2 o_colored_level pt32 pb32" data-snippet="s_call_to_action" data-name="Configurador del arquetipo">
+                <div class="container">
+                    <div class="row align-items-center g-4">
+                        <div class="col-lg-7">
+                            <span class="text-uppercase small fw-semibold text-primary">Mueble configurable a medida</span>
+                            <h3 class="h2 fw-bold mt-2 mb-2">Configura tu <t t-out="infiniti_product_archetype.name"/> a medida</h3>
+                            <p class="mb-3">Elige medidas, respaldo, distribución interior, tableros y herrajes. El configurador 3D muestra el precio orientativo sin impuestos y el pedido final se confirma en Odoo.</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a class="btn btn-primary btn-lg" t-attf-href="/configurador/?arquetipo=#{infiniti_product_archetype.code}">Configurar este arquetipo</a>
+                                <a class="btn btn-outline-primary" href="/muebles-a-medida">Ver todos los arquetipos</a>
+                                <a class="btn btn-link" href="/shop">Seguir comprando</a>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="s_card card o_cc o_cc1 my-0">
+                                <div class="card-body p-4">
+                                    <p class="small text-uppercase fw-semibold text-primary mb-2">Punto de partida</p>
+                                    <p class="mb-2"><strong t-out="infiniti_product_archetype.name"/></p>
+                                    <p class="small mb-2" t-out="infiniti_product_archetype.description or ''"/>
+                                    <p class="small mb-0">Producto configurable: este artículo se personaliza en el configurador 3D y se añade al carrito con la configuración y el precio calculado por el servidor.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section t-else="" class="s_call_to_action o_cc o_cc2 o_colored_level pt32 pb32" data-snippet="s_call_to_action" data-name="Configurador de muebles">
                 <div class="container">
                     <div class="row align-items-center g-4">
                         <div class="col-lg-6">

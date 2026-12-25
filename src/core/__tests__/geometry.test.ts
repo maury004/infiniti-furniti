@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeInteriorBounds, solveGeometry } from "../geometry";
+import { getStepIssues } from "../wizard";
 import { validateConfig } from "../validation";
 import { makeState, testCatalog } from "./fixtures";
 
@@ -86,7 +87,71 @@ describe("geometría paramétrica", () => {
     );
     expect(level3!.positionMm.y).toBeGreaterThan(shelves[1]!.positionMm.y);
     expect(maletero!.positionMm.y).toBeGreaterThan(level3!.positionMm.y);
-    expect(maletero!.flat.heightMm).toBe(300);
+    const coverUnderY = 1800 + ((1200 - 1800) * maletero!.positionMm.x) / 1200;
+    expect(maletero!.positionMm.y + maletero!.sizeMm.y / 2).toBeCloseTo(coverUnderY, 6);
+    expect(maletero!.flat.heightMm).toBeGreaterThan(300);
+  });
+
+  it("las divisiones superiores llegan hasta la cara inferior de la cubierta", () => {
+    const flat = solveGeometry(
+      makeState({
+        archetype: "custom_bench",
+        dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
+        interior: { shelvesCount: 1, verticalDivisionsPerShelf: 1, drawersCount: 0, drawerGapMm: 4 },
+      }),
+      testCatalog
+    );
+    const flatDivider = flat.panels.find((panel) => panel.id === "m1-level-2-divider-1");
+    expect(flatDivider?.positionMm.y).toBeDefined();
+    expect(flatDivider!.positionMm.y + flatDivider!.sizeMm.y / 2).toBeCloseTo(450, 6);
+
+    const sloped = solveGeometry(
+      makeState({
+        interior: { shelvesCount: 1, verticalDivisionsPerShelf: 1, drawersCount: 0, drawerGapMm: 4 },
+      }),
+      testCatalog
+    );
+    const topDivider = sloped.panels.find((panel) => panel.id === "m1-level-2-divider-1");
+    const x = topDivider!.positionMm.x;
+    const coverY = 1800 + ((1000 - 1800) * x) / 1200;
+    expect(topDivider!.positionMm.y + topDivider!.sizeMm.y / 2).toBeCloseTo(coverY, 6);
+  });
+
+  it("dibuja el respaldo con material, color y espesor propios", () => {
+    const model = solveGeometry(
+      makeState({
+        backPanel: {
+          enabled: true,
+          materialId: "mel-oak-18",
+          thicknessMode: "custom",
+          thicknessMm: 3,
+        },
+      }),
+      testCatalog
+    );
+    const back = model.panels.find((panel) => panel.role === "back_panel");
+    expect(back).toBeDefined();
+    expect(back!.label).toBe("Respaldo");
+    expect(back!.materialId).toBe("mel-oak-18");
+    expect(back!.thicknessMm).toBe(3);
+    expect(back!.sizeMm.z).toBe(3);
+    expect(back!.sizeMm.x).toBe(1164);
+    expect(back!.positionMm.z).toBe(1.5);
+
+    const sameThickness = solveGeometry(
+      makeState({
+        backPanel: {
+          enabled: true,
+          materialId: "mel-white-18",
+          thicknessMode: "same",
+          thicknessMm: 3,
+        },
+      }),
+      testCatalog
+    );
+    const backSame = sameThickness.panels.find((panel) => panel.role === "back_panel");
+    expect(backSame!.thicknessMm).toBe(18);
+    expect(backSame!.sizeMm.z).toBe(18);
   });
 
   it("genera varias divisiones verticales por nivel en el banco recto", () => {
@@ -111,6 +176,43 @@ describe("geometría paramétrica", () => {
     expect(xs[0]).toBeGreaterThan(18);
     expect(xs[1]).toBeLessThan(1400 - 18);
     expect(xs[1]! - xs[0]!).toBeGreaterThan(300);
+  });
+
+  it("exige respaldo cuando el arquetipo lo requiere y valida material y espesor", () => {
+    const requiredCatalog = {
+      ...testCatalog,
+      archetypes: [{ ...testCatalog.archetypes[0]!, backPanelRequired: true }, testCatalog.archetypes[1]!],
+    };
+    const disabled = validateConfig(makeState(), requiredCatalog);
+    expect(disabled.valid).toBe(false);
+    expect(disabled.errors.some((e) => e.code === "BACK_PANEL_REQUIRED")).toBe(true);
+    expect(getStepIssues(disabled, "materiales").some((e) => e.code === "BACK_PANEL_REQUIRED")).toBe(true);
+
+    const invalidThickness = validateConfig(
+      makeState({
+        backPanel: {
+          enabled: true,
+          materialId: "mel-white-18",
+          thicknessMode: "custom",
+          thicknessMm: 60,
+        },
+      }),
+      testCatalog
+    );
+    expect(invalidThickness.errors.some((e) => e.field === "backPanel.thicknessMm")).toBe(true);
+
+    const valid = validateConfig(
+      makeState({
+        backPanel: {
+          enabled: true,
+          materialId: "mel-oak-18",
+          thicknessMode: "custom",
+          thicknessMm: 3,
+        },
+      }),
+      requiredCatalog
+    );
+    expect(valid.valid).toBe(true);
   });
 
   it("considera el espacio inferior como división horizontal si no hay repisas ni cajones", () => {

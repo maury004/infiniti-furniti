@@ -158,6 +158,20 @@ export function clampStateToArchetype(
     : undefined;
   const hardwareId =
     currentHardware?.id ?? preferredHardware?.id ?? catalog.hardware[0]?.id ?? state.materials.hardwareId;
+  const backPanel = state.backPanel ?? {
+    enabled: false,
+    materialId: primaryId,
+    thicknessMode: "custom" as const,
+    thicknessMm: 3,
+  };
+  const backPanelMaterialId = pickAllowedMaterial(
+    catalog,
+    archetype,
+    backPanel.materialId,
+    archetype.defaultBackPanelMaterialId ?? primaryId
+  );
+  const backPanelEnabled = archetype.backPanelRequired ? true : Boolean(backPanel.enabled);
+  const backPanelThicknessMm = clampNumber(backPanel.thicknessMm, 0.5, 50);
 
   return {
     ...state,
@@ -171,6 +185,12 @@ export function clampStateToArchetype(
       drawerGapMm,
     },
     materials: { ...state.materials, primaryId, secondaryId, hardwareId },
+    backPanel: {
+      enabled: backPanelEnabled,
+      materialId: backPanelMaterialId,
+      thicknessMode: backPanel.thicknessMode,
+      thicknessMm: backPanelThicknessMm,
+    },
   };
 }
 
@@ -235,7 +255,7 @@ export function issueStep(issue: ValidationIssue): WizardStepId {
   if (field.startsWith("topCompartment")) return "maletero";
   if (field.startsWith("dimensions")) return "dimensiones";
   if (field.startsWith("interior")) return "interior";
-  if (field.startsWith("materials")) return "materiales";
+  if (field.startsWith("materials") || field.startsWith("backPanel")) return "materiales";
   if (field.startsWith("viewport")) return "resumen";
   switch (issue.code) {
     case "TOP_COMPARTMENT_TOO_TALL":
@@ -255,6 +275,7 @@ export function issueStep(issue: ValidationIssue): WizardStepId {
     case "UNKNOWN_HARDWARE":
     case "MATERIAL_TYPE_NOT_ALLOWED":
     case "MATERIAL_COLOR_NOT_ALLOWED":
+    case "BACK_PANEL_REQUIRED":
       return "materiales";
     default:
       return "resumen";
