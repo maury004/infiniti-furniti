@@ -1,4 +1,5 @@
 import {
+  ArchetypeSaveRequestSchema,
   CartRequestSchema,
   CatalogSchema,
   ThemeSchema,
@@ -47,6 +48,13 @@ export interface CartResponse {
   lineId?: number;
   configurationId?: number;
   totals: CartTotals;
+}
+
+export interface SaveArchetypeResponse {
+  ok: boolean;
+  code: string;
+  referenceImageSaved?: boolean;
+  archetype?: Record<string, unknown>;
 }
 
 interface ErrorEnvelope {
@@ -145,4 +153,24 @@ export async function addConfigurationToCart(
     throw new ApiError("INVALID_RESPONSE", "El servidor devolvió una respuesta de carrito inválida.", 200);
   }
   return raw as CartResponse;
+}
+
+export async function saveArchetypeToOdoo(
+  state: ConfiguratorState,
+  referenceImage?: ReferenceImagePayload
+): Promise<SaveArchetypeResponse> {
+  const payload = ArchetypeSaveRequestSchema.parse({
+    code: state.archetype,
+    state,
+    ...(referenceImage ? { referenceImage } : {}),
+  });
+  const raw = (await requestJson("/v1/archetype", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })) as Partial<SaveArchetypeResponse> | null;
+  if (!raw || raw.ok !== true) {
+    throw new ApiError("INVALID_RESPONSE", "El servidor devolvió una respuesta inválida al guardar el arquetipo.", 200);
+  }
+  return raw as SaveArchetypeResponse;
 }

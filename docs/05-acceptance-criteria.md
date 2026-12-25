@@ -42,14 +42,14 @@
 - [x] **FIX-012 — Centros y operaciones:** 6 centros semilla, mapeo configurable en `infiniti.material.type`, operaciones por tipo de material presente + Ensamblaje + Acabados si hay canto; una MO puede tener workorders en varios centros y se consultan por centro.
 - [x] **FIX-013 — Empleados, estados y avance:** empleado responsable persistente por workorder, varias workorders por empleado, filtros por empleado/centro/estado, menús **Mis órdenes de trabajo** y **Trabajos por centro**, estados de negocio y avance calculados, inicio/fin con registro de tiempos.
 - [x] **FIX-014 — Consumos y cierre:** no se puede cerrar con operaciones pendientes; el cierre consume el BOM, ingresa el terminado en stock, crea retazos enlazados a la MO y deja el picking de entrega listo.
-- [x] **FIX-015 - Seguridad y calidad:** catálogo/configuración siguen solo `base.group_system`; grupos de producción con ACL de lectura; `npm run typecheck`, `npm test` (106/106), `npm run build`, `npm run server:build`, instalación/upgrade Odoo y E2E real en Docker en verde.
+- [x] **FIX-015 - Seguridad y calidad:** catálogo/configuración siguen solo `base.group_system`; grupos de producción con ACL de lectura; `npm run typecheck`, `npm test` (109/109), `npm run build`, `npm run server:build`, instalación/upgrade Odoo y E2E real en Docker en verde.
 - [x] **FIX-016 - Guía y capturas:** `docs/guias/guia-fabricacion-odoo.md` con 9 capturas reales en `docs/guias/img/fabricacion/` y regeneración con `npm run docs:screenshots:fabricacion` (crea datos de prueba desde la UI y verifica el flujo completo; última ejecución: `S00017`, `WH/MO/00008` finalizada, 5 retazos e imagen de referencia).
 
 ## FIX-017 - Imagen de referencia del mueble a fabricar (Hecho)
 
 - [x] El expediente de fabricación incluye una imagen de referencia del mueble configurado (render 3D/2D) adjunta a la configuración, al PDF histórico y a la orden de fabricación.
 - [x] La imagen es inmutable en documentos/MOs existentes, no incluye precios/datos personales y tiene fallback documentado si WebGL no está disponible (referencia 2D en cliente y respaldo PNG en Odoo).
-- [x] Pruebas core/BFF/Odoo (106/106), PDF con imagen embebida, adjunto bloqueado en MO y capturas/documentación actualizados (`S00017` / `WH/MO/00008`).
+- [x] Pruebas core/BFF/Odoo (109/109), PDF con imagen embebida, adjunto bloqueado en MO y capturas/documentación actualizados (`S00017` / `WH/MO/00008`).
 
 ## FIX-018 - Imagen de referencia en el alta visual de arquetipos (Hecho)
 
@@ -68,7 +68,7 @@
 ## FIX-020 - Flujo de estimación de costos con fee de fabricación y ejemplos (Hecho)
 
 - [x] Flujo implementado en [`docs/10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md): arquetipo base → ingeniería/despiece → materiales/canto/herrajes → fee de fabricación (centros/operaciones + fee fijo) → margen → precio sin impuestos.
-- [x] Fee y desglose deterministas en `src/core` (`bom.ts`, `manufacturing.ts`), catálogo/BFF y Odoo (`infiniti.archetype.fabrication_fee_fixed`, tarifas/hora de centros, snapshot y PDF interno de costos); tests core/BFF (106/106) y verificación real (`S00026`/`WH/MO/00010`, UI **341,60 / 510,69 / 221,62 USD**).
+- [x] Fee y desglose deterministas en `src/core` (`bom.ts`, `manufacturing.ts`), catálogo/BFF y Odoo (`infiniti.archetype.fabrication_fee_fixed`, tarifas/hora de centros, snapshot y PDF interno de costos); tests core/BFF (109/109) y verificación real (`S00028`/`WH/MO/00011`, UI **347,22 / 521,11 / 225,63 USD**).
 - [x] Cliente con desglose comercial agregado sin operaciones/despiece; fabricante con operaciones, fee, margen y PDF de costos.
 
 ## FIX-021 - Contenido del sitio web Odoo (Hecho)
@@ -76,15 +76,18 @@
 - [x] Páginas publicadas en [`docs/11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md): Inicio, Fábrica, Muebles a medida, Guías, Contacto, gracias y legales, con menú, SEO y pie de página propio.
 - [x] Tienda con 4 categorías y 8 productos publicados (cajas/cestos plegables, set, organizador, corredera y tablero) con imagen, ficha, especificaciones, SEO, precio de ejemplo y stock inicial.
 - [x] Enlaces cruzados verificados (32 destinos, 0 fallos): productos → configuradores/arquetipos, páginas → configurador, arquetipos → `/configurador/?arquetipo=<code>`, botón en Odoo y barra superior del configurador; capturas reales en `docs/guias/img/web/` con `npm run docs:screenshots:web`.
+- [x] **Componentes del theme Odoo:** páginas, ficha de producto y pie (`views/website_templates.xml`) usan snippets y clases del theme de Odoo Website (`s_title`, `s_text_block`, `s_features`, `s_call_to_action`, `s_card`, `o_cc o_cc1..5`, `bg-o-color-*`/`text-o-color-*`, `btn-primary`, formularios `s_website_form`) sin colores hexadecimales ni gradientes fijos en el HTML; al cambiar la paleta/tema del Website se adaptan automáticamente.
 
 ## FIX-022 - Guardar arquetipo desde la configuración visual (Hecho)
 
-- [x] El formulario visual de **Configurador → Arquetipos** incluye el botón **Guardar arquetipo** (`special="save"`) y **Guardar y abrir configurador visual** (guarda el registro pendiente y abre `/configurador/?arquetipo=<code>`).
-- [x] Verificación real Playwright/Odoo: alta de arquetipo temporal desde **Nuevo**, guardado con **Guardar arquetipo**, persistencia del registro y apertura del configurador con el deep link tras **Guardar y abrir configurador visual**; sin errores de consola.
+- [x] El formulario visual de **Configurador → Arquetipos** incluye el botón **Guardar arquetipo** (`special="save"`) y **Guardar y abrir configurador visual** (abre `/configurador/?arquetipo=<code>&modo=arquetipo`).
+- [x] En **modo arquetipo** la SPA muestra **Modo arquetipo**, oculta **Añadir al carrito** y muestra **Guardar arquetipo**; el guardado persiste los valores recomendados (dimensiones, maletero, repisas, divisiones verticales, cajones, holgura y materiales/herraje) y la **referencia visual** capturada (3D/fallback) en `infiniti.archetype.reference_image`.
+- [x] Backend: `POST /api/v1/archetype` valida con Zod/core y reenvía cookie/host/proto a `POST /infiniti/api/v1/archetype`; Odoo exige `base.group_system` (403 para no administradores) y devuelve 400 ante configuración inválida/código incoherente.
+- [x] Verificación real Playwright/Odoo: alta de arquetipo temporal, edición de repisas/divisiones, guardado desde la SPA con referencia visual guardada (JPEG) y persistencia de defaults; sin errores de consola; registros temporales eliminados.
 
-## FIX-023 - Divisiones verticales por repisa en geometría, despiece y componentes (Hecho)
+## FIX-023 - Divisiones verticales por división horizontal en despiece y componentes (Hecho)
 
-- [x] `interior.verticalDivisionsPerShelf` (default 1, límites 0–6 del arquetipo) con control en el paso 4 para configurar cuántas divisiones verticales hay por cada repisa.
-- [x] La geometría genera un panel `vertical_divider` por cada división y repisa (material principal, altura del vano sobre la repisa hasta la siguiente o el techo, repartidas en el ancho interior) y se incluyen en BOM, plan de corte, despiece, componentes, peso y costos; sin repisas no se generan divisiones.
-- [x] Arquetipos en Odoo con `default/min/max_vertical_divisions_per_shelf`, migración `19.0.1.8.0`, catálogo/Zod/validación (incluido aviso de compartimentos estrechos) y pruebas (106/106).
-- [x] Verificación real: pedido `S00026`/configuración `27`/`WH/MO/00010` con 10 piezas (2 divisiones verticales) y PDF con piezas/componentes; `06-resumen.png` muestra **510,69 USD** (ejemplo B con 3 divisiones).
+- [x] `interior.verticalDivisionsPerShelf` (default 1, límites 0–6 del arquetipo) con control en el paso 4 (**Divisiones verticales por división horizontal**) y límites en el arquetipo.
+- [x] La geometría genera paneles `vertical_divider` en **cada división horizontal**: nivel inferior (también con cajones; si no hay repisas/cajones ese espacio se considera el nivel 1), vanos entre repisas, último vano y **maletero superior** cuando está activo.
+- [x] Se incluyen en BOM, plan de corte, despiece, componentes, peso y costos; validación `VERTICAL_DIVISIONS_TOO_TIGHT` (<80 mm); pruebas 109/109.
+- [x] Verificación real: pedido `S00028`/configuración `29`/`WH/MO/00011` con 11 piezas (3 divisiones verticales) y PDF con piezas/componentes; `06-resumen.png` muestra **521,11 USD** (ejemplo B con 5 divisiones: 4 niveles + maletero).

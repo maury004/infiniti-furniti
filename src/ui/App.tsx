@@ -7,6 +7,7 @@ function Topbar() {
   const config = useConfiguratorStore((state) => state.config);
   const update = useConfiguratorStore((state) => state.update);
   const resetConfiguration = useConfiguratorStore((state) => state.resetConfiguration);
+  const archetypeMode = useConfiguratorStore((state) => state.archetypeMode);
 
   return (
     <header className="topbar">
@@ -28,6 +29,7 @@ function Topbar() {
 
       {catalog && config && (
         <div className="topbar__controls">
+          {archetypeMode && <span className="pill">Modo arquetipo</span>}
           <span className="topbar__catalog" title="Versión del catálogo servida por el BFF desde Odoo">
             Catálogo {catalog.version} · {catalog.currency}
           </span>

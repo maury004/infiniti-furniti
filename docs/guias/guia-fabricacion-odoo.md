@@ -2,7 +2,7 @@
 
 Guía de administración y operación de la fabricación de muebles configurados en Odoo 19 Community, desde el catálogo hasta la entrega: productos de inventario, variantes y BOM, despiece histórico en PDF, centros y operaciones, empleados responsables, estados, consumos y retazos.
 
-Las capturas de esta guía se generan automáticamente contra el despliegue Docker real (`Odoo 19 + BFF + SPA`) con `npm run docs:screenshots:fabricacion` y muestran una configuración de ejemplo del arquetipo `under_stairs_cabinet` (armario bajo escalera 120×45×180/100 cm, melamina blanca + roble natural, 2 repisas con 1 división vertical por repisa, 2 cajones).
+Las capturas de esta guía se generan automáticamente contra el despliegue Docker real (`Odoo 19 + BFF + SPA`) con `npm run docs:screenshots:fabricacion` y muestran una configuración de ejemplo del arquetipo `under_stairs_cabinet` (armario bajo escalera 120×45×180/100 cm, melamina blanca + roble natural, 2 repisas con 1 división vertical en cada división horizontal, 2 cajones).
 
 - **Odoo local:** <http://localhost:8080/odoo>
 - **Configurador:** <http://localhost:8080/configurador/>
@@ -33,7 +33,7 @@ Módulos estándar de **Odoo 19 Community** usados: `sale_management`, `stock`, 
 
 Addons propios:
 
-- `infiniti_configurator` (v1.8.0): catálogo, configuraciones, carrito, tema, API interna y contenido del sitio web (FIX-021).
+- `infiniti_configurator` (v1.9.0): catálogo, configuraciones, carrito, tema, API interna y contenido del sitio web (FIX-021).
 - `infiniti_manufacturing` (v1.1.0): enlace a inventario, variantes/BOM, despiece histórico, centros/operaciones con tarifas/hora, empleados, estados y retazos.
 
 En una base ya existente con `infiniti_configurator`:
@@ -168,15 +168,15 @@ Ruta: **Configurador → Configuraciones**.
 
 Al pulsar **Añadir al carrito** en el configurador:
 
-1. El BFF valida el estado, recalcula geometría, BOM, corte, peso y precio, y construye el **snapshot de fabricación** (JSON canónico) con hash SHA-256. Incluye materiales, piezas (también las `División vertical repisa i - j` configuradas), cantos, componentes por UoM, tableros/retazos, costos y operaciones por tipo de material.
+1. El BFF valida el estado, recalcula geometría, BOM, corte, peso y precio, y construye el **snapshot de fabricación** (JSON canónico) con hash SHA-256. Incluye materiales, piezas (también las `División vertical nivel i - j` configuradas), cantos, componentes por UoM, tableros/retazos, costos y operaciones por tipo de material.
 2. La UI captura la **imagen de referencia del mueble**: render 3D del visor (WebGL) normalizado a JPEG o, como fallback, dibujo 2D axonométrico; se envía en `referenceImage` junto con el snapshot (sin precios ni datos personales).
 3. Odoo crea o reutiliza la **variante configurada** (`INF-CFG-<hash12>`) dentro de la plantilla **Mueble configurado (fabricación)**. Dos configuraciones idénticas (mismo state JSON + catálogo) comparten variante y BOM; cada pedido mantiene su documento histórico.
 4. Se crea el **BOM específico** de la variante (`BOM-<hash12>`) con:
-   - una línea por material en `m²` (superficie de tableros del plan de corte, incluido desperdicio/kerf y las divisiones verticales por repisa),
+   - una línea por material en `m²` (superficie de tableros del plan de corte, incluido desperdicio/kerf y las divisiones verticales por división horizontal),
    - una línea por canto en `m`,
    - una línea por herraje en unidades (cantidad = número de cajones),
    - las operaciones de la sección 4.4.
-5. Se genera el **documento histórico de despiece** (`infiniti.despiece.document`) con versión, snapshot JSON (incluye `interior.verticalDivisionsPerShelf` y `costs.operations[]`), hash SHA-256, **imagen de referencia** (origen, MIME, hash) y **PDF** generado por informe QWeb de Odoo con las secciones *Referencia visual del mueble* y *Costos de fabricación (uso interno)* (materiales, operaciones con minutos y tarifa/hora, fee fijo, fee total, margen y precio sin impuestos); las tablas de piezas y componentes incluyen las divisiones verticales por repisa.
+5. Se genera el **documento histórico de despiece** (`infiniti.despiece.document`) con versión, snapshot JSON (incluye `interior.verticalDivisionsPerShelf` y `costs.operations[]`), hash SHA-256, **imagen de referencia** (origen, MIME, hash) y **PDF** generado por informe QWeb de Odoo con las secciones *Referencia visual del mueble* y *Costos de fabricación (uso interno)* (materiales, operaciones con minutos y tarifa/hora, fee fijo, fee total, margen y precio sin impuestos); las tablas de piezas y componentes incluyen las divisiones verticales por división horizontal.
 6. La línea del pedido usa la variante configurada almacenable, con el precio sin impuestos calculado por el BFF.
 
 ### Documento histórico e inmutabilidad
@@ -338,7 +338,7 @@ npm run docs:screenshots:fabricacion
 - Script: `scripts/capturas-guia-fabricacion.mjs`. Usa `playwright-core` con **Microsoft Edge, Google Chrome o Chromium** del sistema (o `PLAYWRIGHT_CHROMIUM_EXECUTABLE`).
 - Variables opcionales: `ODOO_BASE_URL` (`http://localhost:8080`), `ODOO_DB` (`odoo`), `ODOO_ADMIN_LOGIN`/`ODOO_ADMIN_PASSWORD` (`admin`/`admin` en integración).
 - El script **crea datos de prueba nuevos** en la base de integración: añade la configuración de ejemplo desde la UI real del configurador (botón **Añadir al carrito**, capturando la imagen 3D del mueble), confirma el pedido, planifica/asigna, crea/usa un empleado demo (`Operario de taller (demo)` si no existe), completa el flujo hasta **Finalizada** con retazos y verifica que el documento/MO tienen la imagen de referencia. No imprime ni guarda credenciales en las capturas.
-- Última ejecución verificada (FIX-020/FIX-023): pedido `S00026`, configuración `27`, `WH/MO/00010` finalizada al 100 %, 3 operaciones, 10 piezas (2 divisiones verticales), 5 retazos, imagen `source=scene` (`image/jpeg`, hash `47170bf6…`, adjunto `946`), `totals_json`/`snapshot_json` con fee de fabricación `33,75 USD` y total `341,60 USD`, y PDF histórico de 72,5 KB con desglose interno de costos y piezas de división vertical.
+- Última ejecución verificada (FIX-020/FIX-023): pedido `S00028`, configuración `29`, `WH/MO/00011` finalizada al 100 %, 3 operaciones, 11 piezas (3 divisiones verticales), 5 retazos, imagen `source=scene` (`image/jpeg`, hash `280fa74a…`, adjunto `955`), `totals_json`/`snapshot_json` con fee de fabricación `33,75 USD` y total `347,22 USD`, y PDF histórico de 72,7 KB con desglose interno de costos y piezas de división vertical.
 - Salida en `docs/guias/img/fabricacion/` (1440×900, sin datos personales; 9 capturas):
   - `01-materiales-producto-inventario.png`
   - `02-centros-trabajo.png`

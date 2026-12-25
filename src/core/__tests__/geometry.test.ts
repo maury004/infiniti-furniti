@@ -53,39 +53,43 @@ describe("geometría paramétrica", () => {
     expect(top?.sizeMm.x).toBe(1400);
   });
 
-  it("genera divisiones verticales por cada repisa con altura de vano y posición estables", () => {
+  it("genera divisiones verticales en cada división horizontal (niveles y maletero)", () => {
     const state = makeState({
-      interior: { shelvesCount: 2, verticalDivisionsPerShelf: 1, drawersCount: 0, drawerGapMm: 4 },
+      dimensions: { widthCm: 120, depthCm: 45, heightLeftCm: 180, heightRightCm: 120 },
+      topCompartment: { enabled: true, heightCm: 30 },
+      interior: { shelvesCount: 2, verticalDivisionsPerShelf: 1, drawersCount: 2, drawerGapMm: 4 },
     });
     const model = solveGeometry(state, testCatalog);
     const dividers = model.panels.filter((panel) => panel.role === "vertical_divider");
-    expect(dividers).toHaveLength(2);
+    expect(dividers).toHaveLength(4);
     expect(dividers.map((panel) => panel.label)).toEqual([
-      "División vertical repisa 1 - 1",
-      "División vertical repisa 2 - 1",
+      "División vertical nivel 1 - 1",
+      "División vertical nivel 2 - 1",
+      "División vertical nivel 3 - 1",
+      "División vertical maletero - 1",
     ]);
     const shelves = model.panels.filter((panel) => panel.role === "shelf");
-    const first = dividers[0]!;
-    const second = dividers[1]!;
-    expect(first.materialId).toBe("mel-white-18");
-    expect(first.flat.heightMm).toBeGreaterThan(0);
-    expect(first.positionMm.x).toBe(600);
-    expect(first.positionMm.y - first.sizeMm.y / 2).toBeCloseTo(
-      shelves[0]!.positionMm.y + shelves[0]!.sizeMm.y / 2,
-      6
+    expect(shelves).toHaveLength(2);
+    const [level1, level2, level3, maletero] = dividers;
+    expect(level1!.materialId).toBe("mel-white-18");
+    expect(level1!.positionMm.x).toBe(600);
+    expect(level1!.flat.heightMm).toBeGreaterThan(0);
+    expect(level1!.positionMm.y - level1!.sizeMm.y / 2).toBeCloseTo(18, 6);
+    expect(level1!.positionMm.y + level1!.sizeMm.y / 2).toBeLessThanOrEqual(
+      shelves[0]!.positionMm.y - shelves[0]!.sizeMm.y / 2 + 0.001
     );
-    expect(first.positionMm.y + first.sizeMm.y / 2).toBeLessThanOrEqual(
+    expect(level2!.positionMm.y - level2!.sizeMm.y / 2).toBeGreaterThan(
+      shelves[0]!.positionMm.y
+    );
+    expect(level2!.positionMm.y + level2!.sizeMm.y / 2).toBeLessThanOrEqual(
       shelves[1]!.positionMm.y - shelves[1]!.sizeMm.y / 2 + 0.001
     );
-    expect(first.positionMm.y + first.sizeMm.y / 2).toBeGreaterThan(
-      shelves[1]!.positionMm.y - shelves[1]!.sizeMm.y / 2 - 1
-    );
-    expect(second.positionMm.y + second.sizeMm.y / 2).toBeGreaterThan(
-      shelves[1]!.positionMm.y
-    );
+    expect(level3!.positionMm.y).toBeGreaterThan(shelves[1]!.positionMm.y);
+    expect(maletero!.positionMm.y).toBeGreaterThan(level3!.positionMm.y);
+    expect(maletero!.flat.heightMm).toBe(300);
   });
 
-  it("genera varias divisiones verticales por repisa en el banco recto", () => {
+  it("genera varias divisiones verticales por nivel en el banco recto", () => {
     const state = makeState({
       archetype: "custom_bench",
       dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
@@ -93,23 +97,42 @@ describe("geometría paramétrica", () => {
     });
     const model = solveGeometry(state, testCatalog);
     const dividers = model.panels.filter((panel) => panel.role === "vertical_divider");
-    expect(dividers).toHaveLength(2);
+    expect(dividers).toHaveLength(4);
     expect(dividers.map((panel) => panel.id)).toEqual([
-      "m1-shelf-1-divider-1",
-      "m1-shelf-1-divider-2",
+      "m1-level-1-divider-1",
+      "m1-level-1-divider-2",
+      "m1-level-2-divider-1",
+      "m1-level-2-divider-2",
     ]);
-    const xs = dividers.map((panel) => panel.positionMm.x).sort((a, b) => a - b);
+    const xs = dividers
+      .filter((panel) => panel.id.startsWith("m1-level-1"))
+      .map((panel) => panel.positionMm.x)
+      .sort((a, b) => a - b);
     expect(xs[0]).toBeGreaterThan(18);
     expect(xs[1]).toBeLessThan(1400 - 18);
     expect(xs[1]! - xs[0]!).toBeGreaterThan(300);
   });
 
-  it("no genera divisiones si no hay repisas", () => {
-    const state = makeState({
+  it("considera el espacio inferior como división horizontal si no hay repisas ni cajones", () => {
+    const withoutShelves = makeState({
       interior: { shelvesCount: 0, verticalDivisionsPerShelf: 2, drawersCount: 0, drawerGapMm: 4 },
     });
-    const model = solveGeometry(state, testCatalog);
-    expect(model.panels.some((panel) => panel.role === "vertical_divider")).toBe(false);
+    const model = solveGeometry(withoutShelves, testCatalog);
+    const dividers = model.panels.filter((panel) => panel.role === "vertical_divider");
+    expect(dividers).toHaveLength(2);
+    expect(dividers.map((panel) => panel.label)).toEqual([
+      "División vertical nivel 1 - 1",
+      "División vertical nivel 1 - 2",
+    ]);
+    expect(model.panels.some((panel) => panel.role === "vertical_divider")).toBe(true);
+
+    const withDrawers = solveGeometry(
+      makeState({
+        interior: { shelvesCount: 0, verticalDivisionsPerShelf: 1, drawersCount: 2, drawerGapMm: 4 },
+      }),
+      testCatalog
+    );
+    expect(withDrawers.panels.filter((panel) => panel.role === "vertical_divider")).toHaveLength(1);
   });
 
   it("los frentes de cajón quedan dentro del gálibo inferior", () => {
@@ -175,7 +198,7 @@ describe("validación", () => {
     expect(result.errors.some((e) => e.code === "BENCH_MUST_BE_FLAT")).toBe(true);
   });
 
-  it("valida divisiones verticales por repisa dentro de límites y avisa si son estrechas", () => {
+  it("valida divisiones verticales por división horizontal dentro de límites y avisa si son estrechas", () => {
     const outside = validateConfig(
       makeState({
         interior: { shelvesCount: 2, verticalDivisionsPerShelf: 7, drawersCount: 2, drawerGapMm: 4 },

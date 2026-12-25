@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import {
+  ArchetypeSaveRequestSchema,
   CartRequestSchema,
   DEFAULT_THEME,
   ManufacturingSnapshotError,
@@ -104,6 +105,7 @@ type ErrorCode =
   | "INVALID_CONFIGURATION"
   | "MISSING_IDEMPOTENCY_KEY"
   | "ORIGIN_NOT_ALLOWED"
+  | "FORBIDDEN"
   | "ODOO_UNAVAILABLE"
   | "ODOO_INTEGRATION_ERROR"
   | "INTERNAL_ERROR";
@@ -176,6 +178,85 @@ export function buildApp(deps: AppDeps): Hono {
     const theme = await themeService.getWithFallback();
     c.header("Cache-Control", "no-store");
     return c.json(theme);
+  });
+
+  app.post("/api/v1/archetype", async (c) => {
+    const origin = c.req.header("origin");
+    if (origin && deps.config.allowedOrigins.length > 0 && !deps.config.allowedOrigins.includes(origin)) {
+      return c.json(errorJson("ORIGIN_NOT_ALLOWED", "Origen no permitido."), 403);
+    }
+    if (!deps.odoo.saveArchetype) {
+      return c.json(errorJson("ODOO_INTEGRATION_ERROR", "Guardado de arquetipos no disponible."), 503);
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json(errorJson("VALIDATION_ERROR", "El cuerpo debe ser JSON válido."), 400);
+    }
+    const parsed = ArchetypeSaveRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        errorJson(
+          "VALIDATION_ERROR",
+          "Los datos del arquetipo no son válidos.",
+          parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }))
+        ),
+        400
+      );
+    }
+
+    try {
+      const catalog = await catalogService.get();
+      const { code, state, referenceImage } = parsed.data;
+      if (state.archetype !== code) {
+        return c.json(
+          errorJson("VALIDATION_ERROR", "El código del arquetipo no coincide con la configuración."),
+          400
+        );
+      }
+      const submittedArchetype = catalog.archetypes.find(
+        (archetype) =>
+          archetype.active !== false && (archetype.id === code || archetype.code === code)
+      );
+      if (!submittedArchetype) {
+        return c.json(errorJson("INVALID_CONFIGURATION", "El arquetipo no está activo en el catálogo."), 400);
+      }
+      const validation = validateConfig(state, catalog);
+      if (!validation.valid) {
+        return c.json(
+          errorJson("INVALID_CONFIGURATION", "La configuración del arquetipo tiene errores bloqueantes.", validation.errors),
+          400
+        );
+      }
+      const forwardedHost = c.req.header("x-forwarded-host") ?? c.req.header("host");
+      const forwardedProto = c.req.header("x-forwarded-proto") ?? new URL(c.req.url).protocol.replace(":", "");
+      const cookie = c.req.header("cookie");
+      const result = await deps.odoo.saveArchetype(
+        {
+          code,
+          state,
+          ...(referenceImage ? { referenceImage } : {}),
+        },
+        { cookie, forwardedHost, forwardedProto }
+      );
+      return c.json(result);
+    } catch (error) {
+      if (error instanceof OdooHttpError && (error.status === 401 || error.status === 403)) {
+        const message =
+          typeof error.body === "object" &&
+          error.body !== null &&
+          "error" in error.body &&
+          typeof (error.body as { error: unknown }).error === "string"
+            ? (error.body as { error: string }).error
+            : "Solo un administrador de Odoo puede guardar arquetipos.";
+        return c.json(errorJson("FORBIDDEN", message), 403);
+      }
+      const mapped = mapOdooError(error);
+      if (mapped.status === 500) console.error("[archetype] error inesperado", error);
+      return c.json(mapped.body, mapped.status);
+    }
   });
 
   app.post("/api/v1/cart", async (c) => {

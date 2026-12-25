@@ -22,10 +22,15 @@ export function ConfiguratorWorkspace() {
   const update = useConfiguratorStore((state) => state.update);
   const setConfig = useConfiguratorStore((state) => state.setConfig);
   const addToCart = useConfiguratorStore((state) => state.addToCart);
+  const saveArchetype = useConfiguratorStore((state) => state.saveArchetype);
   const dismissCartFeedback = useConfiguratorStore((state) => state.dismissCartFeedback);
+  const dismissSaveFeedback = useConfiguratorStore((state) => state.dismissSaveFeedback);
+  const archetypeMode = useConfiguratorStore((state) => state.archetypeMode);
   const cartStatus = useConfiguratorStore((state) => state.cartStatus);
   const cartError = useConfiguratorStore((state) => state.cartError);
   const cartResult = useConfiguratorStore((state) => state.cartResult);
+  const saveStatus = useConfiguratorStore((state) => state.saveStatus);
+  const saveError = useConfiguratorStore((state) => state.saveError);
 
   const derived = useMemo(() => {
     if (!catalog || !config) return null;
@@ -76,7 +81,11 @@ export function ConfiguratorWorkspace() {
             />
           </Suspense>
           <div className="stage-footer">
-            <span className="stage-hint">Arrastra para orbitar · rueda o pinza para ampliar</span>
+            <span className="stage-hint">
+              {archetypeMode
+                ? "Modo definición de arquetipo · arrastra para orbitar y pulsa Guardar arquetipo"
+                : "Arrastra para orbitar · rueda o pinza para ampliar"}
+            </span>
             {validation.errors.length > 0 && (
               <span className="stage-alert" role="status">
                 {validation.errors[0]?.message}
@@ -100,14 +109,19 @@ export function ConfiguratorWorkspace() {
       </main>
 
       <CartBar
+        mode={archetypeMode ? "archetype" : "client"}
         config={config}
         bom={bom}
         validation={validation}
         cartStatus={cartStatus}
         cartError={cartError}
         cartResult={cartResult}
+        saveStatus={saveStatus}
+        saveError={saveError}
         onAddToCart={() => void addToCart()}
+        onSaveArchetype={() => void saveArchetype()}
         onDismiss={dismissCartFeedback}
+        onDismissSave={dismissSaveFeedback}
       />
     </>
   );

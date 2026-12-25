@@ -566,16 +566,11 @@ function InteriorSection({
         }
       />
       <Stepper
-        label="Divisiones verticales por repisa"
-        hint={
-          interior.shelvesCount === 0
-            ? "Añade al menos una repisa para crear divisiones"
-            : `${interior.shelvesCount} repisa(s) × ${interior.verticalDivisionsPerShelf} división(es)`
-        }
+        label="Divisiones verticales por división horizontal"
+        hint="Se aplican al nivel inferior (con o sin cajones), a cada vano entre repisas y al maletero"
         value={interior.verticalDivisionsPerShelf}
         min={limits.minVerticalDivisionsPerShelf}
         max={limits.maxVerticalDivisionsPerShelf}
-        disabled={interior.shelvesCount === 0}
         onChange={(value) =>
           onChange((draft) => ({
             ...draft,
@@ -658,10 +653,10 @@ function InteriorSection({
       </div>
       <p className="note">
         Cada cajón consume un kit de herraje y la holgura se descuenta del ancho del frente. Las
-        divisiones verticales crean tableros verticales sobre cada repisa y se incluyen en el
-        despiece y en los componentes. La validación bloquea holguras fuera de{" "}
-        {formatNumber(limits.minDrawerGapMm)}–{formatNumber(limits.maxDrawerGapMm)} mm o cajones
-        que no caben bajo la cubierta.
+        divisiones verticales crean tableros en cada división horizontal (espacio inferior, vanos
+        entre repisas y maletero superior) y se incluyen en el despiece y en los componentes. La
+        validación bloquea holguras fuera de {formatNumber(limits.minDrawerGapMm)}–
+        {formatNumber(limits.maxDrawerGapMm)} mm o cajones que no caben bajo la cubierta.
       </p>
     </div>
   );
@@ -938,7 +933,7 @@ function ReviewSection({
         <div>
           <dt>Interior</dt>
           <dd>
-            {interior.shelvesCount} repisas · {interior.verticalDivisionsPerShelf} div. verticales/repisa ·{" "}
+            {interior.shelvesCount} repisas · {interior.verticalDivisionsPerShelf} div. vert./nivel ·{" "}
             {interior.drawersCount} cajones
           </dd>
         </div>

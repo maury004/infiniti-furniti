@@ -59,7 +59,7 @@ class InfinitiArchetype(models.Model):
     )
     default_shelves_count = fields.Integer("Repisas recomendadas", required=True, default=2)
     default_vertical_divisions_per_shelf = fields.Integer(
-        "Divisiones verticales por repisa recomendadas", required=True, default=1
+        "Divisiones verticales por división horizontal recomendadas", required=True, default=1
     )
     default_drawers_count = fields.Integer("Cajones recomendados", required=True, default=2)
     default_drawer_gap_mm = fields.Float("Holgura de cajones recomendada (mm)", default=4.0)
@@ -79,10 +79,10 @@ class InfinitiArchetype(models.Model):
     min_shelves = fields.Integer("Mínimo de repisas", required=True, default=0)
     max_shelves = fields.Integer("Máximo de repisas", required=True, default=12)
     min_vertical_divisions_per_shelf = fields.Integer(
-        "Mínimo de divisiones verticales por repisa", required=True, default=0
+        "Mínimo de divisiones verticales por división horizontal", required=True, default=0
     )
     max_vertical_divisions_per_shelf = fields.Integer(
-        "Máximo de divisiones verticales por repisa", required=True, default=6
+        "Máximo de divisiones verticales por división horizontal", required=True, default=6
     )
     min_drawers = fields.Integer("Mínimo de cajones", required=True, default=0)
     max_drawers = fields.Integer("Máximo de cajones", required=True, default=8)
@@ -135,7 +135,7 @@ class InfinitiArchetype(models.Model):
             )
         return {
             "type": "ir.actions.act_url",
-            "url": "/configurador/?arquetipo=%s" % self.code,
+            "url": "/configurador/?arquetipo=%s&modo=arquetipo" % self.code,
             "target": "new",
         }
 
@@ -204,7 +204,7 @@ class InfinitiArchetype(models.Model):
                 < record.min_vertical_divisions_per_shelf
             ):
                 raise ValidationError(
-                    "Los límites de divisiones verticales por repisa deben ser no negativos y el mínimo no puede superar al máximo."
+                    "Los límites de divisiones verticales por división horizontal deben ser no negativos y el mínimo no puede superar al máximo."
                 )
             if record.min_drawers < 0 or record.max_drawers < record.min_drawers:
                 raise ValidationError(
@@ -238,7 +238,7 @@ class InfinitiArchetype(models.Model):
                     record.max_shelves,
                 ),
                 (
-                    "divisiones verticales por repisa recomendadas",
+                    "divisiones verticales por división horizontal recomendadas",
                     record.default_vertical_divisions_per_shelf,
                     record.min_vertical_divisions_per_shelf,
                     record.max_vertical_divisions_per_shelf,

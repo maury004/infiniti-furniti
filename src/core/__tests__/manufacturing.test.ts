@@ -134,7 +134,7 @@ describe("snapshot de fabricación", () => {
     ]);
   });
 
-  it("incluye las divisiones verticales por repisa en piezas y componentes del snapshot", () => {
+  it("incluye las divisiones verticales por nivel en piezas y componentes del snapshot", () => {
     const withoutDivisions = buildManufacturingSnapshot(
       makeState({
         interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 0, drawerGapMm: 4 },
@@ -148,15 +148,17 @@ describe("snapshot de fabricación", () => {
       testCatalog
     );
     expect(withDivisions.interior.verticalDivisionsPerShelf).toBe(2);
-    expect(withDivisions.pieces.length).toBe(withoutDivisions.pieces.length + 4);
+    expect(withDivisions.pieces.length).toBe(withoutDivisions.pieces.length + 6);
     const dividerPieces = withDivisions.pieces.filter((piece) =>
       piece.label.startsWith("División vertical")
     );
     expect(dividerPieces.map((piece) => piece.label)).toEqual([
-      "División vertical repisa 1 - 1",
-      "División vertical repisa 1 - 2",
-      "División vertical repisa 2 - 1",
-      "División vertical repisa 2 - 2",
+      "División vertical nivel 1 - 1",
+      "División vertical nivel 1 - 2",
+      "División vertical nivel 2 - 1",
+      "División vertical nivel 2 - 2",
+      "División vertical nivel 3 - 1",
+      "División vertical nivel 3 - 2",
     ]);
     expect(withDivisions.costs.materialCostCents).toBeGreaterThan(
       withoutDivisions.costs.materialCostCents

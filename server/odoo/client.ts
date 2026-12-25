@@ -32,10 +32,30 @@ export interface OdooCartResult {
   configurationId?: number;
 }
 
+export interface OdooSaveArchetypePayload {
+  code: string;
+  state: unknown;
+  referenceImage?: {
+    dataUrl: string;
+    source: "scene" | "fallback";
+  };
+}
+
+export interface OdooSaveArchetypeResult {
+  ok: boolean;
+  code: string;
+  referenceImageSaved?: boolean;
+  archetype?: Record<string, unknown>;
+}
+
 export interface OdooGateway {
   getCatalog(): Promise<unknown>;
   getTheme(): Promise<unknown>;
   addToCart(payload: OdooCartPayload, ctx: CartForwardContext): Promise<OdooCartResult>;
+  saveArchetype?(
+    payload: OdooSaveArchetypePayload,
+    ctx: CartForwardContext
+  ): Promise<OdooSaveArchetypeResult>;
 }
 
 export class OdooHttpError extends Error {
@@ -87,6 +107,28 @@ export class OdooAddonClient implements OdooGateway {
     })) as OdooCartResult;
     if (!data || typeof data.cartUrl !== "string") {
       throw new OdooHttpError(502, "Respuesta de carrito de Odoo inválida");
+    }
+    return data;
+  }
+
+  async saveArchetype(
+    payload: OdooSaveArchetypePayload,
+    ctx: CartForwardContext
+  ): Promise<OdooSaveArchetypeResult> {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    if (ctx.cookie) headers.Cookie = ctx.cookie;
+    if (ctx.forwardedHost) headers["X-Forwarded-Host"] = ctx.forwardedHost;
+    if (ctx.forwardedProto) headers["X-Forwarded-Proto"] = ctx.forwardedProto;
+    const data = (await this.request("/infiniti/api/v1/archetype", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    })) as OdooSaveArchetypeResult;
+    if (!data || data.ok !== true) {
+      throw new OdooHttpError(502, "Respuesta inválida al guardar el arquetipo");
     }
     return data;
   }

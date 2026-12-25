@@ -165,7 +165,7 @@ export function validateConfig(state: ConfiguratorState, catalog: Catalog): Vali
     limits.minVerticalDivisionsPerShelf,
     limits.maxVerticalDivisionsPerShelf,
     "interior.verticalDivisionsPerShelf",
-    "El número de divisiones verticales por repisa"
+    "El número de divisiones verticales por división horizontal"
   );
   inRange(
     state.interior.drawersCount,

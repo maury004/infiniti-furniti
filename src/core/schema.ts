@@ -379,6 +379,13 @@ export const CartRequestSchema = z.object({
 });
 export type CartRequest = z.infer<typeof CartRequestSchema>;
 
+export const ArchetypeSaveRequestSchema = z.object({
+  code: z.string().min(1),
+  state: ConfiguratorStateSchema,
+  referenceImage: ReferenceImageSchema.optional(),
+});
+export type ArchetypeSaveRequest = z.infer<typeof ArchetypeSaveRequestSchema>;
+
 export type ValidationSeverity = "error" | "warning";
 
 export interface ValidationIssue {

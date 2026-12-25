@@ -195,7 +195,13 @@ async function setToggle(page, label, checked) {
 }
 
 async function clickStepper(page, fieldLabel, direction, times = 1) {
-  const field = page.locator(".stepper-field", { hasText: fieldLabel });
+  const escaped = fieldLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const field = page
+    .locator(".stepper-field")
+    .filter({
+      has: page.locator(".stepper-field__label", { hasText: new RegExp(`^${escaped}$`) }),
+    })
+    .first();
   const buttonName = direction === "add" ? /^Añadir / : /^Quitar /;
   const button = field.getByRole("button", { name: buttonName });
   for (let index = 0; index < times; index += 1) {

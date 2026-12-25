@@ -289,11 +289,13 @@ export function solveGeometry(
   }
 
   const shelfCount = state.interior.shelvesCount;
-  const divisionsPerShelf = state.interior.verticalDivisionsPerShelf;
+  const divisionsPerLevel = state.interior.verticalDivisionsPerShelf;
   const shelfDepthMm = Math.max(80, D - 20);
+  const shelfTops: number[] = [];
   for (let i = 0; i < shelfCount; i++) {
     const fraction = (i + 1) / (shelfCount + 1);
     const shelfTopY = bounds.bottomYmm + bounds.availableHeightMm * fraction;
+    shelfTops.push(shelfTopY);
     panels.push({
       id: `${instanceId}-shelf-${i + 1}`,
       label: `Repisa ${i + 1}`,
@@ -307,35 +309,64 @@ export function solveGeometry(
       flat: { widthMm: bounds.innerWidthMm, heightMm: shelfDepthMm },
       edgeBanding: { top: true },
     });
-    if (divisionsPerShelf > 0) {
-      const nextShelfTopY =
-        i + 1 < shelfCount
-          ? bounds.bottomYmm + bounds.availableHeightMm * ((i + 2) / (shelfCount + 1))
-          : null;
-      const bayTopY = nextShelfTopY !== null ? nextShelfTopY - t : bounds.ceilingYmm;
-      const bayHeightMm = Math.floor(bayTopY - shelfTopY);
-      if (bayHeightMm > 0) {
-        for (let j = 0; j < divisionsPerShelf; j++) {
-          const dividerX = t + (bounds.innerWidthMm * (j + 1)) / (divisionsPerShelf + 1);
-          panels.push({
-            id: `${instanceId}-shelf-${i + 1}-divider-${j + 1}`,
-            label: `División vertical repisa ${i + 1} - ${j + 1}`,
-            role: "vertical_divider",
-            materialId: primary.id,
-            thicknessMm: t,
-            grain: "vertical",
-            sizeMm: { x: t, y: bayHeightMm, z: shelfDepthMm },
-            positionMm: {
-              x: dividerX,
-              y: shelfTopY + bayHeightMm / 2,
-              z: D / 2,
-            },
-            rotationZRad: 0,
-            flat: { widthMm: shelfDepthMm, heightMm: bayHeightMm },
-            edgeBanding: { right: true },
-          });
-        }
+  }
+
+  if (divisionsPerLevel > 0) {
+    const addVerticalDivisions = (
+      idPrefix: string,
+      labelBase: string,
+      bottomY: number,
+      heightMm: number
+    ) => {
+      const roundedHeight = Math.floor(heightMm);
+      if (roundedHeight <= 0) return;
+      for (let j = 0; j < divisionsPerLevel; j++) {
+        const dividerX = t + (bounds.innerWidthMm * (j + 1)) / (divisionsPerLevel + 1);
+        panels.push({
+          id: `${idPrefix}-${j + 1}`,
+          label: `${labelBase} ${j + 1}`,
+          role: "vertical_divider",
+          materialId: primary.id,
+          thicknessMm: t,
+          grain: "vertical",
+          sizeMm: { x: t, y: roundedHeight, z: shelfDepthMm },
+          positionMm: {
+            x: dividerX,
+            y: bottomY + roundedHeight / 2,
+            z: D / 2,
+          },
+          rotationZRad: 0,
+          flat: { widthMm: shelfDepthMm, heightMm: roundedHeight },
+          edgeBanding: { right: true },
+        });
       }
+    };
+
+    // Cada división horizontal del cuerpo (fondo/cajones, vanos entre repisas y
+    // último vano) recibe sus propias divisiones verticales. Sin repisas, el
+    // espacio inferior se considera una división horizontal más.
+    for (let level = 0; level <= shelfCount; level++) {
+      const levelBottomY = level === 0 ? bounds.bottomYmm : shelfTops[level - 1]!;
+      const levelTopY =
+        level < shelfCount ? shelfTops[level]! - t : bounds.ceilingYmm;
+      addVerticalDivisions(
+        `${instanceId}-level-${level + 1}-divider`,
+        `División vertical nivel ${level + 1} -`,
+        levelBottomY,
+        levelTopY - levelBottomY
+      );
+    }
+
+    // El maletero superior, cuando existe, es otra división horizontal con sus
+    // propias divisiones verticales.
+    if (bounds.topCompartmentBaseTopYmm !== null) {
+      const compHeightMm = toMm(state.topCompartment.heightCm);
+      addVerticalDivisions(
+        `${instanceId}-top-compartment-divider`,
+        "División vertical maletero -",
+        bounds.topCompartmentBaseTopYmm,
+        compHeightMm
+      );
     }
   }
 

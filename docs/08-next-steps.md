@@ -29,11 +29,11 @@
 | [FIX-020](#fix-020--flujo-de-estimación-de-costos-con-fee-de-fabricación-y-ejemplos) | Flujo de estimación de costos con fee de fabricación y ejemplos | Core / BFF / Odoo / Docs | Alta | Hecho |
 | [FIX-021](#fix-021--contenido-del-sitio-web-odoo-fábrica-insumos-y-accesorios) | Contenido del sitio web Odoo (fábrica, insumos y accesorios) | Odoo Website / Contenido | Media | Hecho |
 | [FIX-022](#fix-022--guardar-arquetipo-desde-la-configuración-visual) | Guardar arquetipo desde la configuración visual | Odoo / UI / Catálogo | Alta | Hecho |
-| [FIX-023](#fix-023--divisiones-verticales-por-repisa-en-despiece-y-componentes) | Divisiones verticales por repisa en geometría, despiece y componentes | Core / UI / Odoo / Docs | Alta | Hecho |
+| [FIX-023](#fix-023--divisiones-verticales-por-división-horizontal-en-despiece-y-componentes) | Divisiones verticales por división horizontal en geometría, despiece y componentes | Core / UI / Odoo / Docs | Alta | Hecho |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
 
-> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **implementados** (addon `infiniti_manufacturing` v1.1.0, snapshot de fabricación en `src/core`/BFF, pruebas y guía con capturas). Las decisiones D-01 a D-13 quedaron resueltas con las recomendaciones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). **FIX-017** también quedó **implementado**: imagen de referencia del mueble a fabricar (captura 3D/fallback 2D, almacenamiento inmutable, PDF y orden de fabricación). **FIX-018**, **FIX-019**, **FIX-020**, **FIX-021**, **FIX-022** y **FIX-023** quedaron **implementados** el 2026-12-24: imagen de referencia en arquetipos, despiece exclusivo del fabricante, flujo de costos con fee de fabricación en core/BFF/Odoo, sitio web Odoo con páginas, tienda de insumos y enlaces cruzados a los configuradores, guardado explícito del arquetipo desde la configuración visual y divisiones verticales por repisa en geometría/despiece/componentes; detalles en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md), [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md) y las secciones FIX-022/FIX-023.
+> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **implementados** (addon `infiniti_manufacturing` v1.1.0, snapshot de fabricación en `src/core`/BFF, pruebas y guía con capturas). Las decisiones D-01 a D-13 quedaron resueltas con las recomendaciones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). **FIX-017** también quedó **implementado**: imagen de referencia del mueble a fabricar (captura 3D/fallback 2D, almacenamiento inmutable, PDF y orden de fabricación). **FIX-018**, **FIX-019**, **FIX-020**, **FIX-021**, **FIX-022** y **FIX-023** quedaron **implementados** el 2026-12-24: imagen de referencia en arquetipos, despiece exclusivo del fabricante, flujo de costos con fee de fabricación en core/BFF/Odoo, sitio web Odoo con páginas, tienda de insumos y enlaces cruzados a los configuradores, guardado explícito del arquetipo desde la configuración visual y divisiones verticales por división horizontal en geometría/despiece/componentes; detalles en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md), [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md) y las secciones FIX-022/FIX-023.
 
 ---
 
@@ -723,7 +723,7 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 - **Core:** `bom.ts` calcula `fabricationOperationsCents` (tipos de material × duración × tarifa/hora + ensamblaje + acabados si hay canto), `fabricationFeeFixedCents`, `fabricationFeeCents`, `costTotalCents`, margen y total; `fabricationOperations[]` desglosa cada operación. `manufacturing.ts` congela `costs` (con `operations[]` y moneda) en el snapshot determinista.
 - **Catálogo/BFF/Odoo:** `/infiniti/api/v1/catalog` expone tarifas/duraciones por tipo de material, tarifas de ensamblaje/acabados y `fabricationFeeFixedCents` por arquetipo; el BFF recalcula el precio con fee y lo envía a Odoo. Addon `infiniti_configurator` v1.7.0 (migración `19.0.1.7.0`) añade `fabrication_fee_fixed`; `infiniti_manufacturing` v1.1.0 (migración `19.0.1.1.0`) completa tarifas/hora de centros. Semilla local: fee fijo 10 USD/arquetipo, tarifas 12/14/16/18/15/13 USD/h y duraciones 30/35/40/45/45/30 min.
 - **Fabricante:** el PDF histórico añade **Costos de fabricación (uso interno)** con materiales, operaciones (min × tarifa/hora), fee fijo, margen y precio; `snapshot_json` y `totals_json` conservan el desglose. El cliente ve solo el desglose comercial agregado sin operaciones ni despiece.
-- **Verificación:** `npm test` **106/106** (nuevos tests de fee, operaciones multi-tipo, snapshot, división vertical y BFF); ejemplos A–D documentados contra el catálogo semilla con 1 división vertical por repisa; UI real muestra **341,60 USD** (A), **510,69 USD** (B) y **221,62 USD** (C); pedido `S00026`/configuración `27`/`WH/MO/00010` guarda fee `33,75 USD`, 10 piezas (2 divisiones verticales) y PDF con costos; capturas del instructivo y administración regeneradas (`06-resumen.png`).
+- **Verificación:** `npm test` **109/109** (nuevos tests de fee, operaciones multi-tipo, snapshot, división vertical y BFF); ejemplos A–D documentados contra el catálogo semilla con 1 división vertical por división horizontal; UI real muestra **347,22 USD** (A), **521,11 USD** (B) y **225,63 USD** (C); pedido `S00028`/configuración `29`/`WH/MO/00011` guarda fee `33,75 USD`, 11 piezas (3 divisiones verticales) y PDF con costos; capturas del instructivo y administración regeneradas (`06-resumen.png`).
 
 **Criterios de aceptación:**
 
@@ -746,9 +746,17 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 - **Páginas publicadas:** Inicio (`/`), Fábrica (`/fabrica`), Muebles a medida (`/muebles-a-medida`), Guías (`/guias`), Contacto (`/contacto`), gracias (`/contacto-gracias`) y legales (`/privacidad`, `/terminos`, `/envios-devoluciones`, `/garantia`), con SEO, menú principal y pie de página propio.
 - **Tienda:** 4 categorías y 8 productos publicados (cajas/cestos plegables, set de 3 cajas, organizador de cajón, corredera telescópica y tablero de melamina) con imágenes generadas, ficha HTML, especificaciones, SEO, precio de ejemplo y stock inicial (25 ud).
-- **Enlaces cruzados:** cada ficha de producto incluye bloque **¿Necesitas un mueble a medida?** con enlaces a `/configurador/`, `/muebles-a-medida`, `/shop` y a cada configurador por arquetipo (`/configurador/?arquetipo=<code>`); las tarjetas de arquetipos enlazan al configurador visual con el arquetipo preseleccionado; Odoo añade el botón **Guardar y abrir configurador visual** en el formulario (y acceso en la lista) de arquetipos; la barra superior del configurador enlaza a Inicio, Muebles a medida y Tienda.
-- **Deep link del configurador:** `?arquetipo=<code>` (o `?archetype=`) preselecciona el arquetipo activo, carga sus valores recomendados y limpia el parámetro de la URL.
-- **Verificación:** 32 enlaces internos revisados con 0 fallos; `GET /configurador/?arquetipo=custom_bench` muestra Banco / mueble bajo y **221,62 USD** sin errores de consola; capturas reales en `docs/guias/img/web/` con `npm run docs:screenshots:web`.
+- **Componentes del theme Odoo:** las páginas (`website_content.py`), la ficha de producto y el pie (`views/website_templates.xml`) usan snippets y clases del theme de Odoo Website (`s_title`, `s_text_block`, `s_features`, `s_call_to_action`, `s_card`, `o_cc o_cc1..5`, `bg-o-color-*`/`text-o-color-*`, `btn-primary`, formularios `s_website_form`) sin colores hexadecimales ni gradientes fijos en el HTML, de modo que la paleta y tipografía del Website se aplican automáticamente.
+- **Enlaces cruzados:** cada ficha de producto incluye bloque **¿Necesitas un mueble a medida?** con enlaces a `/configurador/`, `/muebles-a-medida`, `/shop` y a cada configurador por arquetipo (`/configurador/?arquetipo=<code>`); las tarjetas de arquetipos enlazan al configurador visual con el arquetipo preseleccionado; Odoo añade el botón **Guardar y abrir configurador visual** en el formulario (y acceso en la lista) de arquetipos, que abre `/configurador/?arquetipo=<code>&modo=arquetipo`; la barra superior del configurador enlaza a Inicio, Muebles a medida y Tienda.
+- **Deep link del configurador:** `?arquetipo=<code>` (o `?archetype=`) preselecciona el arquetipo activo, carga sus valores recomendados y limpia el parámetro de la URL; con `&modo=arquetipo` la SPA entra en modo editor del arquetipo.
+- **Verificación:** 32 enlaces internos revisados con 0 fallos; todas las páginas y fichas de producto responden `200` con 0 errores de consola; `GET /configurador/?arquetipo=custom_bench` muestra Banco / mueble bajo y **225,63 USD**; las páginas y fichas renderizan con los componentes del theme; capturas reales en `docs/guias/img/web/` con `npm run docs:screenshots:web`.
+
+**Criterios de aceptación:**
+
+- [x] Páginas Inicio, Fábrica, Muebles a medida y Contacto publicadas en Odoo Website con los textos generados y el theme activo.
+- [x] Tienda con categorías y al menos 8 productos de ejemplo publicados con ficha, imágenes, precio y stock inicial configurados.
+- [x] Menú y CTAs al configurador y a los configuradores por arquetipo operativos; enlaces internos sin errores.
+- [x] SEO básico y páginas legales enlazadas; textos de ejemplo sin copiar literalmente contenido de terceros (revisión comercial final y datos definitivos a cargo del negocio).
 
 ---
 
@@ -760,45 +768,39 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 **Implementado:**
 
-- El formulario visual de `infiniti.archetype` incorpora el botón explícito **Guardar arquetipo** (`special="save"`) y **Guardar y abrir configurador visual** (botón de objeto que guarda el registro pendiente y abre `/configurador/?arquetipo=<code>`); la acción valida que exista código y muestra un error claro si falta.
-- El alta por **Nuevo** + **Guardar arquetipo** persiste correctamente; **Guardar y abrir configurador visual** guarda primero y abre el configurador con el deep link del arquetipo (verificado con Playwright/Odoo 19 y limpieza de registros temporales).
-- Guía de administración actualizada con el procedimiento y la captura del formulario.
+- El formulario visual de `infiniti.archetype` incorpora el botón explícito **Guardar arquetipo** (`special="save"`) y **Guardar y abrir configurador visual** (botón de objeto que guarda el registro pendiente y abre `/configurador/?arquetipo=<code>&modo=arquetipo`); la acción valida que exista código y muestra un error claro si falta.
+- En **modo arquetipo** la SPA muestra la insignia **Modo arquetipo**, oculta **Añadir al carrito** y muestra **Guardar arquetipo**. Al guardar envía el estado actual (dimensiones, maletero, repisas, divisiones verticales, cajones, holgura y materiales/herraje) y la **referencia visual** capturada (3D o fallback 2D) a `POST /api/v1/archetype`; el BFF valida con Zod/core y reenvía cookie/host/proto a `POST /infiniti/api/v1/archetype`.
+- Odoo exige `base.group_system` (403 para no administradores), valida configuración y código del arquetipo (400 si no coinciden o la configuración es inválida) y persiste los valores recomendados y `reference_image`; el catálogo expone después la imagen como `referenceImageDataUrl`.
+- Verificación Playwright/Odoo 19 real: alta del arquetipo temporal `demo_visual_editor2`, apertura en modo arquetipo, cambio de repisas a 3 y divisiones a 2, guardado desde la SPA con éxito y referencia JPEG persistida (26 840 bytes), catálogo con `referenceImageDataUrl`; registro temporal eliminado y 0 errores de consola. La guía de administración documenta el procedimiento.
 
 **Criterios de aceptación:**
 
 - [x] El formulario visual de arquetipos permite guardar altas y ediciones con un botón visible.
-- [x] La opción **Guardar y abrir configurador visual** guarda el registro antes de abrir el configurador con `?arquetipo=<code>`.
-- [x] Un arquetipo sin código no abre el configurador visual y muestra un mensaje comprensible.
+- [x] **Guardar y abrir configurador visual** guarda el registro antes de abrir el configurador con `?arquetipo=<code>&modo=arquetipo`; un arquetipo sin código no abre el configurador y muestra un mensaje comprensible.
+- [x] En modo arquetipo la SPA oculta **Añadir al carrito**, muestra **Guardar arquetipo** y persiste valores recomendados + referencia visual en Odoo; solo administradores pueden guardar.
 - [x] Verificación real y documentación actualizadas; sin errores de consola.
 
 ---
 
-## FIX-023 — Divisiones verticales por repisa en despiece y componentes
+## FIX-023 — Divisiones verticales por división horizontal en despiece y componentes
 
 **Estado:** Hecho (2026-12-24). **Prioridad:** Alta. **Área:** Core / UI / Odoo / Docs.
 
-**Objetivo:** añadir a la configuración del mueble las **divisiones verticales por cada repisa**, de modo que se reflejen en la geometría 3D, el despiece, el listado de componentes, el peso y los costos.
+**Objetivo:** añadir a la configuración del mueble las **divisiones verticales por cada división horizontal** (nivel inferior con/sin cajones, vanos entre repisas, último vano y maletero), de modo que se reflejen en la geometría 3D, el despiece, el listado de componentes, el peso y los costos.
 
 **Implementado:**
 
 - **Estado y arquetipos:** `interior.verticalDivisionsPerShelf` (entero, semilla/default `1`, límites por arquetipo `0–6`); `infiniti.archetype` añade `default_vertical_divisions_per_shelf`, `min_vertical_divisions_per_shelf` y `max_vertical_divisions_per_shelf`; migración `19.0.1.8.0`; catálogo/Odoo exponen `verticalDivisionsPerShelf` y límites; validación core con `VERTICAL_DIVISIONS_TOO_TIGHT` (aviso si el compartimento queda <80 mm).
-- **Geometría y fabricación:** `geometry.ts` genera un panel `role: "vertical_divider"` por cada división y repisa sobre la repisa (desde su cara superior hasta la repisa siguiente o el techo interior), repartido en el ancho interior; etiqueta `División vertical repisa i - j`, material principal, fondo de repisa y canto frontal. Entra en el BOM, plan de corte, snapshot de piezas/componentes, PDF histórico del fabricante, peso y costos; si no hay repisas no se generan.
-- **UI:** paso 4 **Interior** añade el control **Divisiones verticales por repisa** (deshabilitado sin repisas) y el resumen del paso 6 lo muestra.
-- **Verificación:** `npm test` **106/106** (88 core + 18 BFF; tests de geometría de divisiones, ausencia sin repisas, límites/aviso de estrechez, normalización en wizard y snapshot de piezas/componentes); `npm run build`/`server:build`; E2E `S00026`/configuración `27`/`WH/MO/00010` con 10 piezas, 2 divisiones verticales en snapshot y PDF (72,5 KB); UI real **341,60 USD** por defecto y **510,69 USD** en el ejemplo B; capturas regeneradas.
+- **Geometría y fabricación:** `geometry.ts` genera `verticalDivisionsPerShelf` paneles `role: "vertical_divider"` en **cada división horizontal** del cuerpo: nivel inferior (aunque haya cajones; sin repisas ni cajones ese espacio es el nivel 1), vanos entre repisas y último vano hasta el techo interior, más el **maletero superior** cuando está activo. Cada panel usa material principal, fondo `max(80, D − 20)` mm, canto frontal y la altura libre de su nivel; etiquetas `División vertical nivel i - j` y `División vertical maletero - j`. Entra en el BOM, plan de corte, snapshot de piezas/componentes, PDF histórico del fabricante, peso y costos.
+- **UI:** paso 4 **Interior** añade el control **Divisiones verticales por división horizontal** (siempre habilitado dentro de los límites del arquetipo) con la ayuda de que se aplica al nivel inferior, a cada vano entre repisas y al maletero; el resumen del paso 6 muestra el valor (`div. vert./nivel`).
+- **Verificación:** `npm test` **109/109** (88 core + 21 BFF; tests de geometría por nivel, maletero, banco con varias divisiones, espacio inferior sin repisas ni cajones, 0 divisiones, límites/aviso de estrechez, normalización en wizard y snapshot de piezas/componentes); `npm run build`/`server:build`; ejemplos A–D y E sin repisas/cajones calculados (A **347,22**, B **521,11**, C **225,63**, D **284,12**, E **159,59 USD**); E2E `S00028`/configuración `29`/`WH/MO/00011` con 11 piezas y 3 divisiones verticales (niveles 1–3) en snapshot y PDF de 72,7 KB; UI real **347,22 USD** por defecto y **521,11 USD** en el ejemplo B (5 divisiones: 4 niveles + maletero); capturas regeneradas.
 
 **Criterios de aceptación:**
 
-- [x] La configuración del mueble permite indicar divisiones verticales por repisa con límites del arquetipo.
-- [x] Cada división se materializa como panel independiente en geometría 3D y despiece.
+- [x] La configuración del mueble permite indicar divisiones verticales por división horizontal con límites del arquetipo, aplicables al nivel inferior (con o sin cajones), a cada vano entre repisas y al maletero.
+- [x] Cada división se materializa como panel independiente en geometría 3D y despiece (incluidos los niveles inferiores y el maletero).
 - [x] El listado de componentes, piezas del PDF, peso y costos incluyen las divisiones verticales.
 - [x] Tests, migración, verificación real y documentación actualizados.
-
-**Criterios de aceptación:**
-
-- [x] Páginas Inicio, Fábrica, Muebles a medida y Contacto publicadas en Odoo Website con los textos generados.
-- [x] Tienda con categorías y al menos 8 productos de ejemplo publicados con ficha, imágenes, precio y stock inicial configurados.
-- [x] Menú y CTAs al configurador y a los configuradores por arquetipo operativos; enlaces internos sin errores.
-- [x] SEO básico y páginas legales enlazadas; textos de ejemplo sin copiar literalmente contenido de terceros (revisión comercial final y datos definitivos a cargo del negocio).
 
 ---
 
@@ -848,7 +850,7 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 4. **FIX-017 — Imagen de referencia del mueble a fabricar:** implementado y verificado el 2026-12-24. Captura 3D/fallback 2D en el configurador, almacenamiento inmutable en documento/MO, PDF con imagen y evidencia E2E (`S00017` / `WH/MO/00008`).
 5. **FIX-018 — Imagen de referencia en el alta visual de arquetipos:** implementado y verificado el 2026-12-24 (`infiniti.archetype.reference_image`, `referenceImageDataUrl` en catálogo, tarjeta del cliente; creación visual de arquetipo temporal y limpieza).
 6. **FIX-019 — Despiece exclusivo del fabricante:** implementado el 2026-12-24; el cliente no ve piezas/cortes/componentes en el configurador, mientras el cálculo interno y el despiece histórico/PDF en Odoo siguen activos para costos y fabricación.
-7. **FIX-020 — Flujo de estimación de costos con fee de fabricación:** implementado y verificado el 2026-12-24 (fee fijo + tarifas/hora de centros, snapshot con operaciones y PDF de costos, ejemplos A–D, tests 106/106, pedido `S00026`). Ver [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md).
+7. **FIX-020 — Flujo de estimación de costos con fee de fabricación:** implementado y verificado el 2026-12-24 (fee fijo + tarifas/hora de centros, snapshot con operaciones y PDF de costos, ejemplos A–D, tests 109/109, pedido `S00028`). Ver [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md).
 8. **FIX-021 — Contenido del sitio web Odoo:** implementado y verificado el 2026-12-24 (páginas, menú, tienda con 4 categorías/8 productos, enlaces productos↔configurador y arquetipos↔configurador visual, capturas `docs/guias/img/web/`). Ver [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md).
 9. **FIX-022 — Guardar arquetipo desde la configuración visual:** implementado y verificado el 2026-12-24 (botón **Guardar arquetipo** y **Guardar y abrir configurador visual**, validación de código y alta real desde Odoo).
-10. **FIX-023 — Divisiones verticales por repisa:** implementado y verificado el 2026-12-24 (campo/límites en arquetipo y UI, paneles `vertical_divider` en geometría/despiece/componentes/PDF, pedido `S00026`/`WH/MO/00010`, tests 106/106).
+10. **FIX-023 — Divisiones verticales por división horizontal:** implementado y verificado el 2026-12-24 (campo/límites en arquetipo y UI, paneles `vertical_divider` en geometría/despiece/componentes/PDF, pedido `S00028`/`WH/MO/00011`, tests 109/109).

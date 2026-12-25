@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import re
 from io import BytesIO
 
@@ -42,6 +43,56 @@ _DEFAULT_THEME_FONTS = {
 }
 _NAMED_COLORS = {"white": "#FFFFFF", "black": "#000000"}
 _FONT_STACK_RE = re.compile(r"^[A-Za-z0-9\s,\"_.\-]{1,260}$")
+_ARCHETYPE_IMAGE_DATA_RE = re.compile(r"^data:(image/(?:png|jpeg|webp));base64,(.+)$", re.S)
+_MAX_ARCHETYPE_IMAGE_BYTES = 1_000_000
+
+
+def _parse_archetype_reference_image(reference):
+    if not isinstance(reference, dict):
+        raise ValidationError("La referencia visual del arquetipo no tiene un formato válido.")
+    data_url = reference.get("dataUrl")
+    if not isinstance(data_url, str) or not data_url.strip():
+        raise ValidationError("La referencia visual del arquetipo está vacía.")
+    match = _ARCHETYPE_IMAGE_DATA_RE.match(data_url.strip())
+    if not match:
+        raise ValidationError(
+            "La referencia visual del arquetipo debe ser PNG, JPEG o WebP en data URL base64."
+        )
+    encoded = re.sub(r"\s+", "", match.group(2))
+    if len(encoded) > 1_400_000:
+        raise ValidationError("La referencia visual del arquetipo supera el tamaño máximo permitido.")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except Exception as error:
+        raise ValidationError("La referencia visual del arquetipo no es base64 válido.") from error
+    if not raw or len(raw) > _MAX_ARCHETYPE_IMAGE_BYTES:
+        raise ValidationError("La referencia visual del arquetipo está vacía o supera el tamaño permitido.")
+    try:
+        from PIL import Image
+
+        with Image.open(BytesIO(raw)) as image:
+            image.verify()
+    except Exception as error:
+        raise ValidationError("El contenido de la referencia visual del arquetipo no es válido.") from error
+    return base64.b64encode(raw)
+
+
+def _number_value(container, key, label, minimum=None):
+    value = container.get(key) if isinstance(container, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValidationError("El campo %s del arquetipo no es un número válido." % label)
+    numeric = float(value)
+    if minimum is not None and numeric < minimum:
+        raise ValidationError("El campo %s del arquetipo no puede ser menor que %s." % (label, minimum))
+    return numeric
+
+
+def _int_value(container, key, label, minimum=0):
+    value = _number_value(container, key, label, minimum)
+    rounded = int(value)
+    if abs(value - rounded) > 1e-9:
+        raise ValidationError("El campo %s del arquetipo debe ser un número entero." % label)
+    return rounded
 
 
 def _css_var(css_text, name):
@@ -168,6 +219,111 @@ class InfinitiConfiguratorController(http.Controller):
         if payload is None:
             return _json({"error": "Falta configurar el producto configurable en Odoo"}, 503)
         return _json(payload)
+
+    @http.route(
+        "/infiniti/api/v1/archetype",
+        type="http",
+        auth="public",
+        methods=["POST"],
+        csrf=False,
+    )
+    def save_archetype(self, **kwargs):
+        denied = _check_token()
+        if denied:
+            return denied
+        if not request.env.user.has_group("base.group_system"):
+            return _json(
+                {"error": "Solo un administrador de Odoo puede guardar arquetipos."}, 403
+            )
+        try:
+            payload = json.loads(request.httprequest.get_data(as_text=True) or "{}")
+        except ValueError:
+            return _json({"error": "JSON inválido"}, 400)
+        if not isinstance(payload, dict):
+            return _json({"error": "Payload de arquetipo inválido"}, 400)
+        code = payload.get("code")
+        config = payload.get("state")
+        if not isinstance(code, str) or not code.strip() or not isinstance(config, dict):
+            return _json({"error": "Faltan el código o la configuración del arquetipo"}, 400)
+        try:
+            return self._save_archetype(code.strip(), config, payload.get("referenceImage"))
+        except (UserError, ValidationError) as error:
+            request.env.cr.rollback()
+            return _json({"error": str(error)}, 400)
+        except Exception:
+            _logger.exception("No se pudo guardar la configuración visual del arquetipo")
+            request.env.cr.rollback()
+            return _json({"error": "No se pudo guardar el arquetipo"}, 500)
+
+    def _save_archetype(self, code, config, reference):
+        env = request.env
+        if config.get("archetype") not in (code, None):
+            raise ValidationError("El código del arquetipo no coincide con la configuración enviada.")
+        Archetype = env["infiniti.archetype"].sudo().with_context(active_test=False)
+        archetype = Archetype.search([("code", "=", code)], limit=1)
+        if not archetype:
+            raise ValidationError("Arquetipo no encontrado en Odoo: %s" % code)
+        dimensions = config.get("dimensions") or {}
+        top_compartment = config.get("topCompartment") or {}
+        interior = config.get("interior") or {}
+        materials = config.get("materials") or {}
+        if not all(isinstance(item, dict) for item in (dimensions, top_compartment, interior, materials)):
+            raise ValidationError("La configuración del arquetipo está incompleta.")
+
+        Material = env["infiniti.material"].sudo().with_context(active_test=False)
+        Hardware = env["infiniti.hardware"].sudo().with_context(active_test=False)
+
+        def resolve(records, key, label):
+            code_value = materials.get(key)
+            if not isinstance(code_value, str) or not code_value.strip():
+                raise ValidationError("Falta el %s del arquetipo." % label)
+            record = records.search([("code", "=", code_value.strip())], limit=1)
+            if not record:
+                raise ValidationError("No se encontró el %s del arquetipo: %s" % (label, code_value))
+            return record.id
+
+        vals = {
+            "default_width_cm": _number_value(dimensions, "widthCm", "ancho recomendado", 0.001),
+            "default_depth_cm": _number_value(dimensions, "depthCm", "fondo recomendado", 0.001),
+            "default_height_left_cm": _number_value(
+                dimensions, "heightLeftCm", "alto izquierdo recomendado", 0.001
+            ),
+            "default_height_right_cm": _number_value(
+                dimensions, "heightRightCm", "alto derecho recomendado", 0.001
+            ),
+            "default_top_compartment_enabled": bool(top_compartment.get("enabled")),
+            "default_top_compartment_height_cm": _number_value(
+                top_compartment, "heightCm", "alto de maletero recomendado", 0.001
+            ),
+            "default_shelves_count": _int_value(interior, "shelvesCount", "repisas recomendadas"),
+            "default_vertical_divisions_per_shelf": _int_value(
+                interior, "verticalDivisionsPerShelf", "divisiones verticales recomendadas"
+            ),
+            "default_drawers_count": _int_value(interior, "drawersCount", "cajones recomendados"),
+            "default_drawer_gap_mm": _number_value(
+                interior, "drawerGapMm", "holgura de cajones recomendada", 0
+            ),
+            "default_primary_material_id": resolve(Material, "primaryId", "material principal"),
+            "default_secondary_material_id": resolve(Material, "secondaryId", "material secundario"),
+            "default_hardware_id": resolve(Hardware, "hardwareId", "herraje"),
+        }
+        reference_saved = False
+        if reference is not None:
+            vals["reference_image"] = _parse_archetype_reference_image(reference)
+            reference_saved = True
+        archetype.write(vals)
+        return _json(
+            {
+                "ok": True,
+                "code": archetype.code,
+                "referenceImageSaved": reference_saved,
+                "archetype": {
+                    "id": archetype.id,
+                    "code": archetype.code,
+                    "name": archetype.name,
+                },
+            }
+        )
 
     @http.route(
         "/infiniti/api/v1/theme",

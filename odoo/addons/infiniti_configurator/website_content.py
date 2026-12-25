@@ -18,7 +18,7 @@ SEED_INTERNAL_NOTE = "[infiniti-seed] Contenido de ejemplo editable por el negoc
 def _wrap_page(key, content, *, title_attr=""):
     return """<t t-name="%s" %s>
     <t t-call="website.layout">
-        <div id="wrap" class="infiniti-website" %s>
+        <div id="wrap" %s>
 %s
         </div>
     </t>
@@ -32,95 +32,29 @@ def _wrap_page(key, content, *, title_attr=""):
 
 def _home_arch():
     content = """
-<section class="o_colored_level py-5" style="background: linear-gradient(135deg, #1f2937 0%, #3f2b3b 52%, #714B67 100%); color: #fff;">
-  <div class="container py-5">
+<section class="s_title o_cc o_cc5 o_colored_level pt64 pb64" data-snippet="s_title" data-name="Hero">
+  <div class="container s_allow_columns">
     <div class="row align-items-center g-5">
       <div class="col-lg-7">
-        <span class="badge rounded-pill text-bg-light px-3 py-2 mb-3" style="color:#3f2b3b;">Diseño y fabricación propia</span>
+        <span class="badge rounded-pill bg-o-color-3 text-o-color-1 px-3 py-2 mb-3">Diseño y fabricación propia</span>
         <h1 class="display-4 fw-bold mb-3">Muebles a medida y todo para organizar tu espacio</h1>
         <p class="lead mb-4">Diseñamos y fabricamos muebles a medida en nuestra fábrica y te acercamos tableros, herrajes, cantos y soluciones de organización para tu casa, oficina o proyecto. Configura tu mueble en 3D y compra los insumos en un mismo lugar.</p>
         <div class="d-flex flex-wrap gap-3">
-          <a class="btn btn-light btn-lg fw-semibold" href="/configurador/">Configurar mueble a medida</a>
-          <a class="btn btn-outline-light btn-lg" href="/shop">Comprar insumos y accesorios</a>
+          <a class="btn btn-primary btn-lg" href="/configurador/">Configurar mueble a medida</a>
+          <a class="btn btn-light btn-lg" href="/shop">Comprar insumos y accesorios</a>
         </div>
       </div>
       <div class="col-lg-5">
-        <div class="p-4 rounded-4" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.22);">
-          <p class="text-uppercase small fw-semibold mb-2" style="letter-spacing:.08em; color:#F0CDA8;">Configurador 3D + tienda</p>
-          <h3 class="h4 mb-3">De la idea al taller en un mismo lugar</h3>
-          <ul class="list-unstyled mb-0">
-            <li class="mb-2"><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Elige el arquetipo y ajusta medidas, repisas, divisiones verticales y cajones.</li>
-            <li class="mb-2"><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Selecciona tableros, cantos y herrajes del catálogo.</li>
-            <li class="mb-2"><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Mira el precio orientativo y añade tu mueble al carrito.</li>
-            <li><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Completa tu proyecto con cajas, cestos y ferretería.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="py-5 bg-light">
-  <div class="container">
-    <div class="row g-4">
-      <div class="col-md-6 col-lg-3">
-        <div class="card h-100 border-0 shadow-sm"><div class="card-body p-4">
-          <span class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:44px;height:44px;background:#F0CDA8;color:#3f2b3b;"><i class="fa fa-ruler-combined"/></span>
-          <h3 class="h5">Fabricación a medida</h3>
-          <p class="text-muted mb-0">Muebles hechos en nuestra fábrica con las medidas, materiales y acabados que elijas.</p>
-        </div></div>
-      </div>
-      <div class="col-md-6 col-lg-3">
-        <div class="card h-100 border-0 shadow-sm"><div class="card-body p-4">
-          <span class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:44px;height:44px;background:#F0CDA8;color:#3f2b3b;"><i class="fa fa-tag"/></span>
-          <h3 class="h5">Precio transparente</h3>
-          <p class="text-muted mb-0">Configura y ve el precio orientativo; la cotización final se calcula con el catálogo y los impuestos de Odoo.</p>
-        </div></div>
-      </div>
-      <div class="col-md-6 col-lg-3">
-        <div class="card h-100 border-0 shadow-sm"><div class="card-body p-4">
-          <span class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:44px;height:44px;background:#F0CDA8;color:#3f2b3b;"><i class="fa fa-cube"/></span>
-          <h3 class="h5">Insumos y accesorios</h3>
-          <p class="text-muted mb-0">Tableros, cantos, herrajes, cajas y cestos plegables para completar tu mueble o tu proyecto.</p>
-        </div></div>
-      </div>
-      <div class="col-md-6 col-lg-3">
-        <div class="card h-100 border-0 shadow-sm"><div class="card-body p-4">
-          <span class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:44px;height:44px;background:#F0CDA8;color:#3f2b3b;"><i class="fa fa-truck"/></span>
-          <h3 class="h5">Del taller a tu puerta</h3>
-          <p class="text-muted mb-0">Producción propia y entrega coordinada con seguimiento de tu pedido.</p>
-        </div></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="py-5">
-  <div class="container">
-    <div class="row align-items-center g-5">
-      <div class="col-lg-6">
-        <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Configura tu mueble en 3D</span>
-        <h2 class="display-6 fw-bold mt-2 mb-3">Tu mueble, tus medidas, en tiempo real</h2>
-        <p class="lead text-muted">Elige un arquetipo, ajusta las medidas, el maletero, las repisas, las divisiones verticales por repisa y los cajones, y selecciona los tableros y herrajes. El visor 3D se actualiza al instante con el catálogo real de Odoo.</p>
-        <div class="d-grid gap-2 mb-4">
-          <t t-set="home_archetypes" t-value="env['infiniti.archetype'].sudo().search([('active', '=', True)], order='sequence, id')"/>
-          <t t-foreach="home_archetypes" t-as="archetype">
-            <a class="d-flex align-items-center justify-content-between border rounded-3 px-3 py-3 text-decoration-none text-dark bg-white shadow-sm" t-attf-href="/configurador/?arquetipo=#{archetype.code}">
-              <span><span class="fs-4 me-2" t-out="archetype.icon or '▭'"/> <strong t-out="archetype.name"/><br/><small class="text-muted" t-out="archetype.description or ''"/></span>
-              <span class="btn btn-sm btn-outline-primary">Configurar</span>
-            </a>
-          </t>
-        </div>
-        <a class="btn btn-primary btn-lg" href="/configurador/">Abrir configurador 3D</a>
-        <a class="btn btn-link btn-lg" href="/muebles-a-medida">Ver todos los muebles a medida</a>
-      </div>
-      <div class="col-lg-6">
-        <div class="rounded-4 p-4 shadow-sm" style="background:#f8f5f2;border:1px solid #eadfd5;">
-          <div class="row g-3">
-            <div class="col-6"><div class="bg-white rounded-3 p-3 h-100 border"><i class="fa fa-cubes fa-2x text-primary mb-2"/><h3 class="h6 mt-2">Catálogo dinámico</h3><p class="small text-muted mb-0">Materiales, tipos, colores, tableros y herrajes administrados desde Odoo.</p></div></div>
-            <div class="col-6"><div class="bg-white rounded-3 p-3 h-100 border"><i class="fa fa-calculator fa-2x text-primary mb-2"/><h3 class="h6 mt-2">Precio y peso</h3><p class="small text-muted mb-0">Cálculo determinista en el servidor con el desglose orientativo sin impuestos.</p></div></div>
-            <div class="col-6"><div class="bg-white rounded-3 p-3 h-100 border"><i class="fa fa-cart-plus fa-2x text-primary mb-2"/><h3 class="h6 mt-2">Carrito Odoo</h3><p class="small text-muted mb-0">Añade tu configuración al carrito y confirma el pedido en Odoo eCommerce.</p></div></div>
-            <div class="col-6"><div class="bg-white rounded-3 p-3 h-100 border"><i class="fa fa-industry fa-2x text-primary mb-2"/><h3 class="h6 mt-2">Fabricación integrada</h3><p class="small text-muted mb-0">Del pedido a la orden de fabricación con materiales, operaciones y retazos.</p></div></div>
+        <div class="s_card card o_cc o_cc1 h-100 my-0">
+          <div class="card-body p-4">
+            <p class="text-uppercase small fw-semibold text-primary mb-2">Configurador 3D + tienda</p>
+            <h3 class="h4">De la idea al taller en un mismo lugar</h3>
+            <ul class="list-unstyled mb-0">
+              <li class="mb-2"><i class="fa fa-check-circle text-primary me-2"/>Elige el arquetipo y ajusta medidas, repisas, divisiones verticales y cajones.</li>
+              <li class="mb-2"><i class="fa fa-check-circle text-primary me-2"/>Selecciona tableros, cantos y herrajes del catálogo.</li>
+              <li class="mb-2"><i class="fa fa-check-circle text-primary me-2"/>Mira el precio orientativo y añade tu mueble al carrito.</li>
+              <li><i class="fa fa-check-circle text-primary me-2"/>Completa tu proyecto con cajas, cestos y ferretería.</li>
+            </ul>
           </div>
         </div>
       </div>
@@ -128,27 +62,93 @@ def _home_arch():
   </div>
 </section>
 
-<section class="py-5 bg-light">
+<section class="s_features o_cc o_cc1 o_colored_level pt48 pb48" data-snippet="s_features" data-name="Ventajas">
   <div class="container">
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <i class="s_features_icon fa fa-ruler-combined mb-3 rounded bg-o-color-3" role="img"/>
+        <h3 class="h5-fs">Fabricación a medida</h3>
+        <p>Muebles hechos en nuestra fábrica con las medidas, materiales y acabados que elijas.</p>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <i class="s_features_icon fa fa-tag mb-3 rounded bg-o-color-3" role="img"/>
+        <h3 class="h5-fs">Precio transparente</h3>
+        <p>Configura y ve el precio orientativo; la cotización final se calcula con el catálogo y los impuestos de Odoo.</p>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <i class="s_features_icon fa fa-cube mb-3 rounded bg-o-color-3" role="img"/>
+        <h3 class="h5-fs">Insumos y accesorios</h3>
+        <p>Tableros, cantos, herrajes, cajas y cestos plegables para completar tu mueble o tu proyecto.</p>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <i class="s_features_icon fa fa-truck mb-3 rounded bg-o-color-3" role="img"/>
+        <h3 class="h5-fs">Del taller a tu puerta</h3>
+        <p>Producción propia y entrega coordinada con seguimiento de tu pedido.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s_text_block o_cc o_cc2 o_colored_level pt48 pb48" data-snippet="s_text_block" data-name="Configurador">
+  <div class="container s_allow_columns">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="text-uppercase small fw-semibold text-primary">Configura tu mueble en 3D</span>
+        <h2 class="display-6 fw-bold mt-2 mb-3">Tu mueble, tus medidas, en tiempo real</h2>
+        <p class="lead">Elige un arquetipo, ajusta las medidas, el maletero, las repisas, las divisiones verticales por división horizontal y los cajones, y selecciona los tableros y herrajes. El visor 3D se actualiza al instante con el catálogo real de Odoo.</p>
+        <div class="d-grid gap-2 mb-4">
+          <t t-set="home_archetypes" t-value="env['infiniti.archetype'].sudo().search([('active', '=', True)], order='sequence, id')"/>
+          <t t-foreach="home_archetypes" t-as="archetype">
+            <a class="s_card card o_cc o_cc1 my-0 text-decoration-none" t-attf-href="/configurador/?arquetipo=#{archetype.code}">
+              <div class="card-body d-flex align-items-center justify-content-between gap-3 py-3">
+                <span><span class="fs-4 me-2" t-out="archetype.icon or '▭'"/> <strong t-out="archetype.name"/><br/><small class="text-muted" t-out="archetype.description or ''"/></span>
+                <span class="btn btn-sm btn-outline-primary">Configurar</span>
+              </div>
+            </a>
+          </t>
+        </div>
+        <a class="btn btn-primary btn-lg" href="/configurador/">Abrir configurador 3D</a>
+        <a class="btn btn-link btn-lg" href="/muebles-a-medida">Ver todos los muebles a medida</a>
+      </div>
+      <div class="col-lg-6">
+        <div class="s_card card o_cc o_cc1 my-0">
+          <div class="card-body p-4">
+            <div class="row g-3">
+              <div class="col-6"><i class="fa fa-cubes fa-2x text-primary mb-2"/><h3 class="h6 mt-2">Catálogo dinámico</h3><p class="small mb-0">Materiales, tipos, colores, tableros y herrajes administrados desde Odoo.</p></div>
+              <div class="col-6"><i class="fa fa-calculator fa-2x text-primary mb-2"/><h3 class="h6 mt-2">Precio y peso</h3><p class="small mb-0">Cálculo determinista en el servidor con el desglose orientativo sin impuestos.</p></div>
+              <div class="col-6"><i class="fa fa-cart-plus fa-2x text-primary mb-2"/><h3 class="h6 mt-2">Carrito Odoo</h3><p class="small mb-0">Añade tu configuración al carrito y confirma el pedido en Odoo eCommerce.</p></div>
+              <div class="col-6"><i class="fa fa-industry fa-2x text-primary mb-2"/><h3 class="h6 mt-2">Fabricación integrada</h3><p class="small mb-0">Del pedido a la orden de fabricación con materiales, operaciones y retazos.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s_text_block pt48 pb48" data-snippet="s_text_block" data-name="Tienda">
+  <div class="container s_allow_columns">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
       <div>
-        <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Tienda de insumos y accesorios</span>
+        <span class="text-uppercase small fw-semibold text-primary">Tienda de insumos y accesorios</span>
         <h2 class="display-6 fw-bold mb-0">Organiza y completa tus proyectos</h2>
       </div>
       <a class="btn btn-outline-primary" href="/shop">Ver toda la tienda</a>
     </div>
     <div class="row g-4 mb-4">
-      <div class="col-md-6 col-lg-3"><a class="card h-100 border-0 shadow-sm text-decoration-none text-dark" href="/shop"><div class="card-body p-4"><i class="fa fa-archive fa-2x text-primary mb-3"/><h3 class="h5">Cajas y cestos plegables</h3><p class="text-muted small mb-2">Cajas, cestos y sets apilables para clósets, estanterías y dormitorios.</p><span class="small fw-semibold text-primary">Ver categoría</span></div></a></div>
-      <div class="col-md-6 col-lg-3"><a class="card h-100 border-0 shadow-sm text-decoration-none text-dark" href="/shop"><div class="card-body p-4"><i class="fa fa-th-large fa-2x text-primary mb-3"/><h3 class="h5">Organización y almacenaje</h3><p class="text-muted small mb-2">Organizadores de cajón, separadores y accesorios modulares.</p><span class="small fw-semibold text-primary">Ver categoría</span></div></a></div>
-      <div class="col-md-6 col-lg-3"><a class="card h-100 border-0 shadow-sm text-decoration-none text-dark" href="/shop"><div class="card-body p-4"><i class="fa fa-th fa-2x text-primary mb-3"/><h3 class="h5">Tableros y cantos</h3><p class="text-muted small mb-2">Melamina, MDF, contrachapado y cantos PVC/ABS para tus proyectos.</p><span class="small fw-semibold text-primary">Ver categoría</span></div></a></div>
-      <div class="col-md-6 col-lg-3"><a class="card h-100 border-0 shadow-sm text-decoration-none text-dark" href="/shop"><div class="card-body p-4"><i class="fa fa-wrench fa-2x text-primary mb-3"/><h3 class="h5">Herrajes y tornillería</h3><p class="text-muted small mb-2">Correderas, bisagras, tiradores y repuestos para muebles y montajes.</p><span class="small fw-semibold text-primary">Ver categoría</span></div></a></div>
+      <div class="col-md-6 col-lg-3"><a class="s_card card h-100 o_cc o_cc1 my-0 text-decoration-none" href="/shop"><div class="card-body p-4"><i class="fa fa-archive fa-2x text-primary mb-3"/><h3 class="h5">Cajas y cestos plegables</h3><p class="small mb-2">Cajas, cestos y sets apilables para clósets, estanterías y dormitorios.</p><span class="small fw-semibold text-primary">Ver categoría</span></div></a></div>
+      <div class="col-md-6 col-lg-3"><a class="s_card card h-100 o_cc o_cc1 my-0 text-decoration-none" href="/shop"><div class="card-body p-4"><i class="fa fa-th-large fa-2x text-primary mb-3"/><h3 class="h5">Organización y almacenaje</h3><p class="small mb-2">Organizadores de cajón, separadores y accesorios modulares.</p><span class="small fw-semibold text-primary">Ver categoría</span></div></a></div>
+      <div class="col-md-6 col-lg-3"><a class="s_card card h-100 o_cc o_cc1 my-0 text-decoration-none" href="/shop"><div class="card-body p-4"><i class="fa fa-th fa-2x text-primary mb-3"/><h3 class="h5">Tableros y cantos</h3><p class="small mb-2">Melamina, MDF, contrachapado y cantos PVC/ABS para tus proyectos.</p><span class="small fw-semibold text-primary">Ver categoría</span></div></a></div>
+      <div class="col-md-6 col-lg-3"><a class="s_card card h-100 o_cc o_cc1 my-0 text-decoration-none" href="/shop"><div class="card-body p-4"><i class="fa fa-wrench fa-2x text-primary mb-3"/><h3 class="h5">Herrajes y tornillería</h3><p class="small mb-2">Correderas, bisagras, tiradores y repuestos para muebles y montajes.</p><span class="small fw-semibold text-primary">Ver categoría</span></div></a></div>
     </div>
     <t t-set="home_products" t-value="env['product.template'].sudo().search([('is_published', '=', True), ('sale_ok', '=', True), ('default_code', '!=', 'INFINITI-CUSTOM-FURNITURE')], order='website_sequence, id', limit='8')"/>
     <div t-if="home_products" class="row g-4">
       <t t-foreach="home_products" t-as="product">
         <div class="col-6 col-md-4 col-lg-3">
-          <a class="card h-100 border-0 shadow-sm text-decoration-none text-dark" t-att-href="product.website_url or '/shop'">
-            <img class="card-img-top" t-att-src="'/web/image/product.template/%s/image_512' % product.id" t-att-alt="product.name" style="aspect-ratio:1/1;object-fit:cover;background:#fff;"/>
+          <a class="s_card card h-100 o_cc o_cc1 my-0 text-decoration-none" t-att-href="product.website_url or '/shop'">
+            <div class="ratio ratio-1x1">
+              <img class="o_card_img card-img-top object-fit-cover" t-att-src="'/web/image/product.template/%s/image_512' % product.id" t-att-alt="product.name"/>
+            </div>
             <div class="card-body p-3">
               <h3 class="h6 mb-1" t-out="product.name"/>
               <p class="small fw-semibold text-primary mb-0" t-out="'%s %.2f' % (res_company.currency_id.symbol, product.list_price)"/>
@@ -160,46 +160,48 @@ def _home_arch():
   </div>
 </section>
 
-<section class="py-5">
+<section class="s_features o_cc o_cc2 o_colored_level pt48 pb48" data-snippet="s_features" data-name="Proceso">
   <div class="container">
     <div class="text-center mb-5">
-      <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Así fabricamos tu mueble</span>
+      <span class="text-uppercase small fw-semibold text-primary">Así fabricamos tu mueble</span>
       <h2 class="display-6 fw-bold mt-2">Del diseño a tu casa en cuatro pasos</h2>
     </div>
     <div class="row g-4">
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-3">01</span><h3 class="h5">Diseño y parametrización</h3><p class="text-muted mb-0">Definimos medidas, materiales, herrajes y distribución con el configurador y nuestro equipo.</p></div></div>
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-3">02</span><h3 class="h5">Corte y mecanizado</h3><p class="text-muted mb-0">Optimización de tableros, corte preciso, canteado y perforado con control de calidad.</p></div></div>
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-3">03</span><h3 class="h5">Armado y acabados</h3><p class="text-muted mb-0">Ensamblaje, instalación de herrajes y revisión de acabados y funcionamiento.</p></div></div>
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-3">04</span><h3 class="h5">Entrega y montaje</h3><p class="text-muted mb-0">Embalaje protegido, entrega coordinada y guía de montaje o instalación.</p></div></div>
+      <div class="col-md-6 col-lg-3"><div class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">01</span><h3 class="h5-fs">Diseño y parametrización</h3><p class="mb-0">Definimos medidas, materiales, herrajes y distribución con el configurador y nuestro equipo.</p></div></div></div>
+      <div class="col-md-6 col-lg-3"><div class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">02</span><h3 class="h5-fs">Corte y mecanizado</h3><p class="mb-0">Optimización de tableros, corte preciso, canteado y perforado con control de calidad.</p></div></div></div>
+      <div class="col-md-6 col-lg-3"><div class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">03</span><h3 class="h5-fs">Armado y acabados</h3><p class="mb-0">Ensamblaje, instalación de herrajes y revisión de acabados y funcionamiento.</p></div></div></div>
+      <div class="col-md-6 col-lg-3"><div class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">04</span><h3 class="h5-fs">Entrega y montaje</h3><p class="mb-0">Embalaje protegido, entrega coordinada y guía de montaje o instalación.</p></div></div></div>
     </div>
     <div class="text-center mt-4"><a class="btn btn-link" href="/fabrica">Conoce nuestra fábrica</a></div>
   </div>
 </section>
 
-<section class="py-5" style="background:#1f2937;color:#fff;">
+<section class="s_call_to_action o_cc o_cc5 o_colored_level pt48 pb48" data-snippet="s_call_to_action" data-name="Llamada a la acción">
   <div class="container">
     <div class="row align-items-center g-4">
-      <div class="col-lg-6"><h2 class="display-6 fw-bold mb-2">¿Necesitas un mueble especial?</h2><p class="lead mb-0" style="color:#d8d4dc;">Configúralo a tu medida y comprueba el precio orientativo al instante.</p></div>
-      <div class="col-lg-6"><div class="d-flex flex-wrap gap-3 justify-content-lg-end"><a class="btn btn-light btn-lg" href="/configurador/">Configurar mi mueble</a><a class="btn btn-outline-light btn-lg" href="/shop">Comprar insumos</a><a class="btn btn-link btn-lg text-white" href="/contacto">Hablar con el equipo</a></div></div>
+      <div class="col-lg-6"><h2 class="display-6 fw-bold mb-2">¿Necesitas un mueble especial?</h2><p class="lead mb-0">Configúralo a tu medida y comprueba el precio orientativo al instante.</p></div>
+      <div class="col-lg-6"><div class="d-flex flex-wrap gap-3 justify-content-lg-end"><a class="btn btn-primary btn-lg" href="/configurador/">Configurar mi mueble</a><a class="btn btn-light btn-lg" href="/shop">Comprar insumos</a><a class="btn btn-link btn-lg" href="/contacto">Hablar con el equipo</a></div></div>
     </div>
   </div>
 </section>
 
-<section class="py-5">
-  <div class="container">
+<section class="s_text_block pt48 pb48" data-snippet="s_text_block" data-name="Calidad">
+  <div class="container s_allow_columns">
     <div class="row align-items-center g-5">
       <div class="col-lg-7">
         <h2 class="display-6 fw-bold mb-3">Hecho en casa, pensado para durar</h2>
-        <p class="lead text-muted">Trabajamos con tableros de melamina, MDF lacado, contrachapado y madera maciza; cantos PVC/ABS y herrajes seleccionados. Cada mueble se fabrica bajo pedido, con control de calidad en cada etapa y garantía por escrito.</p>
+        <p class="lead">Trabajamos con tableros de melamina, MDF lacado, contrachapado y madera maciza; cantos PVC/ABS y herrajes seleccionados. Cada mueble se fabrica bajo pedido, con control de calidad en cada etapa y garantía por escrito.</p>
         <a class="btn btn-outline-primary" href="/fabrica">Conocer materiales y proceso</a>
       </div>
       <div class="col-lg-5">
-        <div class="border rounded-4 p-4" style="background:#f8f5f2;">
-          <h3 class="h5">¿Tienes dudas antes de configurar?</h3>
-          <p class="text-muted small mb-3">Revisa las guías de medidas, materiales y organización o escríbenos.</p>
-          <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-sm btn-primary" href="/guias">Ver guías</a>
-            <a class="btn btn-sm btn-outline-primary" href="/contacto">Contacto</a>
+        <div class="s_card card o_cc o_cc2 my-0">
+          <div class="card-body p-4">
+            <h3 class="h5">¿Tienes dudas antes de configurar?</h3>
+            <p class="small mb-3">Revisa las guías de medidas, materiales y organización o escríbenos.</p>
+            <div class="d-flex flex-wrap gap-2">
+              <a class="btn btn-sm btn-primary" href="/guias">Ver guías</a>
+              <a class="btn btn-sm btn-outline-primary" href="/contacto">Contacto</a>
+            </div>
           </div>
         </div>
       </div>
@@ -209,7 +211,7 @@ def _home_arch():
 """
     return """<t name="Homepage" t-name="website.homepage">
     <t t-call="website.layout" pageName.f="homepage">
-        <div id="wrap" class="infiniti-website" %s>
+        <div id="wrap" %s>
 %s
         </div>
     </t>
@@ -218,51 +220,50 @@ def _home_arch():
 
 def _fabrica_arch():
     content = """
-<section class="o_colored_level py-5" style="background:linear-gradient(135deg,#2f2630,#714B67);color:#fff;">
-  <div class="container py-4">
-    <span class="badge rounded-pill text-bg-light mb-3" style="color:#3f2b3b;">Nuestra fábrica</span>
+<section class="s_title o_cc o_cc5 o_colored_level pt64 pb64" data-snippet="s_title" data-name="Hero">
+  <div class="container s_allow_columns">
+    <span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">Nuestra fábrica</span>
     <h1 class="display-5 fw-bold mb-3">Nuestra fábrica: tecnología, oficio y materiales para muebles que duran</h1>
-    <p class="lead mb-0" style="color:#efe8f0;max-width:820px;">Somos una fábrica local dedicada al diseño y fabricación de muebles a medida y a la venta de insumos para carpintería y organización del hogar.</p>
+    <p class="lead mb-0">Somos una fábrica local dedicada al diseño y fabricación de muebles a medida y a la venta de insumos para carpintería y organización del hogar.</p>
   </div>
 </section>
 
-<section class="py-5">
-  <div class="container">
+<section class="s_text_block pt48 pb48" data-snippet="s_text_block" data-name="Proceso y materiales">
+  <div class="container s_allow_columns">
     <div class="row g-5">
       <div class="col-lg-7">
-        <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Proceso de fabricación</span>
+        <span class="text-uppercase small fw-semibold text-primary">Proceso de fabricación</span>
         <h2 class="display-6 fw-bold mt-2 mb-4">Cómo nace tu mueble</h2>
         <div class="d-grid gap-3">
-          <div class="d-flex gap-3 p-3 rounded-3 border bg-white"><span class="badge rounded-pill text-bg-dark align-self-start p-2">1</span><div><h3 class="h5 mb-1">Diseño y parametrización</h3><p class="text-muted mb-0">Definimos medidas, materiales, herrajes y distribución con el configurador y nuestro equipo.</p></div></div>
-          <div class="d-flex gap-3 p-3 rounded-3 border bg-white"><span class="badge rounded-pill text-bg-dark align-self-start p-2">2</span><div><h3 class="h5 mb-1">Corte y mecanizado</h3><p class="text-muted mb-0">Optimización de tableros, corte preciso, canteado y perforado con control de calidad.</p></div></div>
-          <div class="d-flex gap-3 p-3 rounded-3 border bg-white"><span class="badge rounded-pill text-bg-dark align-self-start p-2">3</span><div><h3 class="h5 mb-1">Armado y acabados</h3><p class="text-muted mb-0">Ensamblaje, instalación de herrajes y revisión de acabados y funcionamiento.</p></div></div>
-          <div class="d-flex gap-3 p-3 rounded-3 border bg-white"><span class="badge rounded-pill text-bg-dark align-self-start p-2">4</span><div><h3 class="h5 mb-1">Entrega y montaje</h3><p class="text-muted mb-0">Embalaje protegido, entrega coordinada y guía de montaje o instalación.</p></div></div>
+          <div class="s_card card o_cc o_cc1 my-0"><div class="card-body d-flex gap-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start p-2">1</span><div><h3 class="h5 mb-1">Diseño y parametrización</h3><p class="mb-0">Definimos medidas, materiales, herrajes y distribución con el configurador y nuestro equipo.</p></div></div></div>
+          <div class="s_card card o_cc o_cc1 my-0"><div class="card-body d-flex gap-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start p-2">2</span><div><h3 class="h5 mb-1">Corte y mecanizado</h3><p class="mb-0">Optimización de tableros, corte preciso, canteado y perforado con control de calidad.</p></div></div></div>
+          <div class="s_card card o_cc o_cc1 my-0"><div class="card-body d-flex gap-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start p-2">3</span><div><h3 class="h5 mb-1">Armado y acabados</h3><p class="mb-0">Ensamblaje, instalación de herrajes y revisión de acabados y funcionamiento.</p></div></div></div>
+          <div class="s_card card o_cc o_cc1 my-0"><div class="card-body d-flex gap-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start p-2">4</span><div><h3 class="h5 mb-1">Entrega y montaje</h3><p class="mb-0">Embalaje protegido, entrega coordinada y guía de montaje o instalación.</p></div></div></div>
         </div>
       </div>
       <div class="col-lg-5">
-        <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Materiales</span>
+        <span class="text-uppercase small fw-semibold text-primary">Materiales</span>
         <h2 class="display-6 fw-bold mt-2 mb-3">Elegimos bien para que dure</h2>
         <ul class="list-group list-group-flush mb-4">
-          <li class="list-group-item px-0"><strong>Tableros:</strong> melamina, MDF lacado, contrachapado y madera maciza, con trazabilidad por lote.</li>
-          <li class="list-group-item px-0"><strong>Cantos:</strong> PVC y ABS a juego con el tablero.</li>
-          <li class="list-group-item px-0"><strong>Herrajes:</strong> bisagras, correderas, tiradores y tornillería de calidad.</li>
-          <li class="list-group-item px-0"><strong>Proveedores:</strong> responsables, con fichas técnicas y reposición de repuestos.</li>
+          <li class="list-group-item"><strong>Tableros:</strong> melamina, MDF lacado, contrachapado y madera maciza, con trazabilidad por lote.</li>
+          <li class="list-group-item"><strong>Cantos:</strong> PVC y ABS a juego con el tablero.</li>
+          <li class="list-group-item"><strong>Herrajes:</strong> bisagras, correderas, tiradores y tornillería de calidad.</li>
+          <li class="list-group-item"><strong>Proveedores:</strong> responsables, con fichas técnicas y reposición de repuestos.</li>
         </ul>
-        <div class="p-4 rounded-4" style="background:#f8f5f2;">
-          <h3 class="h5">Calidad y garantía</h3>
-          <p class="text-muted mb-0">Control de calidad en cada etapa, garantía por escrito en muebles y herrajes, y repuestos disponibles para alargar la vida de cada pieza.</p>
+        <div class="s_card card o_cc o_cc2 my-0">
+          <div class="card-body"><h3 class="h5">Calidad y garantía</h3><p class="mb-0">Control de calidad en cada etapa, garantía por escrito en muebles y herrajes, y repuestos disponibles para alargar la vida de cada pieza.</p></div>
         </div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="py-5 bg-light">
+<section class="s_features o_cc o_cc2 o_colored_level pt48 pb48" data-snippet="s_features" data-name="Sostenibilidad">
   <div class="container">
     <div class="row g-4 align-items-stretch">
-      <div class="col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body p-4"><i class="fa fa-leaf fa-2x text-primary mb-3"/><h2 class="h4">Sostenibilidad</h2><p class="text-muted mb-0">Optimizamos el corte para reducir desperdicio, aprovechamos retazos en nuevos proyectos y gestionamos responsablemente los residuos del taller.</p></div></div></div>
-      <div class="col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body p-4"><i class="fa fa-check-shield fa-2x text-primary mb-3"/><h2 class="h4">Hecho a medida</h2><p class="text-muted mb-0">Cada mueble se fabrica bajo pedido con las medidas, materiales y herrajes elegidos por ti. Sin medidas estándar que sobren o falten.</p></div></div></div>
-      <div class="col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body p-4"><i class="fa fa-store fa-2x text-primary mb-3"/><h2 class="h4">Insumos para tu proyecto</h2><p class="text-muted mb-0">Además de muebles a medida, encontrarás tableros, cantos, herrajes, cajas y accesorios de organización en nuestra tienda en línea.</p></div></div></div>
+      <div class="col-lg-4"><div class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4"><i class="s_features_icon fa fa-leaf mb-3 rounded bg-o-color-3" role="img"/><h2 class="h4">Sostenibilidad</h2><p class="mb-0">Optimizamos el corte para reducir desperdicio, aprovechamos retazos en nuevos proyectos y gestionamos responsablemente los residuos del taller.</p></div></div></div>
+      <div class="col-lg-4"><div class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4"><i class="s_features_icon fa fa-check-circle mb-3 rounded bg-o-color-3" role="img"/><h2 class="h4">Hecho a medida</h2><p class="mb-0">Cada mueble se fabrica bajo pedido con las medidas, materiales y herrajes elegidos por ti. Sin medidas estándar que sobren o falten.</p></div></div></div>
+      <div class="col-lg-4"><div class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4"><i class="s_features_icon fa fa-shopping-bag mb-3 rounded bg-o-color-3" role="img"/><h2 class="h4">Insumos para tu proyecto</h2><p class="mb-0">Además de muebles a medida, encontrarás tableros, cantos, herrajes, cajas y accesorios de organización en nuestra tienda en línea.</p></div></div></div>
     </div>
     <div class="d-flex flex-wrap gap-3 mt-4">
       <a class="btn btn-primary btn-lg" href="/configurador/">Configura tu mueble</a>
@@ -277,59 +278,59 @@ def _fabrica_arch():
 
 def _muebles_medida_arch():
     content = """
-<section class="o_colored_level py-5" style="background:linear-gradient(135deg,#1f2937,#3f2b3b);color:#fff;">
-  <div class="container py-4">
-    <span class="badge rounded-pill text-bg-light mb-3" style="color:#3f2b3b;">Muebles a medida</span>
+<section class="s_title o_cc o_cc5 o_colored_level pt64 pb64" data-snippet="s_title" data-name="Hero">
+  <div class="container s_allow_columns">
+    <span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">Muebles a medida</span>
     <h1 class="display-5 fw-bold mb-3">Tu mueble, tus medidas, tu estilo</h1>
-    <p class="lead mb-4" style="color:#ebe4ec;max-width:820px;">Elige un arquetipo, ajusta las medidas y el interior, selecciona materiales y herrajes, y revisa el precio orientativo en 3D antes de añadirlo al carrito.</p>
-    <a class="btn btn-light btn-lg fw-semibold" href="/configurador/">Configurar mi mueble</a>
+    <p class="lead mb-4">Elige un arquetipo, ajusta las medidas y el interior (repisas, divisiones verticales y cajones), selecciona materiales y herrajes, y revisa el precio orientativo en 3D antes de añadirlo al carrito.</p>
+    <a class="btn btn-primary btn-lg" href="/configurador/">Configurar mi mueble</a>
   </div>
 </section>
 
-<section class="py-5">
+<section class="s_features o_cc o_cc1 o_colored_level pt48 pb48" data-snippet="s_features" data-name="Cómo funciona">
   <div class="container">
     <div class="text-center mb-4">
-      <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Cómo funciona</span>
+      <span class="text-uppercase small fw-semibold text-primary">Cómo funciona</span>
       <h2 class="display-6 fw-bold mt-2">Del arquetipo a tu carrito en cuatro pasos</h2>
     </div>
     <div class="row g-4 mb-5">
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">1</span><h3 class="h5">Elige el arquetipo</h3><p class="text-muted mb-0">Parte de un armario bajo escalera, un banco o mueble bajo, o de los nuevos arquetipos publicados por la fábrica.</p></div></div>
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">2</span><h3 class="h5">Ajusta medidas e interior</h3><p class="text-muted mb-0">Configura ancho, fondo, alturas, maletero, repisas, divisiones verticales por repisa, cajones y holguras dentro de los límites del arquetipo.</p></div></div>
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">3</span><h3 class="h5">Selecciona materiales y herrajes</h3><p class="text-muted mb-0">Elige tableros principal y secundario, herrajes y acabados disponibles en el catálogo.</p></div></div>
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">4</span><h3 class="h5">Revisa y añade al carrito</h3><p class="text-muted mb-0">Consulta el precio orientativo sin impuestos en 3D y añade la configuración al carrito de Odoo.</p></div></div>
+      <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">1</span><h3 class="h5-fs">Elige el arquetipo</h3><p>Parte de un armario bajo escalera, un banco o mueble bajo, o de los nuevos arquetipos publicados por la fábrica.</p></div>
+      <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">2</span><h3 class="h5-fs">Ajusta medidas e interior</h3><p>Configura ancho, fondo, alturas, maletero, repisas, divisiones verticales por división horizontal, cajones y holguras dentro de los límites del arquetipo.</p></div>
+      <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">3</span><h3 class="h5-fs">Selecciona materiales y herrajes</h3><p>Elige tableros principal y secundario, herrajes y acabados disponibles en el catálogo.</p></div>
+      <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">4</span><h3 class="h5-fs">Revisa y añade al carrito</h3><p>Consulta el precio orientativo sin impuestos en 3D y añade la configuración al carrito de Odoo.</p></div>
     </div>
 
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
       <div>
-        <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Arquetipos disponibles</span>
+        <span class="text-uppercase small fw-semibold text-primary">Arquetipos disponibles</span>
         <h2 class="display-6 fw-bold mb-0">Elige tu punto de partida</h2>
       </div>
-      <span class="text-muted small">Los arquetipos se administran en Odoo y se publican aquí automáticamente.</span>
+      <span class="small text-muted">Los arquetipos se administran en Odoo y se publican aquí automáticamente.</span>
     </div>
     <t t-set="measure_archetypes" t-value="env['infiniti.archetype'].sudo().search([('active', '=', True)], order='sequence, id')"/>
     <div class="row g-4">
       <t t-foreach="measure_archetypes" t-as="arch">
         <div class="col-md-6 col-xl-4">
-          <div class="card h-100 border-0 shadow-sm overflow-hidden">
-            <div t-if="arch.reference_image" style="background:#f8f5f2;">
-              <img class="card-img-top" t-att-src="'/web/image/infiniti.archetype/%s/reference_image' % arch.id" t-att-alt="arch.name" style="height:230px;object-fit:cover;"/>
+          <div class="s_card card h-100 o_cc o_cc1 my-0">
+            <div t-if="arch.reference_image" class="o_card_img_wrapper ratio ratio-16x9">
+              <img class="o_card_img card-img-top object-fit-cover" t-att-src="'/web/image/infiniti.archetype/%s/reference_image' % arch.id" t-att-alt="arch.name"/>
             </div>
-            <div t-else="" class="d-flex align-items-center justify-content-center" style="height:230px;background:linear-gradient(135deg,#f8f5f2,#eadfd5);">
-              <span style="font-size:5rem;color:#714B67;" t-out="arch.icon or '▭'"/>
+            <div t-else="" class="o_card_img_wrapper ratio ratio-16x9 d-flex align-items-center justify-content-center bg-o-color-3">
+              <span class="display-1 text-o-color-1" t-out="arch.icon or '▭'"/>
             </div>
             <div class="card-body p-4 d-flex flex-column">
-              <span class="badge rounded-pill text-bg-light align-self-start mb-2" style="color:#3f2b3b;" t-out="'Cubierta inclinada' if arch.geometry == 'sloped_cabinet' else 'Altura uniforme'"/>
+              <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2" t-out="'Cubierta inclinada' if arch.geometry == 'sloped_cabinet' else 'Altura uniforme'"/>
               <h3 class="h4" t-out="arch.name"/>
-              <p class="text-muted" t-out="arch.description or ''"/>
+              <p t-out="arch.description or ''"/>
               <dl class="row small mb-4">
-                <dt class="col-6 text-muted fw-normal">Ancho recomendado</dt><dd class="col-6 text-end" t-out="'%g cm' % arch.default_width_cm"/>
-                <dt class="col-6 text-muted fw-normal">Fondo recomendado</dt><dd class="col-6 text-end" t-out="'%g cm' % arch.default_depth_cm"/>
-                <dt class="col-6 text-muted fw-normal">Alturas recomendadas</dt><dd class="col-6 text-end" t-out="'%g / %g cm' % (arch.default_height_left_cm, arch.default_height_right_cm)"/>
-                <dt class="col-6 text-muted fw-normal">Repisas / div. / cajones</dt><dd class="col-6 text-end" t-out="'%s / %s / %s' % (arch.default_shelves_count, arch.default_vertical_divisions_per_shelf, arch.default_drawers_count)"/>
+                <dt class="col-6 fw-normal">Ancho recomendado</dt><dd class="col-6 text-end" t-out="'%g cm' % arch.default_width_cm"/>
+                <dt class="col-6 fw-normal">Fondo recomendado</dt><dd class="col-6 text-end" t-out="'%g cm' % arch.default_depth_cm"/>
+                <dt class="col-6 fw-normal">Alturas recomendadas</dt><dd class="col-6 text-end" t-out="'%g / %g cm' % (arch.default_height_left_cm, arch.default_height_right_cm)"/>
+                <dt class="col-6 fw-normal">Repisas / div. / cajones</dt><dd class="col-6 text-end" t-out="'%s / %s / %s' % (arch.default_shelves_count, arch.default_vertical_divisions_per_shelf, arch.default_drawers_count)"/>
               </dl>
               <div class="mt-auto d-grid gap-2">
                 <a class="btn btn-primary" t-attf-href="/configurador/?arquetipo=#{arch.code}">Configurar este arquetipo</a>
-                <a class="btn btn-outline-secondary btn-sm" t-attf-href="/configurador/?arquetipo=#{arch.code}">Abrir en el configurador visual</a>
+                <a class="btn btn-outline-primary btn-sm" t-attf-href="/configurador/?arquetipo=#{arch.code}">Abrir en el configurador visual</a>
               </div>
             </div>
           </div>
@@ -339,8 +340,8 @@ def _muebles_medida_arch():
   </div>
 </section>
 
-<section class="py-5 bg-light">
-  <div class="container">
+<section class="s_text_block o_cc o_cc2 o_colored_level pt48 pb48" data-snippet="s_text_block" data-name="Preguntas frecuentes">
+  <div class="container s_allow_columns">
     <div class="row g-4">
       <div class="col-lg-7">
         <h2 class="display-6 fw-bold mb-3">Preguntas frecuentes</h2>
@@ -353,15 +354,17 @@ def _muebles_medida_arch():
         </div>
       </div>
       <div class="col-lg-5">
-        <div class="p-4 rounded-4 bg-white border h-100 d-flex flex-column">
-          <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Aviso importante</span>
-          <h3 class="h4 mt-2">Precio orientativo</h3>
-          <p class="text-muted">El precio que ves en el configurador es orientativo y se muestra sin impuestos. El pedido y la cotización final se confirman con el catálogo, las promociones y los impuestos configurados en Odoo.</p>
-          <p class="text-muted">El configurador no muestra el despiece interno; esa información es de uso exclusivo del fabricante.</p>
-          <div class="mt-auto d-grid gap-2">
-            <a class="btn btn-primary btn-lg" href="/configurador/">Abrir configurador 3D</a>
-            <a class="btn btn-outline-primary" href="/contacto">Hablar con un asesor</a>
-            <a class="btn btn-link" href="/shop">Ver insumos y accesorios</a>
+        <div class="s_card card h-100 o_cc o_cc1 my-0">
+          <div class="card-body p-4 d-flex flex-column">
+            <span class="text-uppercase small fw-semibold text-primary">Aviso importante</span>
+            <h3 class="h4 mt-2">Precio orientativo</h3>
+            <p>El precio que ves en el configurador es orientativo y se muestra sin impuestos. El pedido y la cotización final se confirman con el catálogo, las promociones y los impuestos configurados en Odoo.</p>
+            <p>El configurador no muestra el despiece interno; esa información es de uso exclusivo del fabricante.</p>
+            <div class="mt-auto d-grid gap-2">
+              <a class="btn btn-primary btn-lg" href="/configurador/">Abrir configurador 3D</a>
+              <a class="btn btn-outline-primary" href="/contacto">Hablar con un asesor</a>
+              <a class="btn btn-link" href="/shop">Ver insumos y accesorios</a>
+            </div>
           </div>
         </div>
       </div>
@@ -374,69 +377,71 @@ def _muebles_medida_arch():
 
 def _guias_arch():
     content = """
-<section class="o_colored_level py-5" style="background:linear-gradient(135deg,#2f2630,#714B67);color:#fff;">
-  <div class="container py-4">
-    <span class="badge rounded-pill text-bg-light mb-3" style="color:#3f2b3b;">Guías y proyectos</span>
+<section class="s_title o_cc o_cc5 o_colored_level pt64 pb64" data-snippet="s_title" data-name="Hero">
+  <div class="container s_allow_columns">
+    <span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">Guías y proyectos</span>
     <h1 class="display-5 fw-bold mb-3">Ideas, medidas y cuidados para tus muebles</h1>
-    <p class="lead mb-0" style="color:#efe8f0;max-width:820px;">Guías prácticas para medir, elegir materiales, organizar tus espacios y acompañar tu mueble a medida desde el configurador hasta casa.</p>
+    <p class="lead mb-0">Guías prácticas para medir, elegir materiales, organizar tus espacios y acompañar tu mueble a medida desde el configurador hasta casa.</p>
   </div>
 </section>
 
-<section class="py-5">
-  <div class="container">
+<section class="s_text_block pt48 pb48" data-snippet="s_text_block" data-name="Guías">
+  <div class="container s_allow_columns">
     <div class="row g-4">
       <div class="col-md-6 col-lg-4">
-        <article class="card h-100 border-0 shadow-sm"><div class="card-body p-4 d-flex flex-column">
-          <span class="badge rounded-pill text-bg-light align-self-start mb-2" style="color:#3f2b3b;">Medidas</span>
+        <article class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4 d-flex flex-column">
+          <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2">Medidas</span>
           <h2 class="h4">Cómo medir tu armario bajo escalera antes de configurarlo</h2>
-          <p class="text-muted">Toma ancho, fondo y alturas a izquierda y derecha; revisa desniveles, zócalos y obstáculos antes de elegir el arquetipo.</p>
+          <p>Toma ancho, fondo y alturas a izquierda y derecha; revisa desniveles, zócalos y obstáculos antes de elegir el arquetipo.</p>
           <a class="mt-auto fw-semibold text-decoration-none" href="/muebles-a-medida">Ver muebles a medida →</a>
         </div></article>
       </div>
       <div class="col-md-6 col-lg-4">
-        <article class="card h-100 border-0 shadow-sm"><div class="card-body p-4 d-flex flex-column">
-          <span class="badge rounded-pill text-bg-light align-self-start mb-2" style="color:#3f2b3b;">Materiales</span>
+        <article class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4 d-flex flex-column">
+          <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2">Materiales</span>
           <h2 class="h4">Melamina, MDF o contrachapado: cómo elegir el tablero adecuado</h2>
-          <p class="text-muted">Compara resistencia, acabado, humedad y mantenimiento para elegir el material principal y secundario de tu mueble.</p>
+          <p>Compara resistencia, acabado, humedad y mantenimiento para elegir el material principal y secundario de tu mueble.</p>
           <a class="mt-auto fw-semibold text-decoration-none" href="/configurador/">Probar en el configurador →</a>
         </div></article>
       </div>
       <div class="col-md-6 col-lg-4">
-        <article class="card h-100 border-0 shadow-sm"><div class="card-body p-4 d-flex flex-column">
-          <span class="badge rounded-pill text-bg-light align-self-start mb-2" style="color:#3f2b3b;">Organización</span>
+        <article class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4 d-flex flex-column">
+          <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2">Organización</span>
           <h2 class="h4">5 ideas para organizar un clóset pequeño con cajas plegables</h2>
-          <p class="text-muted">Agrupa por categorías, usa cajas apilables y aprovecha la altura con cestos ligeros que se pliegan cuando no se usan.</p>
+          <p>Agrupa por categorías, usa cajas apilables y aprovecha la altura con cestos ligeros que se pliegan cuando no se usan.</p>
           <a class="mt-auto fw-semibold text-decoration-none" href="/shop">Ver cajas y cestos →</a>
         </div></article>
       </div>
       <div class="col-md-6 col-lg-4">
-        <article class="card h-100 border-0 shadow-sm"><div class="card-body p-4 d-flex flex-column">
-          <span class="badge rounded-pill text-bg-light align-self-start mb-2" style="color:#3f2b3b;">Cuidados</span>
+        <article class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4 d-flex flex-column">
+          <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2">Cuidados</span>
           <h2 class="h4">Cómo cuidar y limpiar tus muebles de melamina</h2>
-          <p class="text-muted">Limpia con un paño suave y evita productos abrasivos o exceso de humedad para conservar el color y el canto.</p>
+          <p>Limpia con un paño suave y evita productos abrasivos o exceso de humedad para conservar el color y el canto.</p>
           <a class="mt-auto fw-semibold text-decoration-none" href="/fabrica">Conocer materiales →</a>
         </div></article>
       </div>
       <div class="col-md-6 col-lg-4">
-        <article class="card h-100 border-0 shadow-sm"><div class="card-body p-4 d-flex flex-column">
-          <span class="badge rounded-pill text-bg-light align-self-start mb-2" style="color:#3f2b3b;">Herrajes</span>
+        <article class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4 d-flex flex-column">
+          <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2">Herrajes</span>
           <h2 class="h4">Guía de herrajes: bisagras, correderas y tiradores</h2>
-          <p class="text-muted">Revisa qué buscar en una corredera, cómo elegir bisagras según el uso y cuándo conviene un tirador u otro.</p>
+          <p>Revisa qué buscar en una corredera, cómo elegir bisagras según el uso y cuándo conviene un tirador u otro.</p>
           <a class="mt-auto fw-semibold text-decoration-none" href="/shop">Ver herrajes →</a>
         </div></article>
       </div>
       <div class="col-md-6 col-lg-4">
-        <article class="card h-100 border-0 shadow-sm"><div class="card-body p-4 d-flex flex-column">
-          <span class="badge rounded-pill text-bg-light align-self-start mb-2" style="color:#3f2b3b;">Fabricación</span>
+        <article class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4 d-flex flex-column">
+          <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2">Fabricación</span>
           <h2 class="h4">Del configurador a tu casa: así fabricamos tu mueble a medida</h2>
-          <p class="text-muted">Conoce el recorrido desde la configuración 3D y el pedido hasta el corte, armado, acabados y entrega.</p>
+          <p>Conoce el recorrido desde la configuración 3D y el pedido hasta el corte, armado, acabados y entrega.</p>
           <a class="mt-auto fw-semibold text-decoration-none" href="/fabrica">Ver proceso de fábrica →</a>
         </div></article>
       </div>
     </div>
-    <div class="mt-5 p-4 rounded-4 d-flex flex-wrap align-items-center justify-content-between gap-3" style="background:#f8f5f2;">
-      <div><h2 class="h4 mb-1">¿Listo para empezar tu proyecto?</h2><p class="text-muted mb-0">Configura tu mueble a medida o compra los insumos que necesitas.</p></div>
-      <div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="/configurador/">Configurar mi mueble</a><a class="btn btn-outline-primary" href="/shop">Ir a la tienda</a></div>
+    <div class="s_call_to_action o_cc o_cc2 o_colored_level mt-5 p-4" data-snippet="s_call_to_action" data-name="CTA">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div><h2 class="h4 mb-1">¿Listo para empezar tu proyecto?</h2><p class="mb-0">Configura tu mueble a medida o compra los insumos que necesitas.</p></div>
+        <div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="/configurador/">Configurar mi mueble</a><a class="btn btn-outline-primary" href="/shop">Ir a la tienda</a></div>
+      </div>
     </div>
   </div>
 </section>
@@ -446,85 +451,91 @@ def _guias_arch():
 
 def _contacto_arch():
     content = """
-<section class="o_colored_level py-5" style="background:linear-gradient(135deg,#2f2630,#714B67);color:#fff;">
-  <div class="container py-4">
-    <span class="badge rounded-pill text-bg-light mb-3" style="color:#3f2b3b;">Contacto</span>
+<section class="s_title o_cc o_cc5 o_colored_level pt64 pb64" data-snippet="s_title" data-name="Hero">
+  <div class="container s_allow_columns">
+    <span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">Contacto</span>
     <h1 class="display-5 fw-bold mb-3">Hablemos de tu proyecto</h1>
-    <p class="lead mb-0" style="color:#efe8f0;max-width:820px;">Cuéntanos si necesitas un mueble a medida, insumos o accesorios, repuestos o asesoría para tu espacio. Te responderemos lo antes posible.</p>
+    <p class="lead mb-0">Cuéntanos si necesitas un mueble a medida, insumos o accesorios, repuestos o asesoría para tu espacio. Te responderemos lo antes posible.</p>
   </div>
 </section>
 
-<section class="py-5">
-  <div class="container">
+<section class="s_text_block pt48 pb48" data-snippet="s_text_block" data-name="Formulario de contacto">
+  <div class="container s_allow_columns">
     <div class="row g-5">
       <div class="col-lg-7">
         <h2 class="h3 fw-bold mb-3">Escríbenos</h2>
-        <div class="p-3 rounded-4 border bg-white">
-          <form id="contactus_form" action="/website/form/" method="post" enctype="multipart/form-data" class="o_mark_required" data-mark="*" data-model_name="mail.mail" data-success-mode="redirect" data-success-page="/contacto-gracias" data-pre-fill="true">
-            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-            <input id="contact_email_to" type="hidden" name="email_to" t-att-value="res_company.email or 'ventas@infinitifurniti.example'"/>
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label class="form-label fw-semibold" for="contact_name">Nombre <span class="text-danger">*</span></label>
-                <input id="contact_name" type="text" class="form-control s_website_form_input" name="name" required="" data-fill-with="name"/>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label fw-semibold" for="contact_phone">Teléfono / WhatsApp</label>
-                <input id="contact_phone" type="tel" class="form-control s_website_form_input" name="phone" data-fill-with="phone"/>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label fw-semibold" for="contact_email">Email <span class="text-danger">*</span></label>
-                <input id="contact_email" type="email" class="form-control s_website_form_input" name="email_from" required="" data-fill-with="email"/>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label fw-semibold" for="contact_type">Tipo de consulta <span class="text-danger">*</span></label>
-                <select id="contact_type" class="form-select s_website_form_input" name="subject" required="">
-                  <option value="">Selecciona una opción</option>
-                  <option value="Mueble a medida">Mueble a medida</option>
-                  <option value="Insumos y accesorios">Insumos y accesorios</option>
-                  <option value="Repuestos">Repuestos</option>
-                  <option value="Proyecto / instalación">Proyecto / instalación</option>
-                  <option value="Otra consulta">Otra consulta</option>
-                </select>
-              </div>
-              <div class="col-12">
-                <label class="form-label fw-semibold" for="contact_measures">Medidas o SKU (opcional)</label>
-                <input id="contact_measures" type="text" class="form-control s_website_form_input" name="company" placeholder="Ej.: armario 120×45×180/100 cm o SKU ORG-CAJA-PLEG-30-GRIS"/>
-              </div>
-              <div class="col-12">
-                <label class="form-label fw-semibold" for="contact_message">Mensaje <span class="text-danger">*</span></label>
-                <textarea id="contact_message" class="form-control s_website_form_input" name="description" required="" rows="6" placeholder="Cuéntanos qué necesitas, medidas, materiales o dudas."/>
-              </div>
-              <div class="col-12">
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" id="contact_privacy" required=""/>
-                  <label class="form-check-label" for="contact_privacy">He leído la <a href="/privacidad">política de privacidad</a> y acepto que me contacten sobre esta consulta.</label>
+        <div class="s_card card o_cc o_cc1 my-0">
+          <div class="card-body">
+            <section class="s_website_form" data-vcss="001" data-snippet="s_website_form" data-name="Contacto">
+              <form id="contactus_form" action="/website/form/" method="post" enctype="multipart/form-data" class="o_mark_required" data-mark="*" data-model_name="mail.mail" data-success-mode="redirect" data-success-page="/contacto-gracias" data-pre-fill="true">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input id="contact_email_to" type="hidden" name="email_to" t-att-value="res_company.email or 'ventas@infinitifurniti.example'"/>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="contact_name">Nombre <span class="text-danger">*</span></label>
+                    <input id="contact_name" type="text" class="form-control s_website_form_input" name="name" required="" data-fill-with="name"/>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="contact_phone">Teléfono / WhatsApp</label>
+                    <input id="contact_phone" type="tel" class="form-control s_website_form_input" name="phone" data-fill-with="phone"/>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="contact_email">Email <span class="text-danger">*</span></label>
+                    <input id="contact_email" type="email" class="form-control s_website_form_input" name="email_from" required="" data-fill-with="email"/>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="contact_type">Tipo de consulta <span class="text-danger">*</span></label>
+                    <select id="contact_type" class="form-select s_website_form_input" name="subject" required="">
+                      <option value="">Selecciona una opción</option>
+                      <option value="Mueble a medida">Mueble a medida</option>
+                      <option value="Insumos y accesorios">Insumos y accesorios</option>
+                      <option value="Repuestos">Repuestos</option>
+                      <option value="Proyecto / instalación">Proyecto / instalación</option>
+                      <option value="Otra consulta">Otra consulta</option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label fw-semibold" for="contact_measures">Medidas o SKU (opcional)</label>
+                    <input id="contact_measures" type="text" class="form-control s_website_form_input" name="company" placeholder="Ej.: armario 120×45×180/100 cm o SKU ORG-CAJA-PLEG-30-GRIS"/>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label fw-semibold" for="contact_message">Mensaje <span class="text-danger">*</span></label>
+                    <textarea id="contact_message" class="form-control s_website_form_input" name="description" required="" rows="6" placeholder="Cuéntanos qué necesitas, medidas, materiales o dudas."/>
+                  </div>
+                  <div class="col-12">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="contact_privacy" required=""/>
+                      <label class="form-check-label" for="contact_privacy">He leído la <a href="/privacidad">política de privacidad</a> y acepto que me contacten sobre esta consulta.</label>
+                    </div>
+                  </div>
+                  <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
+                    <button type="submit" class="btn btn-primary btn-lg s_website_form_send">Enviar consulta</button>
+                    <span id="s_website_form_result"/>
+                  </div>
                 </div>
-              </div>
-              <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
-                <button type="submit" class="btn btn-primary btn-lg s_website_form_send">Enviar consulta</button>
-                <span id="s_website_form_result"/>
-              </div>
-            </div>
-          </form>
+              </form>
+            </section>
+          </div>
         </div>
       </div>
       <div class="col-lg-5">
-        <div class="p-4 rounded-4 h-100" style="background:#f8f5f2;">
-          <h2 class="h4 fw-bold">Datos de contacto</h2>
-          <p class="text-muted">Estos datos son de ejemplo y pueden actualizarse en Odoo (empresa y páginas del sitio).</p>
-          <ul class="list-unstyled mb-4">
-            <li class="mb-3"><i class="fa fa-envelope fa-fw text-primary me-2"/><a t-att-href="'mailto:%s' % (res_company.email or 'ventas@infinitifurniti.example')" t-out="res_company.email or 'ventas@infinitifurniti.example'"/></li>
-            <li class="mb-3"><i class="fa fa-phone fa-fw text-primary me-2"/><span t-out="res_company.phone or '+593 00 000 0000'"/></li>
-            <li class="mb-3"><i class="fa fa-map-marker fa-fw text-primary me-2"/>Fábrica y showroom: atención con cita previa.</li>
-            <li><i class="fa fa-clock-o fa-fw text-primary me-2"/>Lunes a viernes, horario de taller.</li>
-          </ul>
-          <hr/>
-          <h3 class="h6 text-uppercase text-muted">Atajos útiles</h3>
-          <div class="d-grid gap-2">
-            <a class="btn btn-primary" href="/configurador/">Configurar un mueble a medida</a>
-            <a class="btn btn-outline-primary" href="/shop">Comprar insumos y accesorios</a>
-            <a class="btn btn-link" href="/muebles-a-medida">Ver arquetipos disponibles</a>
+        <div class="s_card card h-100 o_cc o_cc2 my-0">
+          <div class="card-body p-4">
+            <h2 class="h4 fw-bold">Datos de contacto</h2>
+            <p>Estos datos son de ejemplo y pueden actualizarse en Odoo (empresa y páginas del sitio).</p>
+            <ul class="list-unstyled mb-4">
+              <li class="mb-3"><i class="fa fa-envelope fa-fw text-primary me-2"/><a t-att-href="'mailto:%s' % (res_company.email or 'ventas@infinitifurniti.example')" t-out="res_company.email or 'ventas@infinitifurniti.example'"/></li>
+              <li class="mb-3"><i class="fa fa-phone fa-fw text-primary me-2"/><span t-out="res_company.phone or '+593 00 000 0000'"/></li>
+              <li class="mb-3"><i class="fa fa-map-marker fa-fw text-primary me-2"/>Fábrica y showroom: atención con cita previa.</li>
+              <li><i class="fa fa-clock-o fa-fw text-primary me-2"/>Lunes a viernes, horario de taller.</li>
+            </ul>
+            <hr/>
+            <h3 class="h6 text-uppercase">Atajos útiles</h3>
+            <div class="d-grid gap-2">
+              <a class="btn btn-primary" href="/configurador/">Configurar un mueble a medida</a>
+              <a class="btn btn-outline-primary" href="/shop">Comprar insumos y accesorios</a>
+              <a class="btn btn-link" href="/muebles-a-medida">Ver arquetipos disponibles</a>
+            </div>
           </div>
         </div>
       </div>
@@ -537,11 +548,11 @@ def _contacto_arch():
 
 def _contacto_gracias_arch():
     content = """
-<section class="py-5">
-  <div class="container py-5 text-center" style="max-width:760px;">
-    <span class="d-inline-flex align-items-center justify-content-center rounded-circle mb-4" style="width:72px;height:72px;background:#e6f4ea;color:#1e7e34;"><i class="fa fa-paper-plane fa-2x"/></span>
+<section class="s_title o_cc o_cc2 o_colored_level pt64 pb64" data-snippet="s_title" data-name="Gracias">
+  <div class="container s_allow_columns text-center">
+    <span class="s_features_icon fa fa-paper-plane fa-2x mb-4 rounded bg-o-color-3" role="img"/>
     <h1 class="display-6 fw-bold mb-3">¡Gracias por escribirnos!</h1>
-    <p class="lead text-muted">Hemos recibido tu consulta y te responderemos lo antes posible.</p>
+    <p class="lead">Hemos recibido tu consulta y te responderemos lo antes posible.</p>
     <div class="d-flex flex-wrap justify-content-center gap-3 mt-4">
       <a class="btn btn-primary btn-lg" href="/">Volver al inicio</a>
       <a class="btn btn-outline-primary btn-lg" href="/configurador/">Ir al configurador</a>
@@ -555,20 +566,22 @@ def _contacto_gracias_arch():
 
 def _legal_arch(key, title, body):
     content = """
-<section class="o_colored_level py-5" style="background:linear-gradient(135deg,#2f2630,#714B67);color:#fff;">
-  <div class="container py-4">
-    <span class="badge rounded-pill text-bg-light mb-3" style="color:#3f2b3b;">Información legal</span>
+<section class="s_title o_cc o_cc5 o_colored_level pt48 pb48" data-snippet="s_title" data-name="Hero">
+  <div class="container s_allow_columns">
+    <span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">Información legal</span>
     <h1 class="display-5 fw-bold mb-0">%s</h1>
   </div>
 </section>
-<section class="py-5">
-  <div class="container" style="max-width:900px;">
+<section class="s_text_block pt48 pb48" data-snippet="s_text_block" data-name="Contenido legal">
+  <div class="container s_allow_columns">
+    <div class="row"><div class="col-lg-9">
     %s
     <div class="mt-4 d-flex flex-wrap gap-2">
       <a class="btn btn-outline-primary" href="/contacto">Contacto</a>
       <a class="btn btn-link" href="/">Volver al inicio</a>
       <a class="btn btn-link" href="/shop">Tienda</a>
     </div>
+    </div></div>
   </div>
 </section>
 """ % (
@@ -963,23 +976,25 @@ PRODUCT_SEEDS = [
 ]
 
 PRODUCT_BODY_TEMPLATE = """
-<div class="infiniti-product-description">
+<div class="infiniti-product-description s_text_block">
   <p class="lead">%s</p>
   <p>%s</p>
-  <h4>Beneficios</h4>
+  <h4 class="h5">Beneficios</h4>
   <ul>%s</ul>
-  <h4>Ficha técnica</h4>
+  <h4 class="h5">Ficha técnica</h4>
   <table class="table table-sm"><tbody>%s</tbody></table>
-  <div class="p-3 rounded-3 border mt-4" style="background:#f8f5f2;">
-    <h4>¿Buscas un mueble a medida?</h4>
-    <p>Configura tu mueble en 3D con tus medidas, materiales y herrajes, y consulta el precio orientativo al instante.</p>
-    <p><a class="btn btn-primary" href="/configurador/">Configurar mi mueble</a>
-       <a class="btn btn-outline-primary" href="/muebles-a-medida">Ver arquetipos</a>
-       <a class="btn btn-outline-secondary" href="/shop">Seguir comprando</a></p>
-    <p class="mb-0"><small>También puedes abrir directamente un arquetipo:
-      <a href="/configurador/?arquetipo=under_stairs_cabinet">Armario bajo escalera</a> ·
-      <a href="/configurador/?arquetipo=custom_bench">Banco / mueble bajo</a>
-    </small></p>
+  <div class="s_card card o_cc o_cc1 my-0 mt-4">
+    <div class="card-body">
+      <h4 class="h4">¿Buscas un mueble a medida?</h4>
+      <p>Configura tu mueble en 3D con tus medidas, materiales y herrajes, y consulta el precio orientativo al instante.</p>
+      <p class="mb-2"><a class="btn btn-primary" href="/configurador/">Configurar mi mueble</a>
+         <a class="btn btn-outline-primary" href="/muebles-a-medida">Ver arquetipos</a>
+         <a class="btn btn-outline-primary" href="/shop">Seguir comprando</a></p>
+      <p class="mb-0 small">También puedes abrir directamente un arquetipo:
+        <a href="/configurador/?arquetipo=under_stairs_cabinet">Armario bajo escalera</a> ·
+        <a href="/configurador/?arquetipo=custom_bench">Banco / mueble bajo</a>
+      </p>
+    </div>
   </div>
 </div>
 """

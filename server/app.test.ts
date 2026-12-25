@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "./app";
 import type { ServerConfig } from "./config";
-import { OdooUnavailableError, type OdooCartPayload, type OdooGateway } from "./odoo/client";
+import { OdooHttpError, OdooUnavailableError, type OdooCartPayload, type OdooGateway } from "./odoo/client";
 import { testCatalog, testTheme, makeState } from "../src/core/__tests__/fixtures";
 import { DEFAULT_THEME } from "../src/core";
 
@@ -337,6 +337,106 @@ describe("BFF", () => {
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("VALIDATION_ERROR");
     expect(odoo.calls).toHaveLength(0);
+  });
+
+  it("guarda la configuración visual del arquetipo y reenvía la referencia", async () => {
+    const calls: Array<{ payload: unknown; ctx: unknown }> = [];
+    const odoo = fakeOdoo({
+      saveArchetype: async (payload, ctx) => {
+        calls.push({ payload, ctx });
+        return { ok: true, code: payload.code, referenceImageSaved: true };
+      },
+    });
+    const app = buildApp({ config, odoo });
+    const referenceImage = {
+      dataUrl:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z2b8AAAAASUVORK5CYII=",
+      source: "scene" as const,
+    };
+    const state = makeState({
+      interior: {
+        shelvesCount: 2,
+        verticalDivisionsPerShelf: 2,
+        drawersCount: 2,
+        drawerGapMm: 4,
+      },
+    });
+    const res = await app.request("http://localhost:8080/api/v1/archetype", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:8080",
+        Cookie: "session_id=admin123",
+        Host: "localhost:8080",
+      },
+      body: JSON.stringify({ code: "under_stairs_cabinet", state, referenceImage }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      ok: true,
+      code: "under_stairs_cabinet",
+      referenceImageSaved: true,
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.payload).toMatchObject({
+      code: "under_stairs_cabinet",
+      state: { interior: { verticalDivisionsPerShelf: 2 } },
+      referenceImage,
+    });
+    expect(calls[0]?.ctx).toMatchObject({
+      cookie: "session_id=admin123",
+      forwardedHost: "localhost:8080",
+    });
+  });
+
+  it("rechaza guardar un arquetipo con configuración inválida o código incoherente", async () => {
+    const calls: unknown[] = [];
+    const odoo = fakeOdoo({
+      saveArchetype: async (payload) => {
+        calls.push(payload);
+        return { ok: true, code: payload.code };
+      },
+    });
+    const app = buildApp({ config, odoo });
+    const badState = makeState({
+      interior: { shelvesCount: 2, verticalDivisionsPerShelf: 7, drawersCount: 2, drawerGapMm: 4 },
+    });
+    const invalid = await app.request("/api/v1/archetype", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "under_stairs_cabinet", state: badState }),
+    });
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).error.code).toBe("INVALID_CONFIGURATION");
+
+    const mismatch = await app.request("/api/v1/archetype", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "custom_bench", state: makeState() }),
+    });
+    expect(mismatch.status).toBe(400);
+    expect((await mismatch.json()).error.code).toBe("VALIDATION_ERROR");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("devuelve 403 si Odoo deniega el guardado del arquetipo a un no administrador", async () => {
+    const odoo = fakeOdoo({
+      saveArchetype: async () => {
+        throw new OdooHttpError(403, "Solo un administrador puede guardar arquetipos.", {
+          error: "Solo un administrador puede guardar arquetipos.",
+        });
+      },
+    });
+    const app = buildApp({ config, odoo });
+    const res = await app.request("/api/v1/archetype", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "under_stairs_cabinet", state: makeState() }),
+    });
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("FORBIDDEN");
+    expect(body.error.message).toContain("administrador");
   });
 
   it("no llama a Odoo si la configuración es inválida", async () => {

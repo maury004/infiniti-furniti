@@ -14,6 +14,7 @@ import {
   ApiError,
   fetchCatalog,
   fetchTheme,
+  saveArchetypeToOdoo,
   type CartResponse,
 } from "../integration/api";
 import { captureReferenceImage } from "./referenceImage";
@@ -23,23 +24,29 @@ const STORAGE_KEY = "infiniti.configurator.state.v2";
 
 export type CartStatus = "idle" | "submitting" | "success" | "error";
 export type LoadStatus = "idle" | "loading" | "ready" | "error";
+export type SaveStatus = "idle" | "submitting" | "success" | "error";
 
 export interface ConfiguratorStore {
   catalog: Catalog | null;
   theme: Theme | null;
   config: ConfiguratorState | null;
+  archetypeMode: boolean;
   loadStatus: LoadStatus;
   loadError: string | null;
   cartStatus: CartStatus;
   cartError: string | null;
   cartResult: CartResponse | null;
+  saveStatus: SaveStatus;
+  saveError: string | null;
   pendingKey: string | null;
   initialize: () => Promise<void>;
   resetConfiguration: () => void;
   update: (updater: (draft: ConfiguratorState) => ConfiguratorState) => void;
   setConfig: (next: ConfiguratorState) => boolean;
   addToCart: () => Promise<void>;
+  saveArchetype: () => Promise<void>;
   dismissCartFeedback: () => void;
+  dismissSaveFeedback: () => void;
 }
 
 function readPersisted(): ConfiguratorState | null {
@@ -86,6 +93,17 @@ function readRequestedArchetype(): string | null {
   }
 }
 
+function readArchetypeEditorMode(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const mode = (params.get("modo") || params.get("edit") || "").trim().toLowerCase();
+    return mode === "arquetipo" || mode === "archetype" || mode === "1";
+  } catch {
+    return false;
+  }
+}
+
 function newIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -109,11 +127,14 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
   catalog: null,
   theme: null,
   config: null,
+  archetypeMode: false,
   loadStatus: "idle",
   loadError: null,
   cartStatus: "idle",
   cartError: null,
   cartResult: null,
+  saveStatus: "idle",
+  saveError: null,
   pendingKey: null,
 
   initialize: async () => {
@@ -129,6 +150,7 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       const usablePersisted =
         normalized && validateConfig(normalized, catalog).valid ? normalized : null;
       const requestedCode = readRequestedArchetype();
+      const archetypeMode = readArchetypeEditorMode();
       const requestedArchetype = requestedCode
         ? catalog.archetypes.find(
             (archetype) =>
@@ -146,11 +168,14 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
         catalog,
         theme,
         config,
+        archetypeMode,
         loadStatus: "ready",
         loadError: null,
         cartStatus: "idle",
         cartError: null,
         cartResult: null,
+        saveStatus: "idle",
+        saveError: null,
         pendingKey: null,
       });
     } catch (error) {
@@ -171,6 +196,8 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       cartStatus: "idle",
       cartError: null,
       cartResult: null,
+      saveStatus: "idle",
+      saveError: null,
       pendingKey: null,
     });
   },
@@ -187,6 +214,8 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       cartStatus: state.cartStatus === "submitting" ? state.cartStatus : "idle",
       cartError: state.cartStatus === "submitting" ? state.cartError : null,
       cartResult: state.cartStatus === "submitting" ? state.cartResult : null,
+      saveStatus: state.saveStatus === "submitting" ? state.saveStatus : "idle",
+      saveError: state.saveStatus === "submitting" ? state.saveError : null,
     }));
   },
 
@@ -205,6 +234,8 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       cartStatus: "idle",
       cartError: null,
       cartResult: null,
+      saveStatus: "idle",
+      saveError: null,
       pendingKey: null,
     });
     return true;
@@ -250,6 +281,40 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       cartStatus: state.cartStatus === "submitting" ? "submitting" : "idle",
       cartError: null,
       cartResult: null,
+    }));
+  },
+
+  saveArchetype: async () => {
+    const { config, catalog, saveStatus } = get();
+    if (!config || !catalog || saveStatus === "submitting") return;
+    const validation = validateConfig(config, catalog);
+    if (!validation.valid) {
+      set({
+        saveStatus: "error",
+        saveError:
+          validation.errors[0]?.message ?? "La configuración del arquetipo tiene errores bloqueantes.",
+      });
+      return;
+    }
+    set({ saveStatus: "submitting", saveError: null });
+    try {
+      const referenceImage = await captureReferenceImage(config, catalog).catch(() => null);
+      await saveArchetypeToOdoo(config, referenceImage ?? undefined);
+      set((state) => {
+        if (state.config !== config) {
+          return { saveStatus: "idle", saveError: null };
+        }
+        return { saveStatus: "success", saveError: null };
+      });
+    } catch (error) {
+      set({ saveStatus: "error", saveError: describeError(error) });
+    }
+  },
+
+  dismissSaveFeedback: () => {
+    set((state) => ({
+      saveStatus: state.saveStatus === "submitting" ? "submitting" : "idle",
+      saveError: null,
     }));
   },
 }));

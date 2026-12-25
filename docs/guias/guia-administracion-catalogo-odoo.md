@@ -2,7 +2,7 @@
 
 Guía para administradores del configurador: cómo parametrizar en Odoo los **arquetipos de mueble**, los **tipos de material**, los **colores** y el resto del catálogo que alimenta el asistente de 6 pasos.
 
-Las capturas de esta guía se generan automáticamente contra el despliegue Docker real (`Odoo 19`) con `npm run docs:screenshots:odoo` y muestran el catálogo de ejemplo del addon `infiniti_configurator` v1.8.0 (0 errores de consola, sin modificar datos).
+Las capturas de esta guía se generan automáticamente contra el despliegue Docker real (`Odoo 19`) con `npm run docs:screenshots:odoo` y muestran el catálogo de ejemplo del addon `infiniti_configurator` v1.9.0 (0 errores de consola, sin modificar datos).
 
 - **URL local de integración:** <http://localhost:8080/odoo>
 - **Configurador:** <http://localhost:8080/configurador/>
@@ -187,18 +187,18 @@ Ruta: **Configurador → Arquetipos**.
 | **Geometría** | `sloped_cabinet` (**Armario inclinado**, admite alturas distintas) o `flat_bench` (**Mueble recto / banco**, altura uniforme). |
 | **Imagen de referencia** | Opcional (PNG/JPEG/WebP, redimensionada por Odoo a 960×720 máx.). Se guarda en `infiniti.archetype.reference_image` y se publica como `referenceImageDataUrl` en el catálogo; el configurador muestra la imagen en la tarjeta del arquetipo en lugar del icono. Si se deja vacía se usa el icono. |
 | **Fee fijo de fabricación** (`fabrication_fee_fixed`) | Fee fijo en la moneda de la empresa que se suma al costo de fabricación del arquetipo antes del margen (semilla: 10,00 USD). Se rechaza si es negativo; `0` lo desactiva. Se combina con las tarifas/hora de los centros y las duraciones de operación (ver [`docs/10-estimacion-costos-fabricacion.md`](../10-estimacion-costos-fabricacion.md)). |
-| **Divisiones verticales por repisa** | `default_vertical_divisions_per_shelf` (recomendado, semilla `1`) y límites `min/max_vertical_divisions_per_shelf` (`0`/`6`). El configurador crea esa cantidad de paneles verticales sobre cada repisa y los incluye en 3D, despiece, componentes, peso y costos (FIX-023). |
+| **Divisiones verticales por división horizontal** | `default_vertical_divisions_per_shelf` (recomendado, semilla `1`) y límites `min/max_vertical_divisions_per_shelf` (`0`/`6`). El configurador crea esa cantidad de paneles verticales en cada división horizontal del cuerpo (nivel inferior con/sin cajones, vanos entre repisas y último vano) y en el maletero si está activo, y los incluye en 3D, despiece, componentes, peso y costos (FIX-023). |
 | **Activo** | Los inactivos no se listan en el asistente; los estados existentes se normalizan al arquetipo activo. |
 | **Secuencia** y **Descripción** | Orden y texto de ayuda en la tarjeta del asistente. |
 | **Material principal/secundario recomendado** y **Herraje recomendado** | Valores que carga **Cargar valores recomendados**; deben cumplir las restricciones del arquetipo. |
 
 ### Valores recomendados
 
-Ancho, fondo, alto izquierdo/derecho, maletero activado y alto de maletero, repisas, divisiones verticales por repisa, cajones y holgura entre frentes. Se aplican con **Cargar valores recomendados** en el paso 1 del asistente, conservando las unidades y la vista.
+Ancho, fondo, alto izquierdo/derecho, maletero activado y alto de maletero, repisas, divisiones verticales por división horizontal, cajones y holgura entre frentes. Se aplican con **Cargar valores recomendados** en el paso 1 del asistente, conservando las unidades y la vista.
 
 ### Límites
 
-Ancho, fondo, alto, alto de maletero, repisas, divisiones verticales por repisa, cajones y holgura tienen mínimo y máximo. El configurador usa estos límites en los controles, deslizadores, textos de ayuda y validación en lugar de rangos fijos.
+Ancho, fondo, alto, alto de maletero, repisas, divisiones verticales por división horizontal, cajones y holgura tienen mínimo y máximo. El configurador usa estos límites en los controles, deslizadores, textos de ayuda y validación en lugar de rangos fijos.
 
 ### Restricciones de catálogo
 
@@ -223,7 +223,7 @@ Ancho, fondo, alto, alto de maletero, repisas, divisiones verticales por repisa,
 2. Rellena nombre, código, icono, geometría y descripción; elige los materiales/herraje recomendados.
 3. Opcionalmente sube una **Imagen de referencia** (render o foto del mueble): se guarda con el arquetipo y el cliente la verá en la tarjeta del paso 1 tras expirar la caché del BFF. Si no hay imagen, se muestra el icono.
 4. Define **Valores recomendados** dentro de los **Límites** que vas a permitir.
-5. Opcionalmente, restringe tipos y/o colores permitidos y ajusta el **Fee fijo de fabricación** en el bloque **Fabricación** (0 para no aplicar fee fijo) y las **Divisiones verticales por repisa** recomendadas y sus límites.
+5. Opcionalmente, restringe tipos y/o colores permitidos y ajusta el **Fee fijo de fabricación** en el bloque **Fabricación** (0 para no aplicar fee fijo) y las **Divisiones verticales por división horizontal** recomendadas y sus límites.
 6. Guarda con el botón **Guardar arquetipo** del formulario (FIX-022; también puedes usar el icono estándar de guardado de Odoo). Espera a que expire la caché del BFF (5 s) y recarga el configurador: la nueva tarjeta aparece en el paso 1 sin recompilar la SPA. El botón **Guardar y abrir configurador visual** guarda el registro pendiente y abre `/configurador/?arquetipo=<code>` con el arquetipo preseleccionado; las tarjetas publicadas en `/muebles-a-medida` y `/` usan el mismo enlace.
 7. Si desactivas o eliminas un arquetipo, deja de listarse; los estados guardados en el navegador o importados se normalizan al primer arquetipo activo antes de validarse.
 
@@ -253,7 +253,7 @@ Ancho, fondo, alto, alto de maletero, repisas, divisiones verticales por repisa,
 | «El … recomendado debe estar dentro de los límites del arquetipo.» | Un valor recomendado queda fuera de sus límites. | Ajusta el recomendado o amplía el límite. |
 | «Un arquetipo recto debe tener la misma altura recomendada a izquierda y derecha.» | Geometría `flat_bench` con alturas recomendadas distintas. | Iguala ambas alturas. |
 | «El material recomendado … no pertenece a los tipos/colores permitidos.» | El material recomendado incumple una restricción del arquetipo. | Cambia el material recomendado, su tipo/color o amplía las restricciones. |
-| «Los límites de divisiones verticales por repisa deben ser no negativos y el mínimo no puede superar al máximo.» | Límites de divisiones verticales inválidos o recomendado fuera de rango. | Ajusta `default/min/max_vertical_divisions_per_shelf` (semilla 1, límites 0–6). |
+| «Los límites de divisiones verticales por división horizontal deben ser no negativos y el mínimo no puede superar al máximo.» | Límites de divisiones verticales inválidos o recomendado fuera de rango. | Ajusta `default/min/max_vertical_divisions_per_shelf` (semilla 1, límites 0–6). |
 | El formulario no guarda o no abre el configurador visual. | Falta código o algún campo obligatorio/validación. | Usa **Guardar arquetipo**; corrige los campos marcados y pulsa **Guardar y abrir configurador visual** (guarda antes de abrir). |
 | «El ancho/alto de tablero debe ser 0 … o al menos 100 mm.» | Tablero de respaldo menor que 100 mm. | Usa `0` (valor de Ajustes) o `>= 100`. |
 | El menú **Configurador** no aparece. | El usuario no pertenece a `base.group_system`. | Accede con un administrador; no amplíes permisos a usuarios de tienda. |
@@ -281,7 +281,7 @@ Checklist rápida antes de dar un cambio por bueno:
 - [ ] El arquetipo tiene recomendados dentro de límites y restricciones coherentes con sus recomendados.
 - [ ] El arquetipo tiene imagen de referencia (si aplica) y el configurador la muestra en la tarjeta del cliente.
 - [ ] El arquetipo tiene fee fijo de fabricación revisado y el configurador muestra el desglose con **Fee de fabricación** y **Costo total**.
-- [ ] El arquetipo tiene revisadas las divisiones verticales por repisa recomendadas y sus límites; al configurarlas el 3D/despiece/componentes las reflejan.
+- [ ] El arquetipo tiene revisadas las divisiones verticales por división horizontal recomendadas y sus límites; al configurarlas el 3D/despiece/componentes las reflejan.
 - [ ] El botón **Guardar arquetipo** guarda altas y cambios; **Guardar y abrir configurador visual** (o el enlace de `/muebles-a-medida`) guarda y carga `/configurador/?arquetipo=<code>` con el arquetipo preseleccionado.
 - [ ] El configurador muestra la tarjeta, las etiquetas, el filtrado y los límites esperados tras refrescar.
 - [ ] Una configuración de prueba valida y añade al carrito correctamente.
