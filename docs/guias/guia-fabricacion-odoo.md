@@ -33,7 +33,7 @@ Módulos estándar de **Odoo 19 Community** usados: `sale_management`, `stock`, 
 
 Addons propios:
 
-- `infiniti_configurator` (v1.11.0): catálogo, configuraciones, carrito, tema, API interna, respaldo, puertas, precio de referencia, contenido del sitio web y productos configurables por arquetipo (FIX-021/FIX-024/FIX-025).
+- `infiniti_configurator` (v1.12.0): catálogo, configuraciones, carrito, tema, API interna, respaldo, puertas, precio de referencia, contenido del sitio web y productos configurables por arquetipo (FIX-021/FIX-024/FIX-025).
 - `infiniti_manufacturing` (v1.2.0): enlace a inventario, variantes/BOM, despiece histórico, centros/operaciones con tarifas/hora, empleados, estados, retazos y **Listado total de piezas** de los muebles seleccionados (FIX-025).
 
 En una base ya existente con `infiniti_configurator`:

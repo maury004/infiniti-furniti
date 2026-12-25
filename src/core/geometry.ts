@@ -51,6 +51,7 @@ export interface FurnitureModel {
   };
   panels: PanelBox[];
   openings: Opening[];
+  doors: ConfiguratorState["doors"];
   warnings: ValidationIssue[];
 }
 
@@ -562,6 +563,10 @@ export function solveGeometry(
     },
     panels,
     openings,
+    doors: {
+      mode: state.doors?.mode ?? "none",
+      opening: state.doors?.opening ?? "left",
+    },
     warnings,
   };
 }

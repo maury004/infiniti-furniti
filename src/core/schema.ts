@@ -83,12 +83,16 @@ export const DEFAULT_BACK_PANEL_CONFIG: BackPanelConfig = {
 export const DoorModeSchema = z.enum(["none", "horizontal", "vertical"]);
 export type DoorMode = z.infer<typeof DoorModeSchema>;
 
+export const DoorOpeningSchema = z.enum(["left", "right", "up", "down"]);
+export type DoorOpening = z.infer<typeof DoorOpeningSchema>;
+
 export const DoorsConfigSchema = z.object({
   mode: DoorModeSchema.default("none"),
+  opening: DoorOpeningSchema.default("left"),
 });
 export type DoorsConfig = z.infer<typeof DoorsConfigSchema>;
 
-export const DEFAULT_DOORS_CONFIG: DoorsConfig = { mode: "none" };
+export const DEFAULT_DOORS_CONFIG: DoorsConfig = { mode: "none", opening: "left" };
 
 export const ArchetypeDefaultsSchema = z.object({
   widthCm: z.number().positive(),
@@ -104,6 +108,7 @@ export const ArchetypeDefaultsSchema = z.object({
   backPanelThicknessMode: BackPanelThicknessModeSchema.default("custom"),
   backPanelThicknessMm: z.number().positive().max(50).default(3),
   defaultDoorMode: DoorModeSchema.default("none"),
+  defaultDoorOpening: DoorOpeningSchema.default("left"),
 });
 export type ArchetypeDefaults = z.infer<typeof ArchetypeDefaultsSchema>;
 
@@ -332,7 +337,7 @@ export const ConfiguratorStateSchema = z.object({
     thicknessMode: "custom",
     thicknessMm: 3,
   }),
-  doors: DoorsConfigSchema.default({ mode: "none" }),
+  doors: DoorsConfigSchema.default({ mode: "none", opening: "left" }),
   viewport: z.object({
     mode: z.enum(["wizard", "expert"]),
     stepIndex: z.number().int().min(0).max(10),
@@ -340,6 +345,7 @@ export const ConfiguratorStateSchema = z.object({
     showHumanScale: z.boolean(),
     humanHeightCm: z.number().min(100).max(230),
     openFactor: z.number().min(0).max(1),
+    openDoorsFactor: z.number().min(0).max(1).default(0),
   }),
 });
 export type ConfiguratorState = z.infer<typeof ConfiguratorStateSchema>;

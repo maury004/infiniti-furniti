@@ -32,6 +32,7 @@
 | [FIX-023](#fix-023--divisiones-verticales-por-división-horizontal-en-despiece-y-componentes) | Divisiones verticales por división horizontal en geometría, despiece y componentes | Core / UI / Odoo / Docs | Alta | Hecho |
 | [FIX-024](#fix-024--respaldo-trasero-configurable-y-arquetipos-como-productos-en-odoo) | Respaldo trasero configurable y arquetipos como productos en Odoo | Core / Scene / UI / Odoo / Docs | Alta | Hecho |
 | [FIX-025](#fix-025--cajones-divididos-puertas-precio-de-referencia-y-listado-total-de-piezas) | Cajones divididos, puertas, precio de referencia y listado total de piezas | Core / UI / Odoo / Docs | Alta | Hecho |
+| [FIX-026](#fix-026--apertura-de-puertas-y-animación-en-el-visor) | Apertura de puertas (izquierda/derecha/arriba/abajo) y animación | Core / Scene / UI / Odoo | Alta | Hecho |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
 
@@ -855,6 +856,27 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 ---
 
+## FIX-026 — Apertura de puertas y animación en el visor
+
+**Estado:** Hecho (2026-12-25). **Prioridad:** Alta. **Área:** Core / Scene / UI / Odoo.
+
+**Objetivo:** permitir definir el sentido de apertura de las puertas (izquierda, derecha, arriba o abajo) y animarlas en el visor con un control análogo al de cajones.
+
+**Implementado:**
+
+- `ConfiguratorState.doors.opening` (`left` | `right` | `up` | `down`) y `ArchetypeSpec.defaults.defaultDoorOpening` / `infiniti.archetype.default_door_opening` (`default_door_opening`, migración `19.0.1.12.0`), serializados en catálogo y persistidos por el guardado visual.
+- UI paso 4 **Interior**: segmentado **Sentido de apertura** (Izquierda/Derecha/Arriba/Abajo) y deslizador **Abrir puertas (vista)** 0–100 % (`viewport.openDoorsFactor`), deshabilitado sin puertas; resumen en paso 6.
+- `FurnitureScene.tsx`: cada panel `door` se renderiza en un grupo pivotado en la bisagra y gira hasta 90° según el sentido (`left`: bisagra izquierda, `right`: derecha, `up`: borde superior, `down`: borde inferior), multiplicado por `openDoorsFactor`. Solo visual: no modifica medidas, BOM, peso ni precio.
+- Verificación: `npm run typecheck`, `npm test` **117/117**, builds; Playwright con puertas verticales abiertas al 100 % en los cuatro sentidos y 0 errores de consola; captura `04b-puertas.png` con apertura derecha al 100 %.
+
+**Criterios de aceptación:**
+
+- [x] Se puede elegir apertura izquierda, derecha, arriba o abajo.
+- [x] La animación 3D respeta el sentido elegido y el deslizador **Abrir puertas (vista)**.
+- [x] El sentido se guarda en el estado/arquetipo y no altera precio ni despiece.
+
+---
+
 ## Implementado (FIX-008 a FIX-016, 2026-12-24)
 
 - **FIX-008 — Productos de inventario:** nuevo addon `odoo/addons/infiniti_manufacturing` (v1.0.0, Odoo 19 Community) que enlaza `infiniti.material`, `infiniti.edgeband` e `infiniti.hardware` con `product.product` almacenables (`INF-MAT-*` en `m²`, `INF-EDGE-*` en `m`, `INF-HW-*` en `ud`), con coste inicial sincronizado al cambiar `price_per_m2`/`price_per_meter`/`unit_price`, referencia interna sin duplicados y columnas en las vistas de administración. 7 materiales, 3 cantos y 2 herrajes vinculados en la base Docker real.
@@ -906,4 +928,5 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 9. **FIX-022 — Guardar arquetipo desde la configuración visual:** implementado y verificado el 2026-12-24 (botón **Guardar arquetipo** y **Guardar y abrir configurador visual**, validación de código y alta real desde Odoo).
 10. **FIX-023 — Divisiones verticales por división horizontal:** implementado y verificado el 2026-12-24 (campo/límites en arquetipo y UI, paneles `vertical_divider` en geometría/despiece/componentes/PDF, pedido `S00032`/`WH/MO/00013`, tests 117/117).
 11. **FIX-024 — Respaldo configurable y arquetipos como productos:** implementado y verificado el 2026-12-25 (respaldo 3 mm/material/espesor en 3D y costos, campos de arquetipo + migración `19.0.1.10.0`, producto `INF-ARCH-<CODE>` en tienda con CTA al configurador, tests 117/117, capturas y E2E `S00032`/`WH/MO/00013`).
-12. **FIX-025 — Cajones divididos, puertas, precio de referencia y listado total de piezas:** implementado y verificado el 2026-12-25 (cajones en columnas, puertas horizontales/verticales sin solape, precio de referencia por uso de tableros y asistente de listado total de piezas en fabricación; tests 117/117, `infiniti_configurator` v1.11.0 e `infiniti_manufacturing` v1.2.0).
+12. **FIX-025 — Cajones divididos, puertas, precio de referencia y listado total de piezas:** implementado y verificado el 2026-12-25 (cajones en columnas, puertas horizontales/verticales sin solape, precio de referencia por uso de tableros y asistente de listado total de piezas en fabricación; tests 117/117, `infiniti_configurator` v1.12.0 e `infiniti_manufacturing` v1.2.0).
+13. **FIX-026 — Apertura de puertas y animación:** implementado y verificado el 2026-12-25 (sentido izquierda/derecha/arriba/abajo, deslizador **Abrir puertas (vista)** y giro 3D sobre bisagra; migración `19.0.1.12.0`).

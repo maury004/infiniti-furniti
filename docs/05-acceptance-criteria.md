@@ -100,6 +100,12 @@
 - [x] Fabricación: asistente **Listado total de piezas** (menú y acción sobre órdenes de fabricación seleccionadas) que consolida piezas, cantidades totales y órdenes de origen.
 - [x] Verificación: `npm test` **117/117**, E2E `S00032`/configuración `33`/`WH/MO/00013` con 14 piezas (4 frentes de cajón, 3 divisiones, respaldo), 4 kits, PDF 73,2 KB; puertas horizontales/verticales verificadas en UI; listado total consolidado con 2 órdenes (23 piezas, 15 líneas); capturas regeneradas (16 instructivo incluida `04b-puertas.png`, 8 Odoo, 9 fabricación, 7 web).
 
+## FIX-026 - Apertura de puertas y animación en el visor (Hecho)
+
+- [x] Nuevo sentido de apertura de puertas: izquierda, derecha, arriba y abajo, configurable en el paso 4 y como valor recomendado del arquetipo (`default_door_opening`).
+- [x] Control **Abrir puertas (vista)** (0–100 %, análogo a **Abrir cajones (vista)**) que anima las puertas en 3D girando sobre la bisagra izquierda/derecha o arriba/abajo; solo visual, no altera medidas, despiece ni precio.
+- [x] Verificación visual de los cuatro sentidos con puertas abiertas al 100 %, sin errores de consola; captura `04b-puertas.png` regenerada.
+
 ## FIX-024 - Respaldo trasero configurable y arquetipos como productos en Odoo (Hecho)
 
 - [x] Campos de arquetipo: `back_panel_required`, `default_back_panel_material_id`, `default_back_panel_thickness_mode` (`same`/`custom`) y `default_back_panel_thickness_mm` (3 mm por defecto), editables en **Configurador → Arquetipos** junto a `website_price` y `website_product_id`; migración `19.0.1.10.0`.

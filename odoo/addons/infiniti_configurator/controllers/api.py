@@ -284,6 +284,9 @@ class InfinitiConfiguratorController(http.Controller):
         door_mode = doors.get("mode") or "none"
         if door_mode not in ("none", "horizontal", "vertical"):
             raise ValidationError("El modo de puertas del arquetipo no es válido.")
+        door_opening = doors.get("opening") or "left"
+        if door_opening not in ("left", "right", "up", "down"):
+            raise ValidationError("El sentido de apertura de puertas del arquetipo no es válido.")
 
         Material = env["infiniti.material"].sudo().with_context(active_test=False)
         Hardware = env["infiniti.hardware"].sudo().with_context(active_test=False)
@@ -326,6 +329,7 @@ class InfinitiConfiguratorController(http.Controller):
                 back_panel, "thicknessMm", "espesor de respaldo recomendado", 0.5
             ),
             "default_door_mode": door_mode,
+            "default_door_opening": door_opening,
             "default_primary_material_id": resolve(Material, "primaryId", "material principal"),
             "default_secondary_material_id": resolve(Material, "secondaryId", "material secundario"),
             "default_hardware_id": resolve(Hardware, "hardwareId", "herraje"),
@@ -606,6 +610,7 @@ class InfinitiConfiguratorController(http.Controller):
                     or "custom",
                     "backPanelThicknessMm": archetype.default_back_panel_thickness_mm or 3.0,
                     "defaultDoorMode": archetype.default_door_mode or "none",
+                    "defaultDoorOpening": archetype.default_door_opening or "left",
                 },
                 "limits": {
                     "minWidthCm": archetype.min_width_cm,

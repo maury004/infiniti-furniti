@@ -152,7 +152,7 @@ describe("geometría paramétrica", () => {
 
   it("coloca puertas por división horizontal sin superponerse a cajones", () => {
     const state = makeState({
-      doors: { mode: "horizontal" },
+      doors: { mode: "horizontal", opening: "left" },
       interior: {
         shelvesCount: 2,
         verticalDivisionsPerShelf: 1,
@@ -174,7 +174,7 @@ describe("geometría paramétrica", () => {
     }
     const noDrawers = solveGeometry(
       makeState({
-        doors: { mode: "horizontal" },
+        doors: { mode: "horizontal", opening: "left" },
         interior: {
           shelvesCount: 1,
           verticalDivisionsPerShelf: 0,
@@ -192,7 +192,7 @@ describe("geometría paramétrica", () => {
 
   it("coloca puertas por división vertical encima de los cajones y por columna", () => {
     const state = makeState({
-      doors: { mode: "vertical" },
+      doors: { mode: "vertical", opening: "left" },
       interior: {
         shelvesCount: 2,
         verticalDivisionsPerShelf: 2,
@@ -204,6 +204,7 @@ describe("geometría paramétrica", () => {
     const doors = model.panels.filter((panel) => panel.role === "door");
     const drawers = model.panels.filter((panel) => panel.role === "drawer_front");
     expect(doors).toHaveLength(3);
+    expect(model.doors).toEqual({ mode: "vertical", opening: "left" });
     expect(doors.map((panel) => panel.label)).toEqual([
       "Puerta columna 1",
       "Puerta columna 2",
@@ -220,7 +221,7 @@ describe("geometría paramétrica", () => {
 
     const withoutDrawers = solveGeometry(
       makeState({
-        doors: { mode: "vertical" },
+        doors: { mode: "vertical", opening: "left" },
         interior: {
           shelvesCount: 1,
           verticalDivisionsPerShelf: 1,

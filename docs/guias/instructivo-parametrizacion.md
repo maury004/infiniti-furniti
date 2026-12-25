@@ -128,6 +128,7 @@ La pantalla se organiza en cinco zonas:
 - Si el arquetipo restringe tipos o colores, el paso muestra una nota **Filtrado por arquetipo** y solo lista los materiales permitidos; las etiquetas de tipo y color se resuelven desde `materialTypes[]` y `colors[]` del catálogo de Odoo.
 - **Tablero principal:** estructura (laterales, base, repisas y divisiones verticales).
 - **Tablero secundario:** cubierta, frentes de cajón y puertas.
+- **Puertas y apertura:** además del modo (sin puertas, por división horizontal o vertical), se elige el **Sentido de apertura** (izquierda, derecha, arriba o abajo) y el deslizador **Abrir puertas (vista)** 0–100 %, que anima las puertas en 3D sobre su bisagra igual que **Abrir cajones (vista)**; solo afecta a la vista previa.
 - **Respaldo trasero:** si el arquetipo lo exige, **Incluir respaldo** queda activado y bloqueado; si no, se puede activar/desactivar. Se elige **Color y tipo de material** entre los permitidos y el **Espesor del respaldo**: **Igual al mueble** (espesor del tablero principal) o **Personalizado** (habitual 3 mm; rango 0,5–50 mm). Se dibuja en el visor 3D y se incluye en despiece, componentes, peso y precio.
 - **Herraje de cajones:** precio por kit y peso unitario; se aplica un kit por cada celda de cajón (fila × columna).
 - El ejemplo usa **Melamina blanca 18 mm** (principal), **Roble natural 18 mm** (secundario) y **Kit de cajón premium**.
@@ -138,7 +139,7 @@ La pantalla se organiza en cinco zonas:
 
 ### Catálogo de ejemplo observado en Odoo 19
 
-Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrados por el addon `infiniti_configurator` v1.11.0 en la base de integración (moneda `USD`; fee fijo de fabricación 10 USD por arquetipo, tarifas/hora de centros y divisiones verticales por división horizontal 1–6 configurables). Puedes cambiarlos en Odoo (**Configurador → Arquetipos**, **Catálogo → Materiales / Tipos de material / Colores de material / Tamaños de tablero / Cantos / Herrajes**; menú visible solo para administradores; procedimiento en la [`guía de administración del catálogo`](./guia-administracion-catalogo-odoo.md)) y el configurador los mostrará al recargar o al expirar la caché de 5 s del BFF:
+Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrados por el addon `infiniti_configurator` v1.12.0 en la base de integración (moneda `USD`; fee fijo de fabricación 10 USD por arquetipo, tarifas/hora de centros y divisiones verticales por división horizontal 1–6 configurables). Puedes cambiarlos en Odoo (**Configurador → Arquetipos**, **Catálogo → Materiales / Tipos de material / Colores de material / Tamaños de tablero / Cantos / Herrajes**; menú visible solo para administradores; procedimiento en la [`guía de administración del catálogo`](./guia-administracion-catalogo-odoo.md)) y el configurador los mostrará al recargar o al expirar la caché de 5 s del BFF:
 
 - **Tipos de material:** Melamina (`melamine`), Melamina texturizada (`textured_melamine`), Contrachapado (`plywood`), MDF lacado (`mdf_lacquered`), Madera maciza (`solid_wood`).
 - **Colores:** Blanco (`white`, `#F2EFE8`), Roble natural (`oak`, `#B88A5A`), Grafito (`graphite`, `#5B5F66`), Gris perla (`grey`, `#C9C7C1`), Antracita (`antracite`, `#3A3D42`), Abedul (`birch`, `#D9B77C`), Roble macizo (`solid_oak`, `#9C6B3F`).
@@ -420,7 +421,7 @@ Capturas generadas:
 | `02-dimensiones.png` | Paso 2 con las medidas del armario bajo escalera. |
 | `03-maletero.png` | Paso 3 con maletero de 35 cm. |
 | `04-interior.png` | Paso 4 con 3 repisas, divisiones verticales por división horizontal, 2 cajones divididos en columnas y apertura al 100 %. |
-| `04b-puertas.png` | Paso 4 con puertas por división vertical, encima de los cajones (sin superponerse). |
+| `04b-puertas.png` | Paso 4 con puertas por división vertical encima de los cajones, apertura derecha animada al 100 %. |
 | `05-materiales.png` | Paso 5 con tableros y herraje seleccionados. |
 | `05c-respaldo.png` | Sección **Respaldo trasero**: material/color y espesor personalizado (3 mm). |
 | `05b-materiales-herraje.png` | Paso 5 desplazado al herraje de cajón premium y su nota. |

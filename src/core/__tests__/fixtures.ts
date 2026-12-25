@@ -106,6 +106,7 @@ export const testCatalog: Catalog = {
         backPanelThicknessMode: "custom",
         backPanelThicknessMm: 3,
         defaultDoorMode: "none",
+        defaultDoorOpening: "left",
       },
       limits: {
         minWidthCm: 40,
@@ -155,6 +156,7 @@ export const testCatalog: Catalog = {
         backPanelThicknessMode: "custom",
         backPanelThicknessMm: 3,
         defaultDoorMode: "none",
+        defaultDoorOpening: "left",
       },
       limits: {
         minWidthCm: 40,
@@ -266,7 +268,7 @@ export function makeState(overrides: Partial<ConfiguratorState> = {}): Configura
       thicknessMode: "custom",
       thicknessMm: 3,
     },
-    doors: { mode: "none" },
+    doors: { mode: "none", opening: "left" },
     viewport: {
       mode: "wizard",
       stepIndex: 0,
@@ -274,6 +276,7 @@ export function makeState(overrides: Partial<ConfiguratorState> = {}): Configura
       showHumanScale: false,
       humanHeightCm: 175,
       openFactor: 0,
+      openDoorsFactor: 0,
     },
     ...overrides,
   };

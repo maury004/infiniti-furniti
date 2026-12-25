@@ -70,6 +70,7 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
       backPanelThicknessMode: "custom",
       backPanelThicknessMm: 3,
       defaultDoorMode: "none",
+      defaultDoorOpening: "left",
     },
     limits: { ...COMMON_LIMITS },
     allowedMaterialTypeIds: [],
@@ -102,6 +103,7 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
       backPanelThicknessMode: "custom",
       backPanelThicknessMm: 3,
       defaultDoorMode: "none",
+      defaultDoorOpening: "left",
     },
     limits: { ...COMMON_LIMITS },
     allowedMaterialTypeIds: [],
@@ -363,7 +365,10 @@ export function createDefaultState(
       thicknessMode: defaults.backPanelThicknessMode,
       thicknessMm: clampNumber(defaults.backPanelThicknessMm, 0.5, 50),
     },
-    doors: { mode: defaults.defaultDoorMode },
+    doors: {
+      mode: defaults.defaultDoorMode,
+      opening: defaults.defaultDoorOpening,
+    },
     viewport: {
       mode: "wizard",
       stepIndex: 0,
@@ -371,6 +376,7 @@ export function createDefaultState(
       showHumanScale: false,
       humanHeightCm: 175,
       openFactor: 0,
+      openDoorsFactor: 0,
     },
   };
 }

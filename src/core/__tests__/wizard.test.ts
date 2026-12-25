@@ -111,6 +111,7 @@ describe("asistente de parametrización", () => {
         showHumanScale: true,
         humanHeightCm: 180,
         openFactor: 0.5,
+        openDoorsFactor: 0,
       },
     });
 

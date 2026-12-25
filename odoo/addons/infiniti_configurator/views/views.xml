@@ -551,6 +551,7 @@
                             <field name="default_drawers_count"/>
                             <field name="default_drawer_gap_mm"/>
                             <field name="default_door_mode"/>
+                            <field name="default_door_opening"/>
                         </group>
                     </group>
                     <group string="Límites">

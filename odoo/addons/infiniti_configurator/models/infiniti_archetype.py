@@ -110,6 +110,18 @@ class InfinitiArchetype(models.Model):
         default="none",
         help="Define si el mueble lleva puertas por cada división horizontal o por cada división vertical; nunca se superponen a un cajón.",
     )
+    default_door_opening = fields.Selection(
+        [
+            ("left", "Apertura a la izquierda"),
+            ("right", "Apertura a la derecha"),
+            ("up", "Apertura hacia arriba"),
+            ("down", "Apertura hacia abajo"),
+        ],
+        string="Sentido de apertura recomendado",
+        required=True,
+        default="left",
+        help="Sentido de apertura de las puertas en el visor 3D (bisagra izquierda/derecha o arriba/abajo).",
+    )
 
     min_width_cm = fields.Float("Ancho mínimo (cm)", required=True, default=40.0)
     max_width_cm = fields.Float("Ancho máximo (cm)", required=True, default=400.0)
@@ -223,6 +235,7 @@ class InfinitiArchetype(models.Model):
             "default_back_panel_thickness_mode",
             "default_back_panel_thickness_mm",
             "default_door_mode",
+            "default_door_opening",
         }
         if (
             not self.env.context.get("infiniti_skip_archetype_product_sync")
@@ -269,6 +282,7 @@ class InfinitiArchetype(models.Model):
         "default_drawers_count",
         "default_drawer_gap_mm",
         "default_door_mode",
+        "default_door_opening",
         "min_width_cm",
         "max_width_cm",
         "min_depth_cm",

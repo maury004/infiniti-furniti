@@ -627,7 +627,10 @@ function InteriorSection({
               onClick={() =>
                 onChange((draft) => ({
                   ...draft,
-                  doors: { mode: option.id },
+                  doors: {
+                    mode: option.id,
+                    opening: draft.doors?.opening ?? "left",
+                  },
                 }))
               }
             >
@@ -635,10 +638,65 @@ function InteriorSection({
             </button>
           ))}
         </div>
+        {(config.doors?.mode ?? "none") !== "none" && (
+          <>
+            <div className="dim-field__row">
+              <label>Sentido de apertura</label>
+              <span className="value-readout">
+                {(
+                  {
+                    left: "Izquierda",
+                    right: "Derecha",
+                    up: "Arriba",
+                    down: "Abajo",
+                  } as const
+                )[config.doors?.opening ?? "left"]}
+              </span>
+            </div>
+            <div
+              className="segmented"
+              role="group"
+              aria-label="Sentido de apertura de puertas"
+            >
+              {(
+                [
+                  { id: "left", label: "Izquierda" },
+                  { id: "right", label: "Derecha" },
+                  { id: "up", label: "Arriba" },
+                  { id: "down", label: "Abajo" },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`segmented__btn${
+                    (config.doors?.opening ?? "left") === option.id
+                      ? " segmented__btn--active"
+                      : ""
+                  }`}
+                  aria-label={`Apertura de puerta ${option.label.toLowerCase()}`}
+                  aria-pressed={(config.doors?.opening ?? "left") === option.id}
+                  onClick={() =>
+                    onChange((draft) => ({
+                      ...draft,
+                      doors: {
+                        mode: draft.doors?.mode ?? "none",
+                        opening: option.id,
+                      },
+                    }))
+                  }
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <p className="note">
           Por división horizontal se añade una puerta por cada nivel libre de cajones; por división
           vertical, una puerta por columna desde encima de los cajones. Las puertas nunca se
-          superponen a un cajón y usan el tablero secundario.
+          superponen a un cajón, usan el tablero secundario y su animación se abre hacia el sentido
+          elegido (izquierda/derecha o arriba/abajo).
         </p>
       </div>
       <div className="dim-field">
@@ -699,6 +757,33 @@ function InteriorSection({
             }))
           }
         />
+      </div>
+      <div className={`dim-field${(config.doors?.mode ?? "none") === "none" ? " is-disabled" : ""}`}>
+        <div className="dim-field__row">
+          <label htmlFor="open-doors-factor">Abrir puertas (vista)</label>
+          <span className="value-readout">
+            {Math.round((viewport.openDoorsFactor ?? 0) * 100)} %
+          </span>
+        </div>
+        <input
+          id="open-doors-factor"
+          className="range"
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={viewport.openDoorsFactor ?? 0}
+          disabled={(config.doors?.mode ?? "none") === "none"}
+          onChange={(event) =>
+            onChange((draft) => ({
+              ...draft,
+              viewport: { ...draft.viewport, openDoorsFactor: Number(event.target.value) },
+            }))
+          }
+        />
+        <p className="note">
+          Solo afecta a la animación de la escena 3D; no cambia medidas, despiece ni precio.
+        </p>
       </div>
       <p className="note">
         Cada cajón consume un kit de herraje y la holgura se descuenta del ancho del frente. Las
@@ -1121,9 +1206,18 @@ function ReviewSection({
           <dd>
             {(config.doors?.mode ?? "none") === "none"
               ? "No"
-              : (config.doors?.mode ?? "none") === "horizontal"
-                ? "Sí · por división horizontal"
-                : "Sí · por división vertical"}
+              : `Sí · por división ${
+                  (config.doors?.mode ?? "none") === "horizontal" ? "horizontal" : "vertical"
+                } · apertura ${
+                  (
+                    {
+                      left: "izquierda",
+                      right: "derecha",
+                      up: "arriba",
+                      down: "abajo",
+                    } as const
+                  )[config.doors?.opening ?? "left"]
+                }`}
           </dd>
         </div>
         <div>

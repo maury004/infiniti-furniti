@@ -53,7 +53,7 @@ describe("BOM, peso y precio", () => {
     });
     const base = buildBom(solveGeometry(baseState, testCatalog), testCatalog, baseState);
     const withDoorsState = makeState({
-      doors: { mode: "horizontal" },
+      doors: { mode: "horizontal", opening: "left" },
       interior: { shelvesCount: 2, verticalDivisionsPerShelf: 1, drawersCount: 2, drawerGapMm: 4 },
     });
     const withDoors = buildBom(

@@ -243,16 +243,67 @@ function Panels({
   model,
   materials,
   openFactor,
+  openDoorsFactor,
 }: {
   model: FurnitureModel;
   materials: Map<string, THREE.MeshStandardMaterial>;
   openFactor: number;
+  openDoorsFactor: number;
 }) {
+  const doorAngle = Math.max(0, Math.min(1, openDoorsFactor)) * (Math.PI / 2);
   return (
     <group>
       {model.panels.map((panel: PanelBox) => {
         const material = materials.get(panel.materialId);
         if (!material) return null;
+        if (panel.role === "door") {
+          const width = panel.sizeMm.x * MM;
+          const height = panel.sizeMm.y * MM;
+          const depth = panel.sizeMm.z * MM;
+          const x = panel.positionMm.x * MM;
+          const y = panel.positionMm.y * MM;
+          const z = panel.positionMm.z * MM;
+          const direction = model.doors?.opening ?? "left";
+          let hingeX = x;
+          let hingeY = y;
+          let childX = 0;
+          let childY = 0;
+          const rotation: [number, number, number] = [0, 0, 0];
+          if (direction === "left") {
+            hingeX = x - width / 2;
+            childX = width / 2;
+            rotation[1] = -doorAngle;
+          } else if (direction === "right") {
+            hingeX = x + width / 2;
+            childX = -width / 2;
+            rotation[1] = doorAngle;
+          } else if (direction === "up") {
+            hingeY = y + height / 2;
+            childY = -height / 2;
+            rotation[0] = -doorAngle;
+          } else {
+            hingeY = y - height / 2;
+            childY = height / 2;
+            rotation[0] = doorAngle;
+          }
+          return (
+            <group
+              key={panel.id}
+              position={[hingeX, hingeY, z]}
+              rotation={rotation}
+            >
+              <mesh
+                position={[childX, childY, 0]}
+                castShadow
+                receiveShadow
+                name={panel.id}
+              >
+                <boxGeometry args={[width, height, depth]} />
+                <primitive object={material} attach="material" />
+              </mesh>
+            </group>
+          );
+        }
         const opening = model.openings.find((o) => o.panelId === panel.id);
         const pullMm = opening ? Math.min(opening.travelMm, 380) * openFactor : 0;
         return (
@@ -502,7 +553,12 @@ export function FurnitureScene({ model, catalog, units, viewport, themeVersion }
         </mesh>
 
         <group position={[-widthM / 2, 0, -depthM / 2]}>
-          <Panels model={model} materials={materials} openFactor={viewport.openFactor} />
+          <Panels
+            model={model}
+            materials={materials}
+            openFactor={viewport.openFactor}
+            openDoorsFactor={viewport.openDoorsFactor ?? 0}
+          />
           {viewport.showHumanScale && (
             <HumanScale
               x={widthM + 0.4}
