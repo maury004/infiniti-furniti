@@ -35,6 +35,7 @@ export interface OdooCartResult {
 export interface OdooSaveArchetypePayload {
   code: string;
   state: unknown;
+  referencePriceCents?: number;
   referenceImage?: {
     dataUrl: string;
     source: "scene" | "fallback";

@@ -105,6 +105,7 @@ export const testCatalog: Catalog = {
         drawerGapMm: 4,
         backPanelThicknessMode: "custom",
         backPanelThicknessMm: 3,
+        defaultDoorMode: "none",
       },
       limits: {
         minWidthCm: 40,
@@ -153,6 +154,7 @@ export const testCatalog: Catalog = {
         drawerGapMm: 4,
         backPanelThicknessMode: "custom",
         backPanelThicknessMm: 3,
+        defaultDoorMode: "none",
       },
       limits: {
         minWidthCm: 40,
@@ -264,6 +266,7 @@ export function makeState(overrides: Partial<ConfiguratorState> = {}): Configura
       thicknessMode: "custom",
       thicknessMm: 3,
     },
+    doors: { mode: "none" },
     viewport: {
       mode: "wizard",
       stepIndex: 0,

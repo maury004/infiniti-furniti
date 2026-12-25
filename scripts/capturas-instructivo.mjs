@@ -353,6 +353,13 @@ async function captureUnderStairsFlow(browser, catalog, labels, log, errors) {
   await settle(page, 650);
   await screenshot(page, "04-interior.png", { log });
 
+  // Puertas: por división vertical (encima de los cajones, sin superponerse).
+  await page.getByRole("button", { name: "Puertas por división vertical" }).click();
+  await settle(page, 450);
+  await screenshot(page, "04b-puertas.png", { log });
+  await page.getByRole("button", { name: "Sin puertas" }).click();
+  await settle(page, 250);
+
   // Paso 5 — Materiales y herrajes.
   await nextStep(page);
   await chooseMaterial(page, "material-primaryId", labels.stairs.primaryId);

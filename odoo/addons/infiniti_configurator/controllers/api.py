@@ -246,7 +246,12 @@ class InfinitiConfiguratorController(http.Controller):
         if not isinstance(code, str) or not code.strip() or not isinstance(config, dict):
             return _json({"error": "Faltan el código o la configuración del arquetipo"}, 400)
         try:
-            return self._save_archetype(code.strip(), config, payload.get("referenceImage"))
+            return self._save_archetype(
+                code.strip(),
+                config,
+                payload.get("referenceImage"),
+                payload.get("referencePriceCents"),
+            )
         except (UserError, ValidationError) as error:
             request.env.cr.rollback()
             return _json({"error": str(error)}, 400)
@@ -255,7 +260,7 @@ class InfinitiConfiguratorController(http.Controller):
             request.env.cr.rollback()
             return _json({"error": "No se pudo guardar el arquetipo"}, 500)
 
-    def _save_archetype(self, code, config, reference):
+    def _save_archetype(self, code, config, reference, reference_price_cents=None):
         env = request.env
         if config.get("archetype") not in (code, None):
             raise ValidationError("El código del arquetipo no coincide con la configuración enviada.")
@@ -273,6 +278,12 @@ class InfinitiConfiguratorController(http.Controller):
             for item in (dimensions, top_compartment, interior, materials, back_panel)
         ):
             raise ValidationError("La configuración del arquetipo está incompleta.")
+        doors = config.get("doors") or {}
+        if not isinstance(doors, dict):
+            raise ValidationError("La configuración de puertas del arquetipo no es válida.")
+        door_mode = doors.get("mode") or "none"
+        if door_mode not in ("none", "horizontal", "vertical"):
+            raise ValidationError("El modo de puertas del arquetipo no es válido.")
 
         Material = env["infiniti.material"].sudo().with_context(active_test=False)
         Hardware = env["infiniti.hardware"].sudo().with_context(active_test=False)
@@ -314,6 +325,7 @@ class InfinitiConfiguratorController(http.Controller):
             "default_back_panel_thickness_mm": _number_value(
                 back_panel, "thicknessMm", "espesor de respaldo recomendado", 0.5
             ),
+            "default_door_mode": door_mode,
             "default_primary_material_id": resolve(Material, "primaryId", "material principal"),
             "default_secondary_material_id": resolve(Material, "secondaryId", "material secundario"),
             "default_hardware_id": resolve(Hardware, "hardwareId", "herraje"),
@@ -322,6 +334,14 @@ class InfinitiConfiguratorController(http.Controller):
             vals["default_back_panel_material_id"] = resolve(
                 Material, "materialId", "material de respaldo", back_panel
             )
+        if reference_price_cents is not None:
+            if (
+                isinstance(reference_price_cents, bool)
+                or not isinstance(reference_price_cents, int)
+                or reference_price_cents < 0
+            ):
+                raise ValidationError("El precio de referencia del arquetipo no es válido.")
+            vals["website_price"] = reference_price_cents / 100.0
         reference_saved = False
         if reference is not None:
             vals["reference_image"] = _parse_archetype_reference_image(reference)
@@ -585,6 +605,7 @@ class InfinitiConfiguratorController(http.Controller):
                     "backPanelThicknessMode": archetype.default_back_panel_thickness_mode
                     or "custom",
                     "backPanelThicknessMm": archetype.default_back_panel_thickness_mm or 3.0,
+                    "defaultDoorMode": archetype.default_door_mode or "none",
                 },
                 "limits": {
                     "minWidthCm": archetype.min_width_cm,

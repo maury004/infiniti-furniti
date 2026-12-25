@@ -381,6 +381,7 @@ describe("BFF", () => {
     expect(calls[0]?.payload).toMatchObject({
       code: "under_stairs_cabinet",
       state: { interior: { verticalDivisionsPerShelf: 2 } },
+      referencePriceCents: expect.any(Number),
       referenceImage,
     });
     expect(calls[0]?.ctx).toMatchObject({

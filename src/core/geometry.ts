@@ -15,6 +15,7 @@ export type PanelRole =
   | "shelf"
   | "vertical_divider"
   | "back_panel"
+  | "door"
   | "drawer_front"
   | "top_compartment_base";
 
@@ -66,6 +67,8 @@ export interface InteriorBounds {
 
 export interface DrawerLayout {
   count: number;
+  columns: number;
+  totalCount: number;
   gapMm: number;
   widthMm: number;
   heightMm: number;
@@ -107,8 +110,9 @@ export function computeInteriorBounds(state: ConfiguratorState, catalog: Catalog
 
   const availableHeightMm = Math.max(0, ceilingYmm - bottomYmm);
   const n = state.interior.drawersCount;
+  const columns = Math.max(1, Math.round(state.interior.verticalDivisionsPerShelf) + 1);
   const gapMm = state.interior.drawerGapMm;
-  const widthMm = innerWidthMm - 2 * gapMm;
+  const widthMm = Math.max(1, (innerWidthMm - (columns + 1) * gapMm) / columns);
 
   if (n <= 0) {
     return {
@@ -121,6 +125,8 @@ export function computeInteriorBounds(state: ConfiguratorState, catalog: Catalog
       topCompartmentBaseTopYmm,
       drawer: {
         count: 0,
+        columns: 1,
+        totalCount: 0,
         gapMm,
         widthMm,
         heightMm: 0,
@@ -153,6 +159,8 @@ export function computeInteriorBounds(state: ConfiguratorState, catalog: Catalog
     topCompartmentBaseTopYmm,
     drawer: {
       count: n,
+      columns,
+      totalCount: n * columns,
       gapMm,
       widthMm,
       heightMm,
@@ -292,6 +300,9 @@ export function solveGeometry(
   const shelfCount = state.interior.shelvesCount;
   const divisionsPerLevel = state.interior.verticalDivisionsPerShelf;
   const shelfDepthMm = Math.max(80, D - 20);
+  // Cara inferior real de la cubierta en cada x: la cubierta plana apoya en
+  // hL y la inclinada sigue la pendiente entre hL y hR.
+  const coverUnderYAt = (x: number) => hL + ((hR - hL) * x) / W;
   const shelfTops: number[] = [];
   for (let i = 0; i < shelfCount; i++) {
     const fraction = (i + 1) / (shelfCount + 1);
@@ -316,7 +327,6 @@ export function solveGeometry(
     // Cara inferior real de la cubierta en cada x: la cubierta plana apoya en
     // hL y la inclinada sigue la pendiente entre hL y hR. Las divisiones deben
     // llegar hasta esa cara (no hasta el techo util interior con holgura).
-    const coverUnderYAt = (x: number) => hL + ((hR - hL) * x) / W;
     const addVerticalDivisions = (
       idPrefix: string,
       labelBase: string,
@@ -425,27 +435,120 @@ export function solveGeometry(
 
   const drawer = bounds.drawer;
   for (let i = 0; i < drawer.count; i++) {
-    const panelId = `${instanceId}-drawer-front-${i + 1}`;
     const centerY = drawer.startYmm + i * (drawer.heightMm + drawer.gapMm) + drawer.heightMm / 2;
-    panels.push({
-      id: panelId,
-      label: `Frente cajón ${i + 1}`,
-      role: "drawer_front",
-      materialId: secondary.id,
-      thicknessMm: ts,
-      grain: "horizontal",
-      sizeMm: { x: Math.max(1, drawer.widthMm), y: drawer.heightMm, z: ts },
-      positionMm: { x: W / 2, y: centerY, z: D + ts / 2 + 2 },
-      rotationZRad: 0,
-      flat: { widthMm: Math.max(1, drawer.widthMm), heightMm: drawer.heightMm },
-      edgeBanding: { top: true, bottom: true, left: true, right: true },
-    });
-    openings.push({
-      id: `${instanceId}-drawer-opening-${i + 1}`,
-      type: "drawer",
-      panelId,
-      travelMm: Math.max(150, D - 50),
-    });
+    for (let j = 0; j < drawer.columns; j++) {
+      const frontX =
+        t + drawer.gapMm + drawer.widthMm / 2 + j * (drawer.widthMm + drawer.gapMm);
+      const panelId = `${instanceId}-drawer-front-${i + 1}-${j + 1}`;
+      panels.push({
+        id: panelId,
+        label: `Frente cajón ${i + 1} - ${j + 1}`,
+        role: "drawer_front",
+        materialId: secondary.id,
+        thicknessMm: ts,
+        grain: "horizontal",
+        sizeMm: { x: Math.max(1, drawer.widthMm), y: drawer.heightMm, z: ts },
+        positionMm: { x: frontX, y: centerY, z: D + ts / 2 + 2 },
+        rotationZRad: 0,
+        flat: { widthMm: Math.max(1, drawer.widthMm), heightMm: drawer.heightMm },
+        edgeBanding: { top: true, bottom: true, left: true, right: true },
+      });
+      openings.push({
+        id: `${instanceId}-drawer-opening-${i + 1}-${j + 1}`,
+        type: "drawer",
+        panelId,
+        travelMm: Math.max(150, D - 50),
+      });
+    }
+  }
+
+  const doorMode = state.doors?.mode ?? "none";
+  if (doorMode !== "none") {
+    const doorGap = Math.max(0, drawer.gapMm);
+    const doorMaterial = secondary;
+    const doorThickness = ts;
+    const doorZ = D + ts / 2 + 2;
+    const drawerTopWithClearance = drawer.count > 0 ? drawer.lastTopYmm : bounds.bottomYmm;
+    const topCompartmentTop =
+      bounds.topCompartmentBaseTopYmm !== null
+        ? bounds.topCompartmentBaseTopYmm - t
+        : null;
+
+    const addDoor = (
+      id: string,
+      label: string,
+      xCenter: number,
+      widthMm: number,
+      bottomY: number,
+      topY: number
+    ) => {
+      const clearHeight = topY - bottomY;
+      if (clearHeight <= 0 || widthMm <= 0) return;
+      const doorHeight = clearHeight - 2 * doorGap;
+      const doorWidth = widthMm - doorGap;
+      if (doorHeight <= 0.5 || doorWidth <= 0.5) return;
+      panels.push({
+        id,
+        label,
+        role: "door",
+        materialId: doorMaterial.id,
+        thicknessMm: doorThickness,
+        grain: "vertical",
+        sizeMm: { x: doorWidth, y: doorHeight, z: doorThickness },
+        positionMm: { x: xCenter, y: (bottomY + topY) / 2, z: doorZ },
+        rotationZRad: 0,
+        flat: { widthMm: Math.max(1, Math.round(doorWidth)), heightMm: Math.max(1, Math.round(doorHeight)) },
+        edgeBanding: { top: true, bottom: true, left: true, right: true },
+      });
+    };
+
+    if (doorMode === "horizontal") {
+      // Una puerta por cada división horizontal libre de cajones.
+      for (let level = 0; level <= shelfCount; level++) {
+        const levelBottomY = level === 0 ? bounds.bottomYmm : shelfTops[level - 1]!;
+        const levelTopY =
+          level < shelfCount
+            ? shelfTops[level]! - t
+            : topCompartmentTop !== null
+              ? topCompartmentTop
+              : Math.min(coverUnderYAt(t), coverUnderYAt(W - t));
+        // Nunca se solapa con la zona de cajones.
+        if (drawer.count > 0 && levelBottomY < drawer.lastTopYmm - 1e-6) {
+          continue;
+        }
+        if (levelTopY <= levelBottomY) continue;
+        addDoor(
+          `${instanceId}-door-level-${level + 1}`,
+          `Puerta nivel ${level + 1}`,
+          W / 2,
+          bounds.innerWidthMm,
+          levelBottomY,
+          levelTopY
+        );
+      }
+    } else {
+      // Una puerta por cada columna vertical, desde encima de los cajones
+      // hasta la cubierta (o la base del maletero). Nunca sobrepone cajones.
+      const columns = Math.max(1, divisionsPerLevel + 1);
+      const columnSpan = bounds.innerWidthMm / columns;
+      const doorBottomY = drawerTopWithClearance;
+      for (let j = 0; j < columns; j++) {
+        const xLeft = t + columnSpan * j;
+        const xRight = t + columnSpan * (j + 1);
+        const xCenter = (xLeft + xRight) / 2;
+        const topY = topCompartmentTop !== null
+          ? topCompartmentTop
+          : Math.min(coverUnderYAt(xLeft), coverUnderYAt(xRight));
+        addDoor(
+          `${instanceId}-door-column-${j + 1}`,
+          `Puerta columna ${j + 1}`,
+          xCenter,
+          columnSpan,
+          doorBottomY,
+          topY
+        );
+      }
+    }
   }
 
   return {

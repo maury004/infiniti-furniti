@@ -69,6 +69,7 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
       drawerGapMm: 4,
       backPanelThicknessMode: "custom",
       backPanelThicknessMm: 3,
+      defaultDoorMode: "none",
     },
     limits: { ...COMMON_LIMITS },
     allowedMaterialTypeIds: [],
@@ -100,6 +101,7 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
       drawerGapMm: 4,
       backPanelThicknessMode: "custom",
       backPanelThicknessMm: 3,
+      defaultDoorMode: "none",
     },
     limits: { ...COMMON_LIMITS },
     allowedMaterialTypeIds: [],
@@ -361,6 +363,7 @@ export function createDefaultState(
       thicknessMode: defaults.backPanelThicknessMode,
       thicknessMm: clampNumber(defaults.backPanelThicknessMm, 0.5, 50),
     },
+    doors: { mode: defaults.defaultDoorMode },
     viewport: {
       mode: "wizard",
       stepIndex: 0,

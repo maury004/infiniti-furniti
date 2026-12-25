@@ -33,8 +33,8 @@ Módulos estándar de **Odoo 19 Community** usados: `sale_management`, `stock`, 
 
 Addons propios:
 
-- `infiniti_configurator` (v1.10.0): catálogo, configuraciones, carrito, tema, API interna, respaldo de arquetipos, contenido del sitio web y productos configurables por arquetipo (FIX-021/FIX-024).
-- `infiniti_manufacturing` (v1.1.0): enlace a inventario, variantes/BOM, despiece histórico, centros/operaciones con tarifas/hora, empleados, estados y retazos.
+- `infiniti_configurator` (v1.11.0): catálogo, configuraciones, carrito, tema, API interna, respaldo, puertas, precio de referencia, contenido del sitio web y productos configurables por arquetipo (FIX-021/FIX-024/FIX-025).
+- `infiniti_manufacturing` (v1.2.0): enlace a inventario, variantes/BOM, despiece histórico, centros/operaciones con tarifas/hora, empleados, estados, retazos y **Listado total de piezas** de los muebles seleccionados (FIX-025).
 
 En una base ya existente con `infiniti_configurator`:
 
@@ -172,7 +172,7 @@ Al pulsar **Añadir al carrito** en el configurador:
 2. La UI captura la **imagen de referencia del mueble**: render 3D del visor (WebGL) normalizado a JPEG o, como fallback, dibujo 2D axonométrico; se envía en `referenceImage` junto con el snapshot (sin precios ni datos personales).
 3. Odoo crea o reutiliza la **variante configurada** (`INF-CFG-<hash12>`) dentro de la plantilla **Mueble configurado (fabricación)**. Dos configuraciones idénticas (mismo state JSON + catálogo) comparten variante y BOM; cada pedido mantiene su documento histórico.
 4. Se crea el **BOM específico** de la variante (`BOM-<hash12>`) con:
-   - una línea por material en `m²` (superficie de tableros del plan de corte, incluido desperdicio/kerf, las divisiones verticales por división horizontal y el respaldo trasero con su espesor),
+   - una línea por material en `m²` (superficie de tableros del plan de corte, incluido desperdicio/kerf, las divisiones verticales, los frentes de cajón divididos en columnas, las puertas y el respaldo con su espesor),
    - una línea por canto en `m`,
    - una línea por herraje en unidades (cantidad = número de cajones),
    - las operaciones de la sección 4.4.
@@ -338,7 +338,8 @@ npm run docs:screenshots:fabricacion
 - Script: `scripts/capturas-guia-fabricacion.mjs`. Usa `playwright-core` con **Microsoft Edge, Google Chrome o Chromium** del sistema (o `PLAYWRIGHT_CHROMIUM_EXECUTABLE`).
 - Variables opcionales: `ODOO_BASE_URL` (`http://localhost:8080`), `ODOO_DB` (`odoo`), `ODOO_ADMIN_LOGIN`/`ODOO_ADMIN_PASSWORD` (`admin`/`admin` en integración).
 - El script **crea datos de prueba nuevos** en la base de integración: añade la configuración de ejemplo desde la UI real del configurador (botón **Añadir al carrito**, capturando la imagen 3D del mueble), confirma el pedido, planifica/asigna, crea/usa un empleado demo (`Operario de taller (demo)` si no existe), completa el flujo hasta **Finalizada** con retazos y verifica que el documento/MO tienen la imagen de referencia. No imprime ni guarda credenciales en las capturas.
-- Última ejecución verificada (FIX-020/FIX-023/FIX-024): pedido `S00030`, configuración `31`, `WH/MO/00012` finalizada al 100 %, 3 operaciones, 12 piezas (3 divisiones verticales + `Respaldo` de 3 mm `mel-white-18`), 5 retazos, imagen `source=scene` (`image/jpeg`, hash `7425e91e…`, adjunto `984`), `totals_json`/`snapshot_json` con fee de fabricación `33,75 USD` y total `397,57 USD`, y PDF histórico de 73,3 KB con desglose interno de costos, piezas de división vertical y respaldo.
+- Última ejecución verificada (FIX-020/FIX-023/FIX-024): pedido `S00032`, configuración `33`, `WH/MO/00013` finalizada al 100 %, 3 operaciones, 14 piezas (3 divisiones verticales + `Respaldo` de 3 mm `mel-white-18`), 5 retazos, imagen `source=scene` (`image/jpeg`, hash `2b9bc075…`, adjunto `999`), `totals_json`/`snapshot_json` con fee de fabricación `33,75 USD` y total `464,49 USD`, y PDF histórico de 73,2 KB con desglose interno de costos, piezas de división vertical y respaldo.
+- **Listado total de piezas:** en **Fabricación → Listado total de piezas** (o acción **Listado total de piezas** al seleccionar órdenes en la lista) se eligen los muebles/órdenes a fabricar y se pulsa **Generar listado de piezas**; el asistente consolida por pieza/material/espesor/medidas/veta/canto con cantidad total y órdenes de origen. Verificado con `WH/MO/00012` y `WH/MO/00013`: 23 piezas en 15 líneas.
 - Salida en `docs/guias/img/fabricacion/` (1440×900, sin datos personales; 9 capturas):
   - `01-materiales-producto-inventario.png`
   - `02-centros-trabajo.png`

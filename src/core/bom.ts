@@ -256,7 +256,10 @@ export function buildBom(
     return piece;
   });
 
-  const hardwareQty = state.interior.drawersCount;
+  const drawerColumns = state.interior.drawersCount > 0
+    ? Math.max(1, state.interior.verticalDivisionsPerShelf + 1)
+    : 0;
+  const hardwareQty = state.interior.drawersCount * drawerColumns;
   return computeTotals(pieces, catalog, hardwareQty, hardware, materialByBomId, state);
 }
 

@@ -585,7 +585,9 @@ function InteriorSection({
         label="Cajones"
         hint={
           hardware
-            ? `${interior.drawersCount} × ${hardware.label}`
+            ? `${interior.drawersCount} fila(s) × ${
+                Math.max(1, interior.verticalDivisionsPerShelf + 1)
+              } columna(s) × ${hardware.label}`
             : "Un kit de herraje por cajón"
         }
         value={interior.drawersCount}
@@ -595,6 +597,50 @@ function InteriorSection({
           onChange((draft) => ({ ...draft, interior: { ...draft.interior, drawersCount: value } }))
         }
       />
+      <div className="dim-field">
+        <div className="dim-field__row">
+          <label>Puertas</label>
+          <span className="value-readout">
+            {(config.doors?.mode ?? "none") === "none"
+              ? "Sin puertas"
+              : (config.doors?.mode ?? "none") === "horizontal"
+                ? "Por división horizontal"
+                : "Por división vertical"}
+          </span>
+        </div>
+        <div className="segmented" role="group" aria-label="Puertas del mueble">
+          {(
+            [
+              { id: "none", label: "Sin puertas", aria: "Sin puertas" },
+              { id: "horizontal", label: "Horizontal", aria: "Puertas por división horizontal" },
+              { id: "vertical", label: "Vertical", aria: "Puertas por división vertical" },
+            ] as const
+          ).map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={`segmented__btn${
+                (config.doors?.mode ?? "none") === option.id ? " segmented__btn--active" : ""
+              }`}
+              aria-label={option.aria}
+              aria-pressed={(config.doors?.mode ?? "none") === option.id}
+              onClick={() =>
+                onChange((draft) => ({
+                  ...draft,
+                  doors: { mode: option.id },
+                }))
+              }
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <p className="note">
+          Por división horizontal se añade una puerta por cada nivel libre de cajones; por división
+          vertical, una puerta por columna desde encima de los cajones. Las puertas nunca se
+          superponen a un cajón y usan el tablero secundario.
+        </p>
+      </div>
       <div className="dim-field">
         <div className="dim-field__row">
           <label htmlFor="drawer-gap">Holgura entre frentes</label>
@@ -1064,7 +1110,20 @@ function ReviewSection({
           <dt>Interior</dt>
           <dd>
             {interior.shelvesCount} repisas · {interior.verticalDivisionsPerShelf} div. vert./nivel ·{" "}
-            {interior.drawersCount} cajones
+            {interior.drawersCount} filas de cajón
+            {interior.drawersCount > 0
+              ? ` × ${Math.max(1, interior.verticalDivisionsPerShelf + 1)} columna(s)`
+              : ""}
+          </dd>
+        </div>
+        <div>
+          <dt>Puertas</dt>
+          <dd>
+            {(config.doors?.mode ?? "none") === "none"
+              ? "No"
+              : (config.doors?.mode ?? "none") === "horizontal"
+                ? "Sí · por división horizontal"
+                : "Sí · por división vertical"}
           </dd>
         </div>
         <div>

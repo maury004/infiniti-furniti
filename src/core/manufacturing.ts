@@ -102,6 +102,7 @@ export interface ManufacturingSnapshot {
     verticalDivisionsPerShelf: number;
     drawersCount: number;
     drawerGapMm: number;
+    doorsMode: string;
   };
   materials: ManufacturingMaterialSnapshot[];
   materialTypeIds: string[];
@@ -332,13 +333,15 @@ export function buildManufacturingSnapshot(
     });
   }
   const hardware = findHardware(catalog, state.materials.hardwareId);
-  if (hardware && state.interior.drawersCount > 0) {
+  const drawerColumns = Math.max(1, state.interior.verticalDivisionsPerShelf + 1);
+  const hardwareQuantity = state.interior.drawersCount * drawerColumns;
+  if (hardware && hardwareQuantity > 0) {
     components.push({
       kind: "hardware",
       code: hardware.id,
       label: hardware.label,
       uom: "unit",
-      quantity: state.interior.drawersCount,
+      quantity: hardwareQuantity,
     });
   }
   const kindOrder: Record<ManufacturingComponentKind, number> = {
@@ -404,6 +407,7 @@ export function buildManufacturingSnapshot(
       verticalDivisionsPerShelf: state.interior.verticalDivisionsPerShelf,
       drawersCount: state.interior.drawersCount,
       drawerGapMm: state.interior.drawerGapMm,
+      doorsMode: state.doors?.mode ?? "none",
     },
     materials,
     materialTypeIds,

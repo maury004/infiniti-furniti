@@ -172,6 +172,7 @@ export function clampStateToArchetype(
   );
   const backPanelEnabled = archetype.backPanelRequired ? true : Boolean(backPanel.enabled);
   const backPanelThicknessMm = clampNumber(backPanel.thicknessMm, 0.5, 50);
+  const doorMode = state.doors?.mode ?? "none";
 
   return {
     ...state,
@@ -191,6 +192,7 @@ export function clampStateToArchetype(
       thicknessMode: backPanel.thicknessMode,
       thicknessMm: backPanelThicknessMm,
     },
+    doors: { mode: doorMode },
   };
 }
 

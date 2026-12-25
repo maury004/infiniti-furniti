@@ -117,6 +117,124 @@ describe("geometría paramétrica", () => {
     expect(topDivider!.positionMm.y + topDivider!.sizeMm.y / 2).toBeCloseTo(coverY, 6);
   });
 
+  it("divide los cajones en columnas cuando hay divisiones verticales", () => {
+    const state = makeState({
+      interior: {
+        shelvesCount: 1,
+        verticalDivisionsPerShelf: 2,
+        drawersCount: 2,
+        drawerGapMm: 4,
+      },
+    });
+    const model = solveGeometry(state, testCatalog);
+    const fronts = model.panels.filter((panel) => panel.role === "drawer_front");
+    expect(fronts).toHaveLength(6);
+    expect(fronts.map((panel) => panel.label)).toEqual([
+      "Frente cajón 1 - 1",
+      "Frente cajón 1 - 2",
+      "Frente cajón 1 - 3",
+      "Frente cajón 2 - 1",
+      "Frente cajón 2 - 2",
+      "Frente cajón 2 - 3",
+    ]);
+    const row1 = fronts.slice(0, 3);
+    expect(row1[0]!.positionMm.x).toBeLessThan(row1[1]!.positionMm.x);
+    expect(row1[1]!.positionMm.x).toBeLessThan(row1[2]!.positionMm.x);
+    expect(row1[0]!.positionMm.x - row1[0]!.sizeMm.x / 2).toBeCloseTo(18 + 4, 4);
+    expect(row1[2]!.positionMm.x + row1[2]!.sizeMm.x / 2).toBeCloseTo(1200 - 18 - 4, 4);
+    expect(fronts[3]!.positionMm.y).toBeGreaterThan(fronts[0]!.positionMm.y);
+    expect(model.openings.filter((opening) => opening.type === "drawer")).toHaveLength(6);
+    const bounds = computeInteriorBounds(state, testCatalog);
+    expect(bounds.drawer.columns).toBe(3);
+    expect(bounds.drawer.totalCount).toBe(6);
+    expect(bounds.drawer.widthMm).toBeLessThan((bounds.innerWidthMm - 8) / 2);
+  });
+
+  it("coloca puertas por división horizontal sin superponerse a cajones", () => {
+    const state = makeState({
+      doors: { mode: "horizontal" },
+      interior: {
+        shelvesCount: 2,
+        verticalDivisionsPerShelf: 1,
+        drawersCount: 2,
+        drawerGapMm: 4,
+      },
+    });
+    const model = solveGeometry(state, testCatalog);
+    const doors = model.panels.filter((panel) => panel.role === "door");
+    const drawers = model.panels.filter((panel) => panel.role === "drawer_front");
+    expect(doors).toHaveLength(2);
+    expect(doors.map((panel) => panel.label)).toEqual(["Puerta nivel 2", "Puerta nivel 3"]);
+    expect(doors.every((door) => door.materialId === "mel-oak-18")).toBe(true);
+    const maxDrawerTop = Math.max(
+      ...drawers.map((drawer) => drawer.positionMm.y + drawer.sizeMm.y / 2)
+    );
+    for (const door of doors) {
+      expect(door.positionMm.y - door.sizeMm.y / 2).toBeGreaterThan(maxDrawerTop);
+    }
+    const noDrawers = solveGeometry(
+      makeState({
+        doors: { mode: "horizontal" },
+        interior: {
+          shelvesCount: 1,
+          verticalDivisionsPerShelf: 0,
+          drawersCount: 0,
+          drawerGapMm: 4,
+        },
+      }),
+      testCatalog
+    );
+    expect(noDrawers.panels.filter((panel) => panel.role === "door").map((d) => d.label)).toEqual([
+      "Puerta nivel 1",
+      "Puerta nivel 2",
+    ]);
+  });
+
+  it("coloca puertas por división vertical encima de los cajones y por columna", () => {
+    const state = makeState({
+      doors: { mode: "vertical" },
+      interior: {
+        shelvesCount: 2,
+        verticalDivisionsPerShelf: 2,
+        drawersCount: 2,
+        drawerGapMm: 4,
+      },
+    });
+    const model = solveGeometry(state, testCatalog);
+    const doors = model.panels.filter((panel) => panel.role === "door");
+    const drawers = model.panels.filter((panel) => panel.role === "drawer_front");
+    expect(doors).toHaveLength(3);
+    expect(doors.map((panel) => panel.label)).toEqual([
+      "Puerta columna 1",
+      "Puerta columna 2",
+      "Puerta columna 3",
+    ]);
+    const maxDrawerTop = Math.max(
+      ...drawers.map((drawer) => drawer.positionMm.y + drawer.sizeMm.y / 2)
+    );
+    for (const door of doors) {
+      expect(door.positionMm.y - door.sizeMm.y / 2).toBeGreaterThan(maxDrawerTop);
+    }
+    expect(doors[0]!.positionMm.x).toBeLessThan(doors[1]!.positionMm.x);
+    expect(doors[1]!.positionMm.x).toBeLessThan(doors[2]!.positionMm.x);
+
+    const withoutDrawers = solveGeometry(
+      makeState({
+        doors: { mode: "vertical" },
+        interior: {
+          shelvesCount: 1,
+          verticalDivisionsPerShelf: 1,
+          drawersCount: 0,
+          drawerGapMm: 4,
+        },
+      }),
+      testCatalog
+    );
+    const noDrawerDoors = withoutDrawers.panels.filter((panel) => panel.role === "door");
+    expect(noDrawerDoors).toHaveLength(2);
+    expect(noDrawerDoors[0]!.positionMm.y - noDrawerDoors[0]!.sizeMm.y / 2).toBeCloseTo(22, 3);
+  });
+
   it("dibuja el respaldo con material, color y espesor propios", () => {
     const model = solveGeometry(
       makeState({

@@ -230,6 +230,7 @@ export function buildApp(deps: AppDeps): Hono {
           400
         );
       }
+      const referencePriceCents = buildBom(solveGeometry(state, catalog), catalog, state).totals.totalCents;
       const forwardedHost = c.req.header("x-forwarded-host") ?? c.req.header("host");
       const forwardedProto = c.req.header("x-forwarded-proto") ?? new URL(c.req.url).protocol.replace(":", "");
       const cookie = c.req.header("cookie");
@@ -237,6 +238,7 @@ export function buildApp(deps: AppDeps): Hono {
         {
           code,
           state,
+          referencePriceCents,
           ...(referenceImage ? { referenceImage } : {}),
         },
         { cookie, forwardedHost, forwardedProto }

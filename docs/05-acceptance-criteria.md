@@ -42,14 +42,14 @@
 - [x] **FIX-012 — Centros y operaciones:** 6 centros semilla, mapeo configurable en `infiniti.material.type`, operaciones por tipo de material presente + Ensamblaje + Acabados si hay canto; una MO puede tener workorders en varios centros y se consultan por centro.
 - [x] **FIX-013 — Empleados, estados y avance:** empleado responsable persistente por workorder, varias workorders por empleado, filtros por empleado/centro/estado, menús **Mis órdenes de trabajo** y **Trabajos por centro**, estados de negocio y avance calculados, inicio/fin con registro de tiempos.
 - [x] **FIX-014 — Consumos y cierre:** no se puede cerrar con operaciones pendientes; el cierre consume el BOM, ingresa el terminado en stock, crea retazos enlazados a la MO y deja el picking de entrega listo.
-- [x] **FIX-015 - Seguridad y calidad:** catálogo/configuración siguen solo `base.group_system`; grupos de producción con ACL de lectura; `npm run typecheck`, `npm test` (113/113), `npm run build`, `npm run server:build`, instalación/upgrade Odoo y E2E real en Docker en verde.
+- [x] **FIX-015 - Seguridad y calidad:** catálogo/configuración siguen solo `base.group_system`; grupos de producción con ACL de lectura; `npm run typecheck`, `npm test` (117/117), `npm run build`, `npm run server:build`, instalación/upgrade Odoo y E2E real en Docker en verde.
 - [x] **FIX-016 - Guía y capturas:** `docs/guias/guia-fabricacion-odoo.md` con 9 capturas reales en `docs/guias/img/fabricacion/` y regeneración con `npm run docs:screenshots:fabricacion` (crea datos de prueba desde la UI y verifica el flujo completo; última ejecución: `S00017`, `WH/MO/00008` finalizada, 5 retazos e imagen de referencia).
 
 ## FIX-017 - Imagen de referencia del mueble a fabricar (Hecho)
 
 - [x] El expediente de fabricación incluye una imagen de referencia del mueble configurado (render 3D/2D) adjunta a la configuración, al PDF histórico y a la orden de fabricación.
 - [x] La imagen es inmutable en documentos/MOs existentes, no incluye precios/datos personales y tiene fallback documentado si WebGL no está disponible (referencia 2D en cliente y respaldo PNG en Odoo).
-- [x] Pruebas core/BFF/Odoo (113/113), PDF con imagen embebida, adjunto bloqueado en MO y capturas/documentación actualizados (`S00017` / `WH/MO/00008`).
+- [x] Pruebas core/BFF/Odoo (117/117), PDF con imagen embebida, adjunto bloqueado en MO y capturas/documentación actualizados (`S00017` / `WH/MO/00008`).
 
 ## FIX-018 - Imagen de referencia en el alta visual de arquetipos (Hecho)
 
@@ -62,13 +62,13 @@
 
 - [x] El configurador del cliente no muestra piezas, planos de corte ni tabla de componentes/cantos; el inspector solo muestra precio, peso, cajones y desglose de costes.
 - [x] El despiece sigue calculándose en core/BFF para costos, snapshot y fabricación; el fabricante lo consulta en Odoo (`infiniti.despiece.document`, PDF histórico, botón **Despiece** y componentes de la MO).
-- [x] El script de capturas del instructivo verifica que el despiece no aparece en el cliente; guía del usuario actualizada (15 capturas, sin capturas de despiece al cliente).
+- [x] El script de capturas del instructivo verifica que el despiece no aparece en el cliente; guía del usuario actualizada (16 capturas, sin capturas de despiece al cliente).
 - [x] Pruebas y flujo de carrito/fabricación verificados tras ocultar el despiece.
 
 ## FIX-020 - Flujo de estimación de costos con fee de fabricación y ejemplos (Hecho)
 
 - [x] Flujo implementado en [`docs/10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md): arquetipo base → ingeniería/despiece → materiales/canto/herrajes → fee de fabricación (centros/operaciones + fee fijo) → margen → precio sin impuestos.
-- [x] Fee y desglose deterministas en `src/core` (`bom.ts`, `manufacturing.ts`), catálogo/BFF y Odoo (`infiniti.archetype.fabrication_fee_fixed`, tarifas/hora de centros, snapshot y PDF interno de costos); tests core/BFF (113/113) y verificación real (`S00030`/`WH/MO/00012`, UI **397,57 / 600,02 / 247,69 USD**).
+- [x] Fee y desglose deterministas en `src/core` (`bom.ts`, `manufacturing.ts`), catálogo/BFF y Odoo (`infiniti.archetype.fabrication_fee_fixed`, tarifas/hora de centros, snapshot y PDF interno de costos); tests core/BFF (117/117) y verificación real (`S00032`/`WH/MO/00013`, UI **464,49 / 667,13 / 264,88 USD**).
 - [x] Cliente con desglose comercial agregado sin operaciones/despiece; fabricante con operaciones, fee, margen y PDF de costos.
 
 ## FIX-021 - Contenido del sitio web Odoo (Hecho)
@@ -89,8 +89,16 @@
 
 - [x] `interior.verticalDivisionsPerShelf` (default 1, límites 0–6 del arquetipo) con control en el paso 4 (**Divisiones verticales por división horizontal**) y límites en el arquetipo.
 - [x] La geometría genera paneles `vertical_divider` en **cada división horizontal**: nivel inferior (también con cajones; si no hay repisas/cajones ese espacio se considera el nivel 1), vanos entre repisas, último vano y **maletero superior** cuando está activo.
-- [x] Se incluyen en BOM, plan de corte, despiece, componentes, peso y costos; validación `VERTICAL_DIVISIONS_TOO_TIGHT` (<80 mm); pruebas 113/113.
-- [x] Verificación real: pedido `S00030`/configuración `31`/`WH/MO/00012` con 12 piezas (3 divisiones verticales + respaldo) y PDF con piezas/componentes; `06-resumen.png` muestra **600,02 USD** (ejemplo B con 5 divisiones: 4 niveles + maletero).
+- [x] Se incluyen en BOM, plan de corte, despiece, componentes, peso y costos; validación `VERTICAL_DIVISIONS_TOO_TIGHT` (<80 mm); pruebas 117/117.
+- [x] Verificación real: pedido `S00032`/configuración `33`/`WH/MO/00013` con 14 piezas (4 frentes de cajón en 2 columnas, 3 divisiones verticales + respaldo) y PDF con piezas/componentes; `06-resumen.png` muestra **667,13 USD** (ejemplo B con 5 divisiones: 4 niveles + maletero).
+
+## FIX-025 - Cajones divididos, puertas, precio de referencia y listado total de piezas (Hecho)
+
+- [x] Con divisiones verticales, cada fila de cajones se divide en columnas (`Frente cajón i - j`), cada celda consume un kit y entra en BOM/peso/costos/PDF.
+- [x] Puertas configurables (`doors.mode`: sin puertas, por división horizontal o vertical): usan el tablero secundario, nunca se superponen a un cajón y se dibujan en 3D e incluyen en BOM/despiece/PDF.
+- [x] Precio de referencia definido por el uso de cada tablero (BOM de la configuración recomendada): el BFF lo recalcula al guardar el arquetipo y Odoo actualiza `website_price` y el producto de tienda.
+- [x] Fabricación: asistente **Listado total de piezas** (menú y acción sobre órdenes de fabricación seleccionadas) que consolida piezas, cantidades totales y órdenes de origen.
+- [x] Verificación: `npm test` **117/117**, E2E `S00032`/configuración `33`/`WH/MO/00013` con 14 piezas (4 frentes de cajón, 3 divisiones, respaldo), 4 kits, PDF 73,2 KB; puertas horizontales/verticales verificadas en UI; listado total consolidado con 2 órdenes (23 piezas, 15 líneas); capturas regeneradas (16 instructivo incluida `04b-puertas.png`, 8 Odoo, 9 fabricación, 7 web).
 
 ## FIX-024 - Respaldo trasero configurable y arquetipos como productos en Odoo (Hecho)
 
@@ -98,4 +106,4 @@
 - [x] El configurador muestra en el paso 5 la sección **Respaldo trasero** con toggle (bloqueado si el arquetipo lo requiere), selector de color/tipo de material y espesor igual al mueble o personalizado (0,5–50 mm, habitual 3 mm); el paso 6 resume el respaldo.
 - [x] El panel `back_panel` se dibuja en el visor 3D y se incluye en BOM, plan de corte, snapshot, PDF, componentes, peso y costos; validación `BACK_PANEL_REQUIRED` y material/espesor.
 - [x] Cada arquetipo se sincroniza como producto de Odoo (`INF-ARCH-<CODE>`) en la categoría **Muebles a medida**, visible en `/shop` con precio de referencia; su ficha muestra **Configurar este arquetipo** (`/configurador/?arquetipo=<code>`) y oculta el carrito directo.
-- [x] Verificación real: `npm run typecheck`, `npm test` (**113/113**), builds; E2E `S00030`/configuración `31`/`WH/MO/00012` con pieza `Respaldo` (3 mm, `mel-white-18`) y PDF de 73,3 KB; producto de arquetipo visible en `/shop` y ficha con CTA; guardado visual de respaldo desde la SPA (material `mel-oak-18`, 5 mm) persistido en Odoo; capturas regeneradas (15 instructivo, 8 Odoo, 9 fabricación, 7 web).
+- [x] Verificación real: `npm run typecheck`, `npm test` (**117/117**), builds; E2E `S00032`/configuración `33`/`WH/MO/00013` con pieza `Respaldo` (3 mm, `mel-white-18`) y PDF de 73,2 KB; producto de arquetipo visible en `/shop` y ficha con CTA; guardado visual de respaldo desde la SPA (material `mel-oak-18`, 5 mm) persistido en Odoo; capturas regeneradas (16 instructivo incluida `04b-puertas.png` y `05c-respaldo.png`, 8 Odoo, 9 fabricación, 7 web).

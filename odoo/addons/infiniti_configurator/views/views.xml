@@ -550,6 +550,7 @@
                             <field name="default_vertical_divisions_per_shelf"/>
                             <field name="default_drawers_count"/>
                             <field name="default_drawer_gap_mm"/>
+                            <field name="default_door_mode"/>
                         </group>
                     </group>
                     <group string="Límites">

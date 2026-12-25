@@ -26,13 +26,46 @@ describe("BOM, peso y precio", () => {
     expect(bom.totalAreaM2).toBe(1.586);
   });
 
-  it("añade herrajes por cajón y su peso", () => {
+  it("añade un kit de herraje por cada cajón dividido en columnas", () => {
     const state = makeState();
     const bom = buildBom(solveGeometry(state, testCatalog), testCatalog, state);
     expect(bom.hardware).toHaveLength(1);
     expect(bom.hardware[0]?.qty).toBe(2);
     expect(bom.totals.hardwareCostCents).toBe(5000);
     expect(bom.weightKg).toBeGreaterThan(19.55);
+
+    const dividedState = makeState({
+      interior: {
+        shelvesCount: 2,
+        verticalDivisionsPerShelf: 2,
+        drawersCount: 2,
+        drawerGapMm: 4,
+      },
+    });
+    const divided = buildBom(solveGeometry(dividedState, testCatalog), testCatalog, dividedState);
+    expect(divided.hardware[0]?.qty).toBe(6);
+    expect(divided.totals.hardwareCostCents).toBe(15000);
+  });
+
+  it("incluye las puertas en el BOM con el tablero secundario", () => {
+    const baseState = makeState({
+      interior: { shelvesCount: 2, verticalDivisionsPerShelf: 1, drawersCount: 2, drawerGapMm: 4 },
+    });
+    const base = buildBom(solveGeometry(baseState, testCatalog), testCatalog, baseState);
+    const withDoorsState = makeState({
+      doors: { mode: "horizontal" },
+      interior: { shelvesCount: 2, verticalDivisionsPerShelf: 1, drawersCount: 2, drawerGapMm: 4 },
+    });
+    const withDoors = buildBom(
+      solveGeometry(withDoorsState, testCatalog),
+      testCatalog,
+      withDoorsState
+    );
+    expect(withDoors.panelCount).toBe(base.panelCount + 2);
+    const doorPieces = withDoors.pieces.filter((piece) => piece.label.startsWith("Puerta"));
+    expect(doorPieces).toHaveLength(2);
+    expect(doorPieces.every((piece) => piece.materialId === "mel-oak-18")).toBe(true);
+    expect(withDoors.totals.materialCostCents).toBeGreaterThan(base.totals.materialCostCents);
   });
 
   it("es determinista", () => {

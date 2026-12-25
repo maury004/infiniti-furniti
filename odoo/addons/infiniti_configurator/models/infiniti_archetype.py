@@ -43,9 +43,9 @@ class InfinitiArchetype(models.Model):
         help="Fee fijo en la moneda de la empresa que se suma al costo de fabricación de este arquetipo.",
     )
     website_price = fields.Float(
-        "Precio de referencia en tienda",
+        "Precio de referencia (según uso de tableros)",
         default=0.0,
-        help="Precio desde el que se muestra el producto del arquetipo en la tienda web; el precio final se calcula en el configurador.",
+        help="Precio de referencia del producto del arquetipo en la tienda, calculado a partir del uso de cada tablero (estructura, cubierta/frentes, puertas y respaldo), canto, herrajes, fee de fabricación y margen de la configuración recomendada; se actualiza al guardar el arquetipo desde la SPA.",
     )
     website_product_id = fields.Many2one(
         "product.template",
@@ -98,6 +98,17 @@ class InfinitiArchetype(models.Model):
         required=True,
         default=3.0,
         help="Espesor recomendado cuando el modo es específico; habitualmente 3 mm para respaldos.",
+    )
+    default_door_mode = fields.Selection(
+        [
+            ("none", "Sin puertas"),
+            ("horizontal", "Puertas por división horizontal"),
+            ("vertical", "Puertas por división vertical"),
+        ],
+        string="Puertas recomendadas",
+        required=True,
+        default="none",
+        help="Define si el mueble lleva puertas por cada división horizontal o por cada división vertical; nunca se superponen a un cajón.",
     )
 
     min_width_cm = fields.Float("Ancho mínimo (cm)", required=True, default=40.0)
@@ -211,6 +222,7 @@ class InfinitiArchetype(models.Model):
             "default_back_panel_material_id",
             "default_back_panel_thickness_mode",
             "default_back_panel_thickness_mm",
+            "default_door_mode",
         }
         if (
             not self.env.context.get("infiniti_skip_archetype_product_sync")
@@ -256,6 +268,7 @@ class InfinitiArchetype(models.Model):
         "default_vertical_divisions_per_shelf",
         "default_drawers_count",
         "default_drawer_gap_mm",
+        "default_door_mode",
         "min_width_cm",
         "max_width_cm",
         "min_depth_cm",
