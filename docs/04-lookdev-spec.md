@@ -5,7 +5,7 @@
 - **Iluminación:** HDRI/IBL de estudio neutro + luz direccional principal con sombras suaves + contact shadows en el piso.
 - **Materiales PBR:** mapas `albedo`, `roughness`, `normal` (KTX2/Basis o PNG comprimidos); orientar UV según dirección de veta.
 - **Acabado:** micro-biseles en cantos, separación real entre tableros, tiradores/herrajes diferenciados.
-- **Escala y cotas:** silueta humana configurable (`175 cm` por defecto) y etiquetas 3D legibles con fondo de alto contraste.
+- **Escala y cotas:** silueta humana realista configurable (`175 cm` por defecto) con proporciones anatómicas, pies apoyados en el plano del suelo (`FLOOR_Y = -0,004`) y sombra de contacto sutil; etiquetas 3D legibles con fondo de alto contraste.
 
 ## Tema visual alineado con Odoo (FIX-004)
 

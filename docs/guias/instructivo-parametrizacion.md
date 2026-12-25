@@ -172,7 +172,7 @@ Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrado
 - **Ficha rápida:** arquetipo, medidas (ancho × fondo × alto izq./der.), interior (repisas, divisiones verticales por división horizontal y cajones), maletero y materiales seleccionados (principal, secundario y herraje).
 - **Estado por pasos:** lista los 6 pasos con su estado (**Correcto**, **Aviso** o **Error**) y el número de incidencias; los pasos 1–5 incluyen un botón **Ir al paso** para corregir directamente lo que corresponda.
 - **Mostrar cotas:** activa/desactiva las etiquetas de medidas sobre la escena 3D.
-- **Silueta humana de referencia:** muestra una figura de escala junto al mueble; la **estatura de referencia** se ajusta entre 100 y 230 cm (175 cm por defecto).
+- **Silueta humana de referencia:** muestra una silueta realista de persona de pie junto al mueble, con los pies apoyados en el piso y una sombra de contacto; la **estatura de referencia** se ajusta entre 100 y 230 cm (175 cm por defecto).
 - **Comprobaciones:** si todo es válido aparece *«Todo correcto: la configuración es válida y puede añadirse al carrito»*. Si hay errores o avisos se listan con su severidad; los errores bloquean el carrito y los avisos solo informan.
 - **Proyecto:** en el inspector derecho puedes **Exportar JSON** (esquema versionado `2.0.0`, sin precios) e **Importar JSON**; el archivo importado se normaliza frente al catálogo actual (arquetipo activo, límites, materiales, vista y paso), se valida con Zod y las reglas de negocio antes de aplicarse y nunca restaura una configuración inválida.
 

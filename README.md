@@ -20,7 +20,7 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`docs/05-acceptance-criteria.md`](./docs/05-acceptance-criteria.md) — criterios de aceptación.
 - [`docs/06-decision-arquitectura-odoo.md`](./docs/06-decision-arquitectura-odoo.md) — ADR-001: app independiente + BFF + Odoo.
 - [`docs/07-despliegue-docker.md`](./docs/07-despliegue-docker.md) — Docker Compose, variables, producción self-hosted y verificación.
-- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-025`); FIX-001 a FIX-025 implementados y verificados.
+- [`docs/08-next-steps.md`](./docs/08-next-steps.md) — backlog de fixes con códigos (`FIX-001` a `FIX-027`); FIX-001 a FIX-027 implementados y verificados.
 - [`docs/09-decisiones-fabricacion-odoo.md`](./docs/09-decisiones-fabricacion-odoo.md) — decisiones D-01 a D-13 (ADR-002) aplicadas en la fabricación bajo demanda (variantes, BOM, inventario, PDF histórico, centros, empleados y estados).
 - [`docs/10-estimacion-costos-fabricacion.md`](./docs/10-estimacion-costos-fabricacion.md) — flujo implementado de estimación de costos desde el arquetipo base con fee de fabricación, tarifas/hora, ejemplos y verificación (FIX-020).
 - [`docs/11-contenido-sitio-web-odoo.md`](./docs/11-contenido-sitio-web-odoo.md) — contenido publicado del sitio web Odoo (fábrica de muebles, insumos y accesorios tipo Kywi/IKEA), enlaces a configuradores y capturas (FIX-021).
@@ -32,7 +32,7 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 
 ```text
 src/core/          Motor determinista TS puro: schema, theme, catalog, geometry, validation, wizard, bom, nesting, manufacturing + tests
-src/scene/         Escena R3F (PBR, cotas, silueta humana, apertura de cajones, liberación de recursos)
+src/scene/         Escena R3F (PBR, cotas, silueta humana realista, apertura de cajones/puertas, liberación de recursos)
 src/ui/            Store Zustand (deep link ?arquetipo=), wizard/experto, imagen de arquetipo, controles de divisiones verticales, inspector sin despiece, barra de carrito y tema
 src/integration/   Cliente HTTP tipado del BFF
 server/            BFF Hono: /api/health, /api/v1/theme, /api/v1/catalog, /api/v1/cart + snapshot de fabricación + cliente del addon + tests

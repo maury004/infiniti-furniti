@@ -33,10 +33,11 @@
 | [FIX-024](#fix-024--respaldo-trasero-configurable-y-arquetipos-como-productos-en-odoo) | Respaldo trasero configurable y arquetipos como productos en Odoo | Core / Scene / UI / Odoo / Docs | Alta | Hecho |
 | [FIX-025](#fix-025--cajones-divididos-puertas-precio-de-referencia-y-listado-total-de-piezas) | Cajones divididos, puertas, precio de referencia y listado total de piezas | Core / UI / Odoo / Docs | Alta | Hecho |
 | [FIX-026](#fix-026--apertura-de-puertas-y-animación-en-el-visor) | Apertura de puertas (izquierda/derecha/arriba/abajo) y animación | Core / Scene / UI / Odoo | Alta | Hecho |
+| [FIX-027](#fix-027--silueta-humana-realista-apoyada-en-el-piso) | Silueta humana realista apoyada en el piso | Scene / Docs | Media | Hecho |
 
 Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar una tarea, actualizar su estado aquí a `Hecho` y enlazar el commit/PR.
 
-> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **implementados** (addon `infiniti_manufacturing` v1.2.0, snapshot de fabricación en `src/core`/BFF, pruebas y guía con capturas). Las decisiones D-01 a D-13 quedaron resueltas con las recomendaciones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). **FIX-017** también quedó **implementado**: imagen de referencia del mueble a fabricar (captura 3D/fallback 2D, almacenamiento inmutable, PDF y orden de fabricación). **FIX-018**, **FIX-019**, **FIX-020**, **FIX-021**, **FIX-022**, **FIX-023**, **FIX-024** y **FIX-025** quedaron **implementados** el 2026-12-24/25: imagen de referencia en arquetipos, despiece exclusivo del fabricante, flujo de costos con fee de fabricación en core/BFF/Odoo, sitio web Odoo con páginas, tienda de insumos y enlaces cruzados a los configuradores, guardado explícito del arquetipo desde la configuración visual, divisiones verticales por división horizontal en geometría/despiece/componentes, respaldo trasero configurable, arquetipos publicados como productos en Odoo, cajones divididos en columnas, puertas horizontales/verticales, precio de referencia por uso de tableros y listado total de piezas en fabricación; detalles en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md), [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md) y las secciones FIX-022/FIX-023/FIX-024/FIX-025.
+> **Siguiente versión (fabricación en Odoo 19 Community):** FIX-008 a FIX-016 están **implementados** (addon `infiniti_manufacturing` v1.2.0, snapshot de fabricación en `src/core`/BFF, pruebas y guía con capturas). Las decisiones D-01 a D-13 quedaron resueltas con las recomendaciones de [`09-decisiones-fabricacion-odoo.md`](./09-decisiones-fabricacion-odoo.md). **FIX-017** también quedó **implementado**: imagen de referencia del mueble a fabricar (captura 3D/fallback 2D, almacenamiento inmutable, PDF y orden de fabricación). **FIX-018**, **FIX-019**, **FIX-020**, **FIX-021**, **FIX-022**, **FIX-023**, **FIX-024**, **FIX-025**, **FIX-026** y **FIX-027** quedaron **implementados** el 2026-12-24/25: imagen de referencia en arquetipos, despiece exclusivo del fabricante, flujo de costos con fee de fabricación en core/BFF/Odoo, sitio web Odoo con páginas, tienda de insumos y enlaces cruzados a los configuradores, guardado explícito del arquetipo desde la configuración visual, divisiones verticales por división horizontal en geometría/despiece/componentes, respaldo trasero configurable, arquetipos publicados como productos en Odoo, cajones divididos en columnas, puertas horizontales/verticales, precio de referencia por uso de tableros y listado total de piezas en fabricación; detalles en [`10-estimacion-costos-fabricacion.md`](./10-estimacion-costos-fabricacion.md), [`11-contenido-sitio-web-odoo.md`](./11-contenido-sitio-web-odoo.md) y las secciones FIX-022/FIX-023/FIX-024/FIX-025.
 
 ---
 
@@ -877,6 +878,30 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 
 ---
 
+## FIX-027 — Silueta humana realista apoyada en el piso
+
+**Estado:** Hecho (2026-12-25). **Prioridad:** Media. **Área:** Scene / Docs.
+
+**Objetivo:** corregir la figura humana de referencia para que represente una persona real y sus pies toquen el piso.
+
+**Implementado:**
+
+- Nuevo `src/scene/humanSilhouette.ts`: genera una textura `CanvasTexture` determinista con una silueta anatómica de adulto de pie (cabeza, cuello, torso, brazos, manos, piernas y pies), con proporciones corregidas y pies en el borde inferior (`y = 1000`).
+- `FurnitureScene.tsx`: sustituye el cilindro/cápsulas flotantes (que empezaban a ~21 % de la altura sobre el suelo) por un sprite con la silueta, centrado en la posición de la figura y con la base en `FLOOR_Y` (el mismo plano del piso); añade dos elipses de sombra de contacto.
+- La altura real de la silueta (descontando el margen superior de la textura) coincide con `viewport.humanHeightCm` entre 100 y 230 cm; la textura se libera al desmontar.
+
+**Verificación:**
+
+- `npm run typecheck`, `npm test` **117/117**, `npm run build`; Playwright con la silueta activada a 175 cm y 230 cm, pies apoyados en el suelo y 0 errores de consola.
+
+**Criterios de aceptación:**
+
+- [x] La figura tiene silueta de persona real (no cilindros/cápsulas).
+- [x] Los pies tocan el piso y la altura corresponde a la estatura configurada.
+- [x] No hay regresiones en precio, despiece ni rendimiento del visor.
+
+---
+
 ## Implementado (FIX-008 a FIX-016, 2026-12-24)
 
 - **FIX-008 — Productos de inventario:** nuevo addon `odoo/addons/infiniti_manufacturing` (v1.0.0, Odoo 19 Community) que enlaza `infiniti.material`, `infiniti.edgeband` e `infiniti.hardware` con `product.product` almacenables (`INF-MAT-*` en `m²`, `INF-EDGE-*` en `m`, `INF-HW-*` en `ud`), con coste inicial sincronizado al cambiar `price_per_m2`/`price_per_meter`/`unit_price`, referencia interna sin duplicados y columnas en las vistas de administración. 7 materiales, 3 cantos y 2 herrajes vinculados en la base Docker real.
@@ -930,3 +955,4 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 11. **FIX-024 — Respaldo configurable y arquetipos como productos:** implementado y verificado el 2026-12-25 (respaldo 3 mm/material/espesor en 3D y costos, campos de arquetipo + migración `19.0.1.10.0`, producto `INF-ARCH-<CODE>` en tienda con CTA al configurador, tests 117/117, capturas y E2E `S00032`/`WH/MO/00013`).
 12. **FIX-025 — Cajones divididos, puertas, precio de referencia y listado total de piezas:** implementado y verificado el 2026-12-25 (cajones en columnas, puertas horizontales/verticales sin solape, precio de referencia por uso de tableros y asistente de listado total de piezas en fabricación; tests 117/117, `infiniti_configurator` v1.12.0 e `infiniti_manufacturing` v1.2.0).
 13. **FIX-026 — Apertura de puertas y animación:** implementado y verificado el 2026-12-25 (sentido izquierda/derecha/arriba/abajo, deslizador **Abrir puertas (vista)** y giro 3D sobre bisagra; migración `19.0.1.12.0`).
+14. **FIX-027 — Silueta humana realista apoyada en el piso:** implementado y verificado el 2026-12-25 (silueta anatómica en `humanSilhouette.ts`, sprite con pies en el piso y sombra de contacto, altura 100–230 cm; sin cambios de precio/despiece).

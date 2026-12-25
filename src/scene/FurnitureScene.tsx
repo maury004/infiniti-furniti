@@ -6,6 +6,11 @@ import {
   registerSceneReferenceCapture,
   unregisterSceneReferenceCapture,
 } from "./captureRegistry";
+import {
+  createHumanSilhouetteTexture,
+  HUMAN_SILHOUETTE_ASPECT,
+  HUMAN_SILHOUETTE_HEIGHT_FRACTION,
+} from "./humanSilhouette";
 import type {
   Catalog,
   ConfiguratorState,
@@ -15,6 +20,7 @@ import type {
 } from "../core";
 
 const MM = 0.001;
+const FLOOR_Y = -0.004;
 
 const SCENE_FALLBACKS = {
   line: "#5D5F62",
@@ -342,22 +348,68 @@ function HumanScale({
   themeVersion: string;
 }) {
   const h = heightCm / 100;
-  const headR = h * 0.062;
   const humanColor = readCssVar("--scene-human", SCENE_FALLBACKS.human);
+  const silhouetteTexture = useMemo(() => createHumanSilhouetteTexture(), []);
+  useEffect(
+    () => () => {
+      silhouetteTexture?.dispose();
+    },
+    [silhouetteTexture]
+  );
+  // La textura deja un pequeño margen superior; se compensa para que la
+  // estatura real de la persona sea exactamente `heightCm`.
+  const spriteHeight = h / HUMAN_SILHOUETTE_HEIGHT_FRACTION;
+  const spriteWidth = spriteHeight * HUMAN_SILHOUETTE_ASPECT;
   return (
-    <group position={[x, 0, 0.18]}>
-      <mesh position={[0, h * 0.46, 0]} castShadow={false}>
-        <cylinderGeometry args={[h * 0.075, h * 0.06, h * 0.5, 20]} />
-        <meshStandardMaterial color={humanColor} roughness={0.95} transparent opacity={0.5} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, h * 0.7, 0]} castShadow={false}>
-        <capsuleGeometry args={[h * 0.08, h * 0.2, 6, 16]} />
-        <meshStandardMaterial color={humanColor} roughness={0.95} transparent opacity={0.5} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, h * 0.9, 0]} castShadow={false}>
-        <sphereGeometry args={[headR, 20, 16]} />
-        <meshStandardMaterial color={humanColor} roughness={0.95} transparent opacity={0.5} depthWrite={false} />
-      </mesh>
+    <group position={[x, FLOOR_Y, 0.18]}>
+      {silhouetteTexture && (
+        <>
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, 0.001, 0]}
+            scale={[h * 0.14, h * 0.06, 1]}
+            renderOrder={1}
+          >
+            <circleGeometry args={[1, 40]} />
+            <meshBasicMaterial
+              color="#000000"
+              transparent
+              opacity={0.07}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, 0.0012, 0]}
+            scale={[h * 0.095, h * 0.04, 1]}
+            renderOrder={1}
+          >
+            <circleGeometry args={[1, 40]} />
+            <meshBasicMaterial
+              color="#000000"
+              transparent
+              opacity={0.12}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+          <sprite
+            position={[0, spriteHeight / 2, 0]}
+            scale={[spriteWidth, spriteHeight, 1]}
+            renderOrder={2}
+          >
+            <spriteMaterial
+              map={silhouetteTexture}
+              color={humanColor}
+              transparent
+              opacity={0.55}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
+        </>
+      )}
       <Labels
         themeVersion={themeVersion}
         specs={[
@@ -547,7 +599,7 @@ export function FurnitureScene({ model, catalog, units, viewport, themeVersion }
         />
         <directionalLight position={[-3.5, 2.2, -2.4]} intensity={0.55} color="#dbe7f5" />
 
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.004, 0]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>
           <circleGeometry args={[6, 64]} />
           <meshStandardMaterial color={floorColor} roughness={0.96} metalness={0} />
         </mesh>

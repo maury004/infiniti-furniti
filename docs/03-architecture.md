@@ -99,7 +99,7 @@ El mismo estado JSON + misma `catalogVersion` debe producir siempre el mismo mod
 - La escena consume `FurnitureModel`. Los cambios de parámetros recalculan el modelo en el core y la escena actualiza mallas en `< 16 ms` para cambios típicos.
 - **Gestión de memoria WebGL obligatoria:** liberar en desmontaje y al reemplazar recursos todo `BufferGeometry`, `Material`, `Texture` y `WebGLRenderTarget` creados manualmente. Reutilizar materiales/texturas compartidas y usar geometría instanciada para herrajes y piezas repetidas.
 - Rendimiento: `dpr` limitado, sombras acotadas, texturas KTX2 comprimidas, carga diferida de la escena, y `frameloop="demand"` cuando no haya animación para no consumir GPU en reposo.
-- Cotas 3D legibles con fondo de alto contraste, silueta humana configurable (`175 cm` por defecto) y animación abrir/cerrar de cajones y puertas.
+- Cotas 3D legibles con fondo de alto contraste, silueta humana realista configurable (`175 cm` por defecto, textura `humanSilhouette.ts` apoyada en el piso con sombra de contacto) y animación abrir/cerrar de cajones y puertas.
 - Exportación `GLB` aislada en `scene/glbExport.ts` (Fase 2: `USDZ`/AR).
 
 ## UI (`src/ui/`)
@@ -111,7 +111,7 @@ El mismo estado JSON + misma `catalogVersion` debe producir siempre el mismo mod
 - Tema visual (`src/ui/theme.ts`): `applyTheme` escribe las variables CSS derivadas del tema de Odoo en `<html>` antes de renderizar; `styles.css` solo contiene el fallback de Odoo 19 en `:root` y usa variables para superficies, texto, acento, estados, despiece y barra de carrito.
 - Barra inferior fija con precio orientativo sin impuestos y peso, y botón **Añadir al carrito** con `Idempotency-Key`, estados de carga/error/reintento y enlace `cartUrl`. Al añadir al carrito se captura la imagen de referencia del mueble (`src/ui/referenceImage.ts`): render 3D del canvas (WebGL) normalizado a JPEG o, como fallback, dibujo 2D axonométrico con los paneles de `solveGeometry`; se envía como `referenceImage` al BFF.
 - El despiece 2D (piezas, cortes y componentes) ya **no se muestra al cliente** (FIX-019); el cálculo sigue en core/BFF para costos y el fabricante lo consulta en Odoo (`infiniti.despiece.document`/PDF y MO). El código de `CutPlan2D` permanece en el repositorio como base para futuras vistas internas de fabricante, fuera del bundle público.
-- Escena 3D cargada de forma diferida (`React.lazy`): paneles PBR, cotas 3D, silueta humana, apertura de cajones, cámara que encuadra el mueble y liberación de materiales/texturas/geometrías.
+- Escena 3D cargada de forma diferida (`React.lazy`): paneles PBR, cotas 3D, silueta humana realista de pie apoyada en el piso (`src/scene/humanSilhouette.ts`), apertura de cajones, cámara que encuadra el mueble y liberación de materiales/texturas/geometrías.
 - Accesibilidad: controles etiquetados, foco visible, contraste, `aria-live` en errores y navegación por teclado.
 
 ## Web Worker
@@ -190,7 +190,7 @@ Addon Odoo 19 Community v1.2.0 dependiente de `infiniti_configurator`, `sale_man
 ## Estado actual del repositorio
 
 - `src/core/`: esquemas Zod (arquetipos, tipos/colores de material, divisiones verticales, respaldo y variantes de tablero), catálogo dinámico con fallbacks, geometría, validación por límites/restricciones del arquetipo, asistente (`wizard.ts`), BOM/costes con cantos por tipo y fee de fabricación (`bom.ts`), nesting guillotina con cartera de 112 estrategias + búsqueda local determinista y selección por coste/desperdicio entre variantes/lotes de tablero, snapshot de fabricación (`manufacturing.ts`) con desglose de costos y tests (96 core + 21 BFF = 117).
-- `src/scene/FurnitureScene.tsx`: render R3F con paneles PBR, cotas, silueta humana y liberación de recursos.
+- `src/scene/FurnitureScene.tsx`: render R3F con paneles PBR, cotas, silueta humana realista (`humanSilhouette.ts`, sprite con pies en el piso y sombra de contacto) y liberación de recursos.
 - `src/ui/`: store Zustand con normalización frente al catálogo y modo arquetipo, App, workspace, controles wizard/experto mejorados con imagen de referencia de arquetipo y divisiones verticales por división horizontal, inspector (sin despiece visible al cliente), barra de carrito/guardado de arquetipo y `theme.ts` (variables CSS del tema Odoo).
 - `src/integration/api.ts`: cliente HTTP tipado del BFF con validación Zod y errores uniformes (catálogo, tema y carrito).
 - `server/`: BFF Hono (`config.ts`, `app.ts`, `index.ts`, `odoo/client.ts`) con 21 tests; `server:build` genera un bundle ESM autocontenido.

@@ -106,6 +106,12 @@
 - [x] Control **Abrir puertas (vista)** (0–100 %, análogo a **Abrir cajones (vista)**) que anima las puertas en 3D girando sobre la bisagra izquierda/derecha o arriba/abajo; solo visual, no altera medidas, despiece ni precio.
 - [x] Verificación visual de los cuatro sentidos con puertas abiertas al 100 %, sin errores de consola; captura `04b-puertas.png` regenerada.
 
+## FIX-027 - Silueta humana realista apoyada en el piso (Hecho)
+
+- [x] La silueta humana de referencia usa una textura anatómica de persona adulta de pie (cabeza, cuello, torso, brazos, manos, piernas y pies), en lugar de cilindros y cápsulas.
+- [x] Los pies quedan apoyados en el plano del suelo (`FLOOR_Y`) y se añade una sombra de contacto sutil; la altura total coincide exactamente con la estatura configurada (100–230 cm).
+- [x] Verificación visual con 175 cm y 230 cm en el visor 3D, sin errores de consola; `npm test` 117/117 y builds en verde.
+
 ## FIX-024 - Respaldo trasero configurable y arquetipos como productos en Odoo (Hecho)
 
 - [x] Campos de arquetipo: `back_panel_required`, `default_back_panel_material_id`, `default_back_panel_thickness_mode` (`same`/`custom`) y `default_back_panel_thickness_mm` (3 mm por defecto), editables en **Configurador → Arquetipos** junto a `website_price` y `website_product_id`; migración `19.0.1.10.0`.
