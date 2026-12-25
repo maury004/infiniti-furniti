@@ -99,6 +99,7 @@ export interface ManufacturingSnapshot {
   };
   interior: {
     shelvesCount: number;
+    verticalDivisionsPerShelf: number;
     drawersCount: number;
     drawerGapMm: number;
   };
@@ -400,6 +401,7 @@ export function buildManufacturingSnapshot(
     },
     interior: {
       shelvesCount: state.interior.shelvesCount,
+      verticalDivisionsPerShelf: state.interior.verticalDivisionsPerShelf,
       drawersCount: state.interior.drawersCount,
       drawerGapMm: state.interior.drawerGapMm,
     },

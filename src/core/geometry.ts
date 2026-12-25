@@ -13,6 +13,7 @@ export type PanelRole =
   | "bottom"
   | "top"
   | "shelf"
+  | "vertical_divider"
   | "drawer_front"
   | "top_compartment_base";
 
@@ -288,10 +289,11 @@ export function solveGeometry(
   }
 
   const shelfCount = state.interior.shelvesCount;
+  const divisionsPerShelf = state.interior.verticalDivisionsPerShelf;
+  const shelfDepthMm = Math.max(80, D - 20);
   for (let i = 0; i < shelfCount; i++) {
     const fraction = (i + 1) / (shelfCount + 1);
     const shelfTopY = bounds.bottomYmm + bounds.availableHeightMm * fraction;
-    const depthMm = Math.max(80, D - 20);
     panels.push({
       id: `${instanceId}-shelf-${i + 1}`,
       label: `Repisa ${i + 1}`,
@@ -299,12 +301,42 @@ export function solveGeometry(
       materialId: primary.id,
       thicknessMm: t,
       grain: "horizontal",
-      sizeMm: { x: bounds.innerWidthMm, y: t, z: depthMm },
+      sizeMm: { x: bounds.innerWidthMm, y: t, z: shelfDepthMm },
       positionMm: { x: W / 2, y: shelfTopY - t / 2, z: D / 2 },
       rotationZRad: 0,
-      flat: { widthMm: bounds.innerWidthMm, heightMm: depthMm },
+      flat: { widthMm: bounds.innerWidthMm, heightMm: shelfDepthMm },
       edgeBanding: { top: true },
     });
+    if (divisionsPerShelf > 0) {
+      const nextShelfTopY =
+        i + 1 < shelfCount
+          ? bounds.bottomYmm + bounds.availableHeightMm * ((i + 2) / (shelfCount + 1))
+          : null;
+      const bayTopY = nextShelfTopY !== null ? nextShelfTopY - t : bounds.ceilingYmm;
+      const bayHeightMm = Math.floor(bayTopY - shelfTopY);
+      if (bayHeightMm > 0) {
+        for (let j = 0; j < divisionsPerShelf; j++) {
+          const dividerX = t + (bounds.innerWidthMm * (j + 1)) / (divisionsPerShelf + 1);
+          panels.push({
+            id: `${instanceId}-shelf-${i + 1}-divider-${j + 1}`,
+            label: `División vertical repisa ${i + 1} - ${j + 1}`,
+            role: "vertical_divider",
+            materialId: primary.id,
+            thicknessMm: t,
+            grain: "vertical",
+            sizeMm: { x: t, y: bayHeightMm, z: shelfDepthMm },
+            positionMm: {
+              x: dividerX,
+              y: shelfTopY + bayHeightMm / 2,
+              z: D / 2,
+            },
+            rotationZRad: 0,
+            flat: { widthMm: shelfDepthMm, heightMm: bayHeightMm },
+            edgeBanding: { right: true },
+          });
+        }
+      }
+    }
   }
 
   const drawer = bounds.drawer;

@@ -29,7 +29,7 @@ describe("asistente de parametrización", () => {
   it("cambiar de arquetipo conserva medidas e interior y no resetea repisas ni cajones", () => {
     const state = makeState({
       dimensions: { widthCm: 180, depthCm: 50, heightLeftCm: 190, heightRightCm: 110 },
-      interior: { shelvesCount: 3, drawersCount: 2, drawerGapMm: 4 },
+      interior: { shelvesCount: 3, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 4 },
     });
 
     const bench = switchArchetype(state, testCatalog, "custom_bench");
@@ -40,13 +40,13 @@ describe("asistente de parametrización", () => {
       heightLeftCm: 190,
       heightRightCm: 190,
     });
-    expect(bench.interior).toEqual({ shelvesCount: 3, drawersCount: 2, drawerGapMm: 4 });
+    expect(bench.interior).toEqual({ shelvesCount: 3, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 4 });
     expect(bench.materials.primaryId).toBe("mel-white-18");
     expect(bench.materials.secondaryId).toBe("mel-oak-18");
 
     const back = switchArchetype(bench, testCatalog, "under_stairs_cabinet");
     expect(back.archetype).toBe("under_stairs_cabinet");
-    expect(back.interior).toEqual({ shelvesCount: 3, drawersCount: 2, drawerGapMm: 4 });
+    expect(back.interior).toEqual({ shelvesCount: 3, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 4 });
     expect(back.dimensions.heightLeftCm).toBe(190);
     expect(back.dimensions.heightRightCm).toBe(190);
   });
@@ -71,6 +71,7 @@ describe("asistente de parametrización", () => {
             maxWidthCm: 100,
             maxHeightCm: 60,
             maxShelves: 1,
+            maxVerticalDivisionsPerShelf: 1,
             maxDrawers: 0,
             maxDrawerGapMm: 6,
           },
@@ -83,7 +84,7 @@ describe("asistente de parametrización", () => {
     };
     const state = makeState({
       dimensions: { widthCm: 180, depthCm: 50, heightLeftCm: 190, heightRightCm: 110 },
-      interior: { shelvesCount: 2, drawersCount: 2, drawerGapMm: 18 },
+      interior: { shelvesCount: 2, verticalDivisionsPerShelf: 4, drawersCount: 2, drawerGapMm: 18 },
     });
 
     const next = switchArchetype(state, restricted, "compact_bench");
@@ -94,7 +95,7 @@ describe("asistente de parametrización", () => {
       heightLeftCm: 60,
       heightRightCm: 60,
     });
-    expect(next.interior).toEqual({ shelvesCount: 1, drawersCount: 0, drawerGapMm: 6 });
+    expect(next.interior).toEqual({ shelvesCount: 1, verticalDivisionsPerShelf: 1, drawersCount: 0, drawerGapMm: 6 });
     expect(next.materials.primaryId).toBe("mel-oak-18");
     expect(next.materials.secondaryId).toBe("mel-oak-18");
     expect(validateConfig(next, restricted).valid).toBe(true);
@@ -121,7 +122,7 @@ describe("asistente de parametrización", () => {
       heightLeftCm: 45,
       heightRightCm: 45,
     });
-    expect(next.interior).toEqual({ shelvesCount: 1, drawersCount: 1, drawerGapMm: 4 });
+    expect(next.interior).toEqual({ shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 1, drawerGapMm: 4 });
     expect(next.materials).toEqual({
       primaryId: "mel-oak-18",
       secondaryId: "mel-white-18",
@@ -136,7 +137,7 @@ describe("asistente de parametrización", () => {
     const legacy = makeState({
       archetype: "arquetipo_eliminado",
       dimensions: { widthCm: 10, depthCm: 5, heightLeftCm: 999, heightRightCm: 1 },
-      interior: { shelvesCount: 99, drawersCount: 99, drawerGapMm: 99 },
+      interior: { shelvesCount: 99, verticalDivisionsPerShelf: 99, drawersCount: 99, drawerGapMm: 99 },
       materials: {
         primaryId: "material_eliminado",
         secondaryId: "mel-oak-18",
@@ -158,7 +159,7 @@ describe("asistente de parametrización", () => {
       heightLeftCm: 300,
       heightRightCm: 30,
     });
-    expect(normalized.interior).toEqual({ shelvesCount: 12, drawersCount: 8, drawerGapMm: 20 });
+    expect(normalized.interior).toEqual({ shelvesCount: 12, verticalDivisionsPerShelf: 6, drawersCount: 8, drawerGapMm: 20 });
     expect(normalized.materials).toEqual({
       primaryId: "mel-white-18",
       secondaryId: "mel-oak-18",
@@ -177,7 +178,7 @@ describe("asistente de parametrización", () => {
 
   it("clasifica incidencias por paso y bloquea solo con errores", () => {
     const badGap = validateConfig(
-      makeState({ interior: { shelvesCount: 2, drawersCount: 2, drawerGapMm: 1 } }),
+      makeState({ interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 1 } }),
       testCatalog
     );
     expect(getStepIssues(badGap, "interior").some((issue) => issue.code === "OUT_OF_RANGE")).toBe(true);

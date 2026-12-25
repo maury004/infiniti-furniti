@@ -36,6 +36,8 @@ const COMMON_LIMITS = {
   maxTopCompartmentHeightCm: 80,
   minShelves: 0,
   maxShelves: 12,
+  minVerticalDivisionsPerShelf: 0,
+  maxVerticalDivisionsPerShelf: 6,
   minDrawers: 0,
   maxDrawers: 8,
   minDrawerGapMm: 3,
@@ -62,6 +64,7 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
       topCompartmentEnabled: false,
       topCompartmentHeightCm: 35,
       shelvesCount: 2,
+      verticalDivisionsPerShelf: 1,
       drawersCount: 2,
       drawerGapMm: 4,
     },
@@ -88,6 +91,7 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
       topCompartmentEnabled: false,
       topCompartmentHeightCm: 35,
       shelvesCount: 1,
+      verticalDivisionsPerShelf: 1,
       drawersCount: 1,
       drawerGapMm: 4,
     },
@@ -319,6 +323,13 @@ export function createDefaultState(
     interior: {
       shelvesCount: Math.round(
         clampNumber(defaults.shelvesCount, limits.minShelves, limits.maxShelves)
+      ),
+      verticalDivisionsPerShelf: Math.round(
+        clampNumber(
+          defaults.verticalDivisionsPerShelf,
+          limits.minVerticalDivisionsPerShelf,
+          limits.maxVerticalDivisionsPerShelf
+        )
       ),
       drawersCount: Math.round(
         clampNumber(defaults.drawersCount, limits.minDrawers, limits.maxDrawers)

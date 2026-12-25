@@ -1,7 +1,7 @@
 import re
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_]*$")
 
@@ -58,6 +58,9 @@ class InfinitiArchetype(models.Model):
         "Alto de maletero recomendado (cm)", required=True, default=35.0
     )
     default_shelves_count = fields.Integer("Repisas recomendadas", required=True, default=2)
+    default_vertical_divisions_per_shelf = fields.Integer(
+        "Divisiones verticales por repisa recomendadas", required=True, default=1
+    )
     default_drawers_count = fields.Integer("Cajones recomendados", required=True, default=2)
     default_drawer_gap_mm = fields.Float("Holgura de cajones recomendada (mm)", default=4.0)
 
@@ -75,6 +78,12 @@ class InfinitiArchetype(models.Model):
     )
     min_shelves = fields.Integer("Mínimo de repisas", required=True, default=0)
     max_shelves = fields.Integer("Máximo de repisas", required=True, default=12)
+    min_vertical_divisions_per_shelf = fields.Integer(
+        "Mínimo de divisiones verticales por repisa", required=True, default=0
+    )
+    max_vertical_divisions_per_shelf = fields.Integer(
+        "Máximo de divisiones verticales por repisa", required=True, default=6
+    )
     min_drawers = fields.Integer("Mínimo de cajones", required=True, default=0)
     max_drawers = fields.Integer("Máximo de cajones", required=True, default=8)
     min_drawer_gap_mm = fields.Float("Holgura mínima (mm)", required=True, default=3.0)
@@ -120,9 +129,13 @@ class InfinitiArchetype(models.Model):
     def action_open_visual_definer(self):
         """Abre el configurador visual en el arquetipo (definidor visual del mueble)."""
         self.ensure_one()
+        if not self.code:
+            raise UserError(
+                "Guarda primero el arquetipo con un código válido para abrirlo en el configurador visual."
+            )
         return {
             "type": "ir.actions.act_url",
-            "url": "/configurador/?arquetipo=%s" % (self.code or ""),
+            "url": "/configurador/?arquetipo=%s" % self.code,
             "target": "new",
         }
 
@@ -142,6 +155,7 @@ class InfinitiArchetype(models.Model):
         "default_height_right_cm",
         "default_top_compartment_height_cm",
         "default_shelves_count",
+        "default_vertical_divisions_per_shelf",
         "default_drawers_count",
         "default_drawer_gap_mm",
         "min_width_cm",
@@ -154,6 +168,8 @@ class InfinitiArchetype(models.Model):
         "max_top_compartment_height_cm",
         "min_shelves",
         "max_shelves",
+        "min_vertical_divisions_per_shelf",
+        "max_vertical_divisions_per_shelf",
         "min_drawers",
         "max_drawers",
         "min_drawer_gap_mm",
@@ -181,6 +197,14 @@ class InfinitiArchetype(models.Model):
             if record.min_shelves < 0 or record.max_shelves < record.min_shelves:
                 raise ValidationError(
                     "Los límites de repisas deben ser no negativos y el mínimo no puede superar al máximo."
+                )
+            if (
+                record.min_vertical_divisions_per_shelf < 0
+                or record.max_vertical_divisions_per_shelf
+                < record.min_vertical_divisions_per_shelf
+            ):
+                raise ValidationError(
+                    "Los límites de divisiones verticales por repisa deben ser no negativos y el mínimo no puede superar al máximo."
                 )
             if record.min_drawers < 0 or record.max_drawers < record.min_drawers:
                 raise ValidationError(
@@ -212,6 +236,12 @@ class InfinitiArchetype(models.Model):
                     record.default_shelves_count,
                     record.min_shelves,
                     record.max_shelves,
+                ),
+                (
+                    "divisiones verticales por repisa recomendadas",
+                    record.default_vertical_divisions_per_shelf,
+                    record.min_vertical_divisions_per_shelf,
+                    record.max_vertical_divisions_per_shelf,
                 ),
                 (
                     "cajones recomendados",

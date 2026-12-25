@@ -262,6 +262,7 @@ describe("catálogo y estado por defecto", () => {
       { ...sloped, defaults: { ...sloped.defaults, heightRightCm: 10 } },
       { ...sloped, defaults: { ...sloped.defaults, drawerGapMm: 1 } },
       { ...sloped, defaults: { ...sloped.defaults, shelvesCount: 13 } },
+      { ...sloped, defaults: { ...sloped.defaults, verticalDivisionsPerShelf: 7 } },
       { ...bench, defaults: { ...bench.defaults, heightRightCm: 50 } },
     ];
     for (const archetype of invalidArchetypes) {
@@ -373,7 +374,7 @@ describe("catálogo y estado por defecto", () => {
       heightLeftCm: 45,
       heightRightCm: 45,
     });
-    expect(bench.interior).toEqual({ shelvesCount: 1, drawersCount: 1, drawerGapMm: 4 });
+    expect(bench.interior).toEqual({ shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 1, drawerGapMm: 4 });
     expect(bench.materials).toEqual({
       primaryId: "mel-oak-18",
       secondaryId: "mel-white-18",

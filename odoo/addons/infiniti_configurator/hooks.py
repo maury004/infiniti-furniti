@@ -391,6 +391,7 @@ ARCHETYPE_SEED = [
         "default_top_compartment_enabled": False,
         "default_top_compartment_height_cm": 35.0,
         "default_shelves_count": 2,
+        "default_vertical_divisions_per_shelf": 1,
         "default_drawers_count": 2,
         "default_drawer_gap_mm": 4.0,
         "fabrication_fee_fixed": 10.0,
@@ -404,6 +405,8 @@ ARCHETYPE_SEED = [
         "max_top_compartment_height_cm": 80.0,
         "min_shelves": 0,
         "max_shelves": 12,
+        "min_vertical_divisions_per_shelf": 0,
+        "max_vertical_divisions_per_shelf": 6,
         "min_drawers": 0,
         "max_drawers": 8,
         "min_drawer_gap_mm": 3.0,
@@ -426,6 +429,7 @@ ARCHETYPE_SEED = [
         "default_top_compartment_enabled": False,
         "default_top_compartment_height_cm": 35.0,
         "default_shelves_count": 1,
+        "default_vertical_divisions_per_shelf": 1,
         "default_drawers_count": 1,
         "default_drawer_gap_mm": 4.0,
         "fabrication_fee_fixed": 10.0,
@@ -439,6 +443,8 @@ ARCHETYPE_SEED = [
         "max_top_compartment_height_cm": 80.0,
         "min_shelves": 0,
         "max_shelves": 12,
+        "min_vertical_divisions_per_shelf": 0,
+        "max_vertical_divisions_per_shelf": 6,
         "min_drawers": 0,
         "max_drawers": 8,
         "min_drawer_gap_mm": 3.0,
@@ -527,6 +533,29 @@ def ensure_archetypes(env):
     if missing:
         Archetype.create(missing)
     return len(missing)
+
+
+def ensure_archetype_vertical_divisions(env):
+    """Completa los límites/valores de divisiones verticales en arquetipos existentes."""
+    Archetype = env["infiniti.archetype"].sudo().with_context(active_test=False)
+    updated = 0
+    for row in ARCHETYPE_SEED:
+        record = Archetype.search([("code", "=", row["code"])], limit=1)
+        if not record:
+            continue
+        vals = {}
+        if record.min_vertical_divisions_per_shelf < 0:
+            vals["min_vertical_divisions_per_shelf"] = row["min_vertical_divisions_per_shelf"]
+        if record.max_vertical_divisions_per_shelf <= 0:
+            vals["max_vertical_divisions_per_shelf"] = row["max_vertical_divisions_per_shelf"]
+        if record.default_vertical_divisions_per_shelf <= 0:
+            vals["default_vertical_divisions_per_shelf"] = row[
+                "default_vertical_divisions_per_shelf"
+            ]
+        if vals:
+            record.write(vals)
+            updated += 1
+    return updated
 
 
 def ensure_archetype_fixed_fees(env):
@@ -687,4 +716,5 @@ def post_init_hook(env):
         settings.write({"config_product_id": product.id})
 
     ensure_archetype_fixed_fees(env)
+    ensure_archetype_vertical_divisions(env)
     ensure_website_content(env)

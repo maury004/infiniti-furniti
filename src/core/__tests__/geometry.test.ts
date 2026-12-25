@@ -45,12 +45,71 @@ describe("geometría paramétrica", () => {
     const state = makeState({
       archetype: "custom_bench",
       dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
-      interior: { shelvesCount: 1, drawersCount: 0, drawerGapMm: 4 },
+      interior: { shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 0, drawerGapMm: 4 },
     });
     const model = solveGeometry(state, testCatalog);
     const top = model.panels.find((p) => p.role === "top");
     expect(top?.rotationZRad).toBe(0);
     expect(top?.sizeMm.x).toBe(1400);
+  });
+
+  it("genera divisiones verticales por cada repisa con altura de vano y posición estables", () => {
+    const state = makeState({
+      interior: { shelvesCount: 2, verticalDivisionsPerShelf: 1, drawersCount: 0, drawerGapMm: 4 },
+    });
+    const model = solveGeometry(state, testCatalog);
+    const dividers = model.panels.filter((panel) => panel.role === "vertical_divider");
+    expect(dividers).toHaveLength(2);
+    expect(dividers.map((panel) => panel.label)).toEqual([
+      "División vertical repisa 1 - 1",
+      "División vertical repisa 2 - 1",
+    ]);
+    const shelves = model.panels.filter((panel) => panel.role === "shelf");
+    const first = dividers[0]!;
+    const second = dividers[1]!;
+    expect(first.materialId).toBe("mel-white-18");
+    expect(first.flat.heightMm).toBeGreaterThan(0);
+    expect(first.positionMm.x).toBe(600);
+    expect(first.positionMm.y - first.sizeMm.y / 2).toBeCloseTo(
+      shelves[0]!.positionMm.y + shelves[0]!.sizeMm.y / 2,
+      6
+    );
+    expect(first.positionMm.y + first.sizeMm.y / 2).toBeLessThanOrEqual(
+      shelves[1]!.positionMm.y - shelves[1]!.sizeMm.y / 2 + 0.001
+    );
+    expect(first.positionMm.y + first.sizeMm.y / 2).toBeGreaterThan(
+      shelves[1]!.positionMm.y - shelves[1]!.sizeMm.y / 2 - 1
+    );
+    expect(second.positionMm.y + second.sizeMm.y / 2).toBeGreaterThan(
+      shelves[1]!.positionMm.y
+    );
+  });
+
+  it("genera varias divisiones verticales por repisa en el banco recto", () => {
+    const state = makeState({
+      archetype: "custom_bench",
+      dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
+      interior: { shelvesCount: 1, verticalDivisionsPerShelf: 2, drawersCount: 0, drawerGapMm: 4 },
+    });
+    const model = solveGeometry(state, testCatalog);
+    const dividers = model.panels.filter((panel) => panel.role === "vertical_divider");
+    expect(dividers).toHaveLength(2);
+    expect(dividers.map((panel) => panel.id)).toEqual([
+      "m1-shelf-1-divider-1",
+      "m1-shelf-1-divider-2",
+    ]);
+    const xs = dividers.map((panel) => panel.positionMm.x).sort((a, b) => a - b);
+    expect(xs[0]).toBeGreaterThan(18);
+    expect(xs[1]).toBeLessThan(1400 - 18);
+    expect(xs[1]! - xs[0]!).toBeGreaterThan(300);
+  });
+
+  it("no genera divisiones si no hay repisas", () => {
+    const state = makeState({
+      interior: { shelvesCount: 0, verticalDivisionsPerShelf: 2, drawersCount: 0, drawerGapMm: 4 },
+    });
+    const model = solveGeometry(state, testCatalog);
+    expect(model.panels.some((panel) => panel.role === "vertical_divider")).toBe(false);
   });
 
   it("los frentes de cajón quedan dentro del gálibo inferior", () => {
@@ -73,7 +132,14 @@ describe("validación", () => {
 
   it("bloquea holgura entre frentes menor de 3 mm", () => {
     const result = validateConfig(
-      makeState({ interior: { shelvesCount: 2, drawersCount: 2, drawerGapMm: 2 } }),
+      makeState({
+        interior: {
+          shelvesCount: 2,
+          verticalDivisionsPerShelf: 0,
+          drawersCount: 2,
+          drawerGapMm: 2,
+        },
+      }),
       testCatalog
     );
     expect(result.valid).toBe(false);
@@ -92,7 +158,7 @@ describe("validación", () => {
   it("detecta cajones que exceden la inclinación", () => {
     const state = makeState({
       dimensions: { widthCm: 80, depthCm: 40, heightLeftCm: 60, heightRightCm: 50 },
-      interior: { shelvesCount: 0, drawersCount: 6, drawerGapMm: 4 },
+      interior: { shelvesCount: 0, verticalDivisionsPerShelf: 0, drawersCount: 6, drawerGapMm: 4 },
     });
     const result = validateConfig(state, testCatalog);
     expect(result.valid).toBe(false);
@@ -107,6 +173,27 @@ describe("validación", () => {
     const result = validateConfig(state, testCatalog);
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.code === "BENCH_MUST_BE_FLAT")).toBe(true);
+  });
+
+  it("valida divisiones verticales por repisa dentro de límites y avisa si son estrechas", () => {
+    const outside = validateConfig(
+      makeState({
+        interior: { shelvesCount: 2, verticalDivisionsPerShelf: 7, drawersCount: 2, drawerGapMm: 4 },
+      }),
+      testCatalog
+    );
+    expect(outside.valid).toBe(false);
+    expect(outside.errors.some((e) => e.field === "interior.verticalDivisionsPerShelf")).toBe(true);
+
+    const narrow = validateConfig(
+      makeState({
+        dimensions: { widthCm: 40, depthCm: 40, heightLeftCm: 120, heightRightCm: 120 },
+        interior: { shelvesCount: 1, verticalDivisionsPerShelf: 6, drawersCount: 0, drawerGapMm: 4 },
+      }),
+      testCatalog
+    );
+    expect(narrow.valid).toBe(true);
+    expect(narrow.warnings.some((w) => w.code === "VERTICAL_DIVISIONS_TOO_TIGHT")).toBe(true);
   });
 
   it("rechaza arquetipos desconocidos", () => {
@@ -156,7 +243,7 @@ describe("validación", () => {
     const state = makeState({
       archetype: "vanity_bench",
       dimensions: { widthCm: 100, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
-      interior: { shelvesCount: 1, drawersCount: 1, drawerGapMm: 4 },
+      interior: { shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 1, drawerGapMm: 4 },
     });
     expect(validateConfig(state, catalog).valid).toBe(true);
 

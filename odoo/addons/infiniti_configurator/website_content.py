@@ -49,7 +49,7 @@ def _home_arch():
           <p class="text-uppercase small fw-semibold mb-2" style="letter-spacing:.08em; color:#F0CDA8;">Configurador 3D + tienda</p>
           <h3 class="h4 mb-3">De la idea al taller en un mismo lugar</h3>
           <ul class="list-unstyled mb-0">
-            <li class="mb-2"><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Elige el arquetipo y ajusta medidas, repisas y cajones.</li>
+            <li class="mb-2"><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Elige el arquetipo y ajusta medidas, repisas, divisiones verticales y cajones.</li>
             <li class="mb-2"><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Selecciona tableros, cantos y herrajes del catálogo.</li>
             <li class="mb-2"><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Mira el precio orientativo y añade tu mueble al carrito.</li>
             <li><i class="fa fa-check-circle me-2" style="color:#F0CDA8;"/>Completa tu proyecto con cajas, cestos y ferretería.</li>
@@ -101,7 +101,7 @@ def _home_arch():
       <div class="col-lg-6">
         <span class="text-uppercase small fw-semibold text-primary" style="letter-spacing:.08em;">Configura tu mueble en 3D</span>
         <h2 class="display-6 fw-bold mt-2 mb-3">Tu mueble, tus medidas, en tiempo real</h2>
-        <p class="lead text-muted">Elige un arquetipo, ajusta las medidas, el maletero, las repisas y los cajones, y selecciona los tableros y herrajes. El visor 3D se actualiza al instante con el catálogo real de Odoo.</p>
+        <p class="lead text-muted">Elige un arquetipo, ajusta las medidas, el maletero, las repisas, las divisiones verticales por repisa y los cajones, y selecciona los tableros y herrajes. El visor 3D se actualiza al instante con el catálogo real de Odoo.</p>
         <div class="d-grid gap-2 mb-4">
           <t t-set="home_archetypes" t-value="env['infiniti.archetype'].sudo().search([('active', '=', True)], order='sequence, id')"/>
           <t t-foreach="home_archetypes" t-as="archetype">
@@ -294,7 +294,7 @@ def _muebles_medida_arch():
     </div>
     <div class="row g-4 mb-5">
       <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">1</span><h3 class="h5">Elige el arquetipo</h3><p class="text-muted mb-0">Parte de un armario bajo escalera, un banco o mueble bajo, o de los nuevos arquetipos publicados por la fábrica.</p></div></div>
-      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">2</span><h3 class="h5">Ajusta medidas e interior</h3><p class="text-muted mb-0">Configura ancho, fondo, alturas, maletero, repisas, cajones y holguras dentro de los límites del arquetipo.</p></div></div>
+      <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">2</span><h3 class="h5">Ajusta medidas e interior</h3><p class="text-muted mb-0">Configura ancho, fondo, alturas, maletero, repisas, divisiones verticales por repisa, cajones y holguras dentro de los límites del arquetipo.</p></div></div>
       <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">3</span><h3 class="h5">Selecciona materiales y herrajes</h3><p class="text-muted mb-0">Elige tableros principal y secundario, herrajes y acabados disponibles en el catálogo.</p></div></div>
       <div class="col-md-6 col-lg-3"><div class="p-4 rounded-4 h-100" style="background:#f8f5f2;"><span class="badge rounded-pill text-bg-dark mb-2">4</span><h3 class="h5">Revisa y añade al carrito</h3><p class="text-muted mb-0">Consulta el precio orientativo sin impuestos en 3D y añade la configuración al carrito de Odoo.</p></div></div>
     </div>
@@ -325,7 +325,7 @@ def _muebles_medida_arch():
                 <dt class="col-6 text-muted fw-normal">Ancho recomendado</dt><dd class="col-6 text-end" t-out="'%g cm' % arch.default_width_cm"/>
                 <dt class="col-6 text-muted fw-normal">Fondo recomendado</dt><dd class="col-6 text-end" t-out="'%g cm' % arch.default_depth_cm"/>
                 <dt class="col-6 text-muted fw-normal">Alturas recomendadas</dt><dd class="col-6 text-end" t-out="'%g / %g cm' % (arch.default_height_left_cm, arch.default_height_right_cm)"/>
-                <dt class="col-6 text-muted fw-normal">Repisas / cajones</dt><dd class="col-6 text-end" t-out="'%s / %s' % (arch.default_shelves_count, arch.default_drawers_count)"/>
+                <dt class="col-6 text-muted fw-normal">Repisas / div. / cajones</dt><dd class="col-6 text-end" t-out="'%s / %s / %s' % (arch.default_shelves_count, arch.default_vertical_divisions_per_shelf, arch.default_drawers_count)"/>
               </dl>
               <div class="mt-auto d-grid gap-2">
                 <a class="btn btn-primary" t-attf-href="/configurador/?arquetipo=#{arch.code}">Configurar este arquetipo</a>

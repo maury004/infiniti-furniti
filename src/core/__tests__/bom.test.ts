@@ -8,7 +8,7 @@ describe("BOM, peso y precio", () => {
     makeState({
       archetype: "custom_bench",
       dimensions: { widthCm: 100, depthCm: 40, heightLeftCm: 100, heightRightCm: 100 },
-      interior: { shelvesCount: 0, drawersCount: 0, drawerGapMm: 4 },
+      interior: { shelvesCount: 0, verticalDivisionsPerShelf: 0, drawersCount: 0, drawerGapMm: 4 },
     });
 
   it("calcula costos y peso con casos conocidos", () => {

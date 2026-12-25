@@ -342,7 +342,7 @@ describe("BFF", () => {
   it("no llama a Odoo si la configuración es inválida", async () => {
     const odoo = fakeOdoo();
     const app = buildApp({ config, odoo });
-    const badState = makeState({ interior: { shelvesCount: 2, drawersCount: 2, drawerGapMm: 1 } });
+    const badState = makeState({ interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 1 } });
     const res = await app.request("/api/v1/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
@@ -389,7 +389,7 @@ describe("BFF", () => {
     const benchState = makeState({
       archetype: "custom_bench",
       dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
-      interior: { shelvesCount: 1, drawersCount: 0, drawerGapMm: 4 },
+      interior: { shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 0, drawerGapMm: 4 },
     });
     const res = await app.request("/api/v1/cart", {
       method: "POST",
@@ -418,7 +418,7 @@ describe("BFF", () => {
     const state = makeState({
       archetype: "recibidor",
       dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
-      interior: { shelvesCount: 1, drawersCount: 0, drawerGapMm: 4 },
+      interior: { shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 0, drawerGapMm: 4 },
     });
     const res = await app.request("/api/v1/cart", {
       method: "POST",

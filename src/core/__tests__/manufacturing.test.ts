@@ -134,6 +134,52 @@ describe("snapshot de fabricación", () => {
     ]);
   });
 
+  it("incluye las divisiones verticales por repisa en piezas y componentes del snapshot", () => {
+    const withoutDivisions = buildManufacturingSnapshot(
+      makeState({
+        interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 0, drawerGapMm: 4 },
+      }),
+      testCatalog
+    );
+    const withDivisions = buildManufacturingSnapshot(
+      makeState({
+        interior: { shelvesCount: 2, verticalDivisionsPerShelf: 2, drawersCount: 0, drawerGapMm: 4 },
+      }),
+      testCatalog
+    );
+    expect(withDivisions.interior.verticalDivisionsPerShelf).toBe(2);
+    expect(withDivisions.pieces.length).toBe(withoutDivisions.pieces.length + 4);
+    const dividerPieces = withDivisions.pieces.filter((piece) =>
+      piece.label.startsWith("División vertical")
+    );
+    expect(dividerPieces.map((piece) => piece.label)).toEqual([
+      "División vertical repisa 1 - 1",
+      "División vertical repisa 1 - 2",
+      "División vertical repisa 2 - 1",
+      "División vertical repisa 2 - 2",
+    ]);
+    expect(withDivisions.costs.materialCostCents).toBeGreaterThan(
+      withoutDivisions.costs.materialCostCents
+    );
+    expect(withDivisions.costs.edgeBandingCostCents).toBeGreaterThan(
+      withoutDivisions.costs.edgeBandingCostCents
+    );
+    const materialWithout = withoutDivisions.components.find(
+      (component) => component.kind === "material" && component.code === "mel-white-18"
+    );
+    const materialWith = withDivisions.components.find(
+      (component) => component.kind === "material" && component.code === "mel-white-18"
+    );
+    expect(materialWith!.code).toBe(materialWithout!.code);
+    const edgeWithout = withoutDivisions.components.find(
+      (component) => component.kind === "edgeBand" && component.code === "pvc-white-22"
+    );
+    const edgeWith = withDivisions.components.find(
+      (component) => component.kind === "edgeBand" && component.code === "pvc-white-22"
+    );
+    expect(edgeWith!.quantity).toBeGreaterThan(edgeWithout!.quantity);
+  });
+
   it("normaliza las claves y omite propiedades indefinidas al canonicalizar", () => {
     const value = { b: 1, a: { d: undefined, c: [2, { z: true, y: "ok" }] } };
     expect(canonicalJson(value)).toBe('{"a":{"c":[2,{"y":"ok","z":true}]},"b":1}');

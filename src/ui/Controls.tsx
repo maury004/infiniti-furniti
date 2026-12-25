@@ -179,6 +179,7 @@ function Stepper({
   min,
   max,
   onChange,
+  disabled,
 }: {
   label: string;
   hint?: string;
@@ -186,9 +187,10 @@ function Stepper({
   min: number;
   max: number;
   onChange: (value: number) => void;
+  disabled?: boolean;
 }) {
   return (
-    <div className="stepper-field">
+    <div className={`stepper-field${disabled ? " stepper-field--disabled" : ""}`}>
       <div className="stepper-field__text">
         <span className="stepper-field__label">{label}</span>
         {hint && <span className="field-hint">{hint}</span>}
@@ -198,7 +200,7 @@ function Stepper({
           type="button"
           className="stepper__btn"
           onClick={() => onChange(clamp(value - 1, min, max))}
-          disabled={value <= min}
+          disabled={disabled || value <= min}
           aria-label={`Quitar ${label.toLowerCase()}`}
         >
           −
@@ -210,7 +212,7 @@ function Stepper({
           type="button"
           className="stepper__btn"
           onClick={() => onChange(clamp(value + 1, min, max))}
-          disabled={value >= max}
+          disabled={disabled || value >= max}
           aria-label={`Añadir ${label.toLowerCase()}`}
         >
           +
@@ -564,6 +566,24 @@ function InteriorSection({
         }
       />
       <Stepper
+        label="Divisiones verticales por repisa"
+        hint={
+          interior.shelvesCount === 0
+            ? "Añade al menos una repisa para crear divisiones"
+            : `${interior.shelvesCount} repisa(s) × ${interior.verticalDivisionsPerShelf} división(es)`
+        }
+        value={interior.verticalDivisionsPerShelf}
+        min={limits.minVerticalDivisionsPerShelf}
+        max={limits.maxVerticalDivisionsPerShelf}
+        disabled={interior.shelvesCount === 0}
+        onChange={(value) =>
+          onChange((draft) => ({
+            ...draft,
+            interior: { ...draft.interior, verticalDivisionsPerShelf: value },
+          }))
+        }
+      />
+      <Stepper
         label="Cajones"
         hint={
           hardware
@@ -637,9 +657,11 @@ function InteriorSection({
         />
       </div>
       <p className="note">
-        Cada cajón consume un kit de herraje y la holgura se descuenta del ancho del frente. La
-        validación bloquea holguras fuera de {formatNumber(limits.minDrawerGapMm)}–
-        {formatNumber(limits.maxDrawerGapMm)} mm o cajones que no caben bajo la cubierta.
+        Cada cajón consume un kit de herraje y la holgura se descuenta del ancho del frente. Las
+        divisiones verticales crean tableros verticales sobre cada repisa y se incluyen en el
+        despiece y en los componentes. La validación bloquea holguras fuera de{" "}
+        {formatNumber(limits.minDrawerGapMm)}–{formatNumber(limits.maxDrawerGapMm)} mm o cajones
+        que no caben bajo la cubierta.
       </p>
     </div>
   );
@@ -916,7 +938,8 @@ function ReviewSection({
         <div>
           <dt>Interior</dt>
           <dd>
-            {interior.shelvesCount} repisas · {interior.drawersCount} cajones
+            {interior.shelvesCount} repisas · {interior.verticalDivisionsPerShelf} div. verticales/repisa ·{" "}
+            {interior.drawersCount} cajones
           </dd>
         </div>
         <div>

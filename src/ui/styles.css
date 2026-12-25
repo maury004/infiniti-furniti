@@ -821,6 +821,10 @@ input {
   min-width: 0;
 }
 
+.stepper-field--disabled {
+  opacity: 0.55;
+}
+
 .stepper-field__label {
   font-size: 13px;
   font-weight: 600;

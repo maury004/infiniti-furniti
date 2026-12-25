@@ -39,7 +39,7 @@ export const WIZARD_STEPS: readonly WizardStepDefinition[] = [
   { id: "arquetipo", title: "Arquetipo", hint: "Tipo de mueble a medida." },
   { id: "dimensiones", title: "Dimensiones", hint: "Ancho, fondo y alturas." },
   { id: "maletero", title: "Maletero", hint: "Compartimento superior." },
-  { id: "interior", title: "Interior", hint: "Repisas, cajones y holguras." },
+  { id: "interior", title: "Interior", hint: "Repisas, divisiones verticales, cajones y holguras." },
   { id: "materiales", title: "Materiales", hint: "Tableros y herrajes." },
   { id: "resumen", title: "Resumen", hint: "Vista y comprobaciones." },
 ];
@@ -123,6 +123,13 @@ export function clampStateToArchetype(
   const shelvesCount = Math.round(
     clampNumber(state.interior.shelvesCount, limits.minShelves, limits.maxShelves)
   );
+  const verticalDivisionsPerShelf = Math.round(
+    clampNumber(
+      state.interior.verticalDivisionsPerShelf,
+      limits.minVerticalDivisionsPerShelf,
+      limits.maxVerticalDivisionsPerShelf
+    )
+  );
   const drawersCount = Math.round(
     clampNumber(state.interior.drawersCount, limits.minDrawers, limits.maxDrawers)
   );
@@ -156,7 +163,13 @@ export function clampStateToArchetype(
     ...state,
     dimensions: { ...state.dimensions, widthCm, depthCm, heightLeftCm, heightRightCm },
     topCompartment: { ...state.topCompartment, heightCm: topHeightCm },
-    interior: { ...state.interior, shelvesCount, drawersCount, drawerGapMm },
+    interior: {
+      ...state.interior,
+      shelvesCount,
+      verticalDivisionsPerShelf,
+      drawersCount,
+      drawerGapMm,
+    },
     materials: { ...state.materials, primaryId, secondaryId, hardwareId },
   };
 }

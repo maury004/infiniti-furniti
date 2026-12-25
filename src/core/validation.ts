@@ -26,6 +26,8 @@ const FALLBACK_LIMITS: ArchetypeLimits = {
   maxTopCompartmentHeightCm: 80,
   minShelves: 0,
   maxShelves: 12,
+  minVerticalDivisionsPerShelf: 0,
+  maxVerticalDivisionsPerShelf: 6,
   minDrawers: 0,
   maxDrawers: 8,
   minDrawerGapMm: 3,
@@ -159,6 +161,13 @@ export function validateConfig(state: ConfiguratorState, catalog: Catalog): Vali
     "El número de repisas"
   );
   inRange(
+    state.interior.verticalDivisionsPerShelf,
+    limits.minVerticalDivisionsPerShelf,
+    limits.maxVerticalDivisionsPerShelf,
+    "interior.verticalDivisionsPerShelf",
+    "El número de divisiones verticales por repisa"
+  );
+  inRange(
     state.interior.drawersCount,
     limits.minDrawers,
     limits.maxDrawers,
@@ -271,6 +280,18 @@ export function validateConfig(state: ConfiguratorState, catalog: Catalog): Vali
         "interior.shelvesCount",
         "warning"
       );
+    }
+    const divisions = state.interior.verticalDivisionsPerShelf;
+    if (divisions > 0) {
+      const compartmentWidth = (bounds.innerWidthMm - divisions * primaryThickness) / (divisions + 1);
+      if (compartmentWidth < 80) {
+        add(
+          "VERTICAL_DIVISIONS_TOO_TIGHT",
+          "Las divisiones verticales dejan compartimentos demasiado estrechos.",
+          "interior.verticalDivisionsPerShelf",
+          "warning"
+        );
+      }
     }
   }
 

@@ -70,7 +70,8 @@ export const ArchetypeDefaultsSchema = z.object({
   topCompartmentEnabled: z.boolean().default(false),
   topCompartmentHeightCm: z.number().positive(),
   shelvesCount: z.number().int().nonnegative(),
-  drawersCount: z.number().int().nonnegative(),
+  verticalDivisionsPerShelf: z.number().int().nonnegative().default(1),
+  drawersCount: z.number().int().nonnegative().default(0),
   drawerGapMm: z.number().nonnegative(),
 });
 export type ArchetypeDefaults = z.infer<typeof ArchetypeDefaultsSchema>;
@@ -86,6 +87,8 @@ export const ArchetypeLimitsSchema = z.object({
   maxTopCompartmentHeightCm: z.number().positive(),
   minShelves: z.number().int().nonnegative(),
   maxShelves: z.number().int().nonnegative(),
+  minVerticalDivisionsPerShelf: z.number().int().nonnegative().default(0),
+  maxVerticalDivisionsPerShelf: z.number().int().nonnegative().default(6),
   minDrawers: z.number().int().nonnegative(),
   maxDrawers: z.number().int().nonnegative(),
   minDrawerGapMm: z.number().nonnegative(),
@@ -128,6 +131,11 @@ export const ArchetypeSpecSchema = z
         limits.maxTopCompartmentHeightCm,
       ],
       ["shelves", limits.minShelves, limits.maxShelves],
+      [
+        "verticalDivisionsPerShelf",
+        limits.minVerticalDivisionsPerShelf,
+        limits.maxVerticalDivisionsPerShelf,
+      ],
       ["drawers", limits.minDrawers, limits.maxDrawers],
       ["drawerGap", limits.minDrawerGapMm, limits.maxDrawerGapMm],
     ];
@@ -152,6 +160,12 @@ export const ArchetypeSpecSchema = z
         limits.maxTopCompartmentHeightCm,
       ],
       ["shelvesCount", defaults.shelvesCount, limits.minShelves, limits.maxShelves],
+      [
+        "verticalDivisionsPerShelf",
+        defaults.verticalDivisionsPerShelf,
+        limits.minVerticalDivisionsPerShelf,
+        limits.maxVerticalDivisionsPerShelf,
+      ],
       ["drawersCount", defaults.drawersCount, limits.minDrawers, limits.maxDrawers],
       ["drawerGapMm", defaults.drawerGapMm, limits.minDrawerGapMm, limits.maxDrawerGapMm],
     ];
@@ -270,6 +284,7 @@ export const ConfiguratorStateSchema = z.object({
   }),
   interior: z.object({
     shelvesCount: z.number().int().min(0).max(24),
+    verticalDivisionsPerShelf: z.number().int().min(0).max(8).default(1),
     drawersCount: z.number().int().min(0).max(16),
     drawerGapMm: z.number().min(0).max(50),
   }),

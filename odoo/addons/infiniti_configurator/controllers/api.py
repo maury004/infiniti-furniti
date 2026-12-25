@@ -406,6 +406,9 @@ class InfinitiConfiguratorController(http.Controller):
                     "topCompartmentEnabled": bool(archetype.default_top_compartment_enabled),
                     "topCompartmentHeightCm": archetype.default_top_compartment_height_cm,
                     "shelvesCount": int(archetype.default_shelves_count),
+                    "verticalDivisionsPerShelf": int(
+                        archetype.default_vertical_divisions_per_shelf
+                    ),
                     "drawersCount": int(archetype.default_drawers_count),
                     "drawerGapMm": archetype.default_drawer_gap_mm,
                 },
@@ -420,6 +423,12 @@ class InfinitiConfiguratorController(http.Controller):
                     "maxTopCompartmentHeightCm": archetype.max_top_compartment_height_cm,
                     "minShelves": int(archetype.min_shelves),
                     "maxShelves": int(archetype.max_shelves),
+                    "minVerticalDivisionsPerShelf": int(
+                        archetype.min_vertical_divisions_per_shelf
+                    ),
+                    "maxVerticalDivisionsPerShelf": int(
+                        archetype.max_vertical_divisions_per_shelf
+                    ),
                     "minDrawers": int(archetype.min_drawers),
                     "maxDrawers": int(archetype.max_drawers),
                     "minDrawerGapMm": archetype.min_drawer_gap_mm,
