@@ -24,6 +24,7 @@ Aplicación web de parametrización 3D de muebles a medida (inspirada en Plykit)
 - [`docs/09-decisiones-fabricacion-odoo.md`](./docs/09-decisiones-fabricacion-odoo.md) — decisiones D-01 a D-13 (ADR-002) aplicadas en la fabricación bajo demanda (variantes, BOM, inventario, PDF histórico, centros, empleados y estados).
 - [`docs/10-estimacion-costos-fabricacion.md`](./docs/10-estimacion-costos-fabricacion.md) — flujo implementado de estimación de costos desde el arquetipo base con fee de fabricación, tarifas/hora, ejemplos y verificación (FIX-020).
 - [`docs/11-contenido-sitio-web-odoo.md`](./docs/11-contenido-sitio-web-odoo.md) — contenido publicado del sitio web Odoo (fábrica de muebles, insumos y accesorios tipo Kywi/IKEA), enlaces a configuradores y capturas (FIX-021).
+- [`docs/12-github-actions-despliegue.md`](./docs/12-github-actions-despliegue.md) — CI/CD con GitHub Actions, entorno `production` con aprobación manual, despliegue por SSH con clave restringida a `/opt/infiniti-furniti` y rollback controlado.
 - [`docs/guias/instructivo-parametrizacion.md`](./docs/guias/instructivo-parametrizacion.md) — instructivo paso a paso con 16 capturas reales de la parametrización, carrito y móvil (sin despiece visible al cliente).
 - [`docs/guias/guia-administracion-catalogo-odoo.md`](./docs/guias/guia-administracion-catalogo-odoo.md) — guía de administración del catálogo en Odoo (arquetipos, tipos de material, colores, materiales, tableros y cantos) con capturas reales del menú **Configurador**.
 - [`docs/guias/guia-fabricacion-odoo.md`](./docs/guias/guia-fabricacion-odoo.md) — guía de fabricación bajo demanda (productos de inventario, centros, BOM, despiece PDF, pedido → MO, empleados, estados, consumos y entrega) con capturas reales.
@@ -38,7 +39,8 @@ src/integration/   Cliente HTTP tipado del BFF
 server/            BFF Hono: /api/health, /api/v1/theme, /api/v1/catalog, /api/v1/cart + snapshot de fabricación + cliente del addon + tests
 odoo/addons/infiniti_configurator/  Addon Odoo: catálogo, configuraciones, API interna con token, vistas, contenido web y seed
 odoo/addons/infiniti_manufacturing/ Addon Odoo: inventario, variantes/BOM, despiece PDF, centros, workorders, empleados, estados y retazos
-scripts/           Generadores reproducibles de capturas de las guías (instructivo, catálogo y fabricación)
+scripts/           Generadores reproducibles de capturas de las guías (instructivo, catálogo y fabricación) y deploy-vps.sh
+.github/workflows/ CI (PR) y Deploy production con aprobación manual del entorno production
 docker/            Configuración de Nginx (SPA + /api + Odoo)
 Dockerfile.web, Dockerfile.server, docker-compose.yml, .env.example
 ```

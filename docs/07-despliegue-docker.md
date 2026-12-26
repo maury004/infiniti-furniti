@@ -228,6 +228,10 @@ TLS, HSTS y rate limiting deben configurarse en el proxy de borde. `docker/nginx
 
 Backups recomendados: `pg_dump` de PostgreSQL y copia del volumen `odoo-data` (`/var/lib/odoo`), además de instantáneas del VPS.
 
+### 2.2.2. Despliegue automatizado con GitHub Actions y aprobación manual
+
+El repositorio incluye `.github/workflows/ci.yml` (PR), `.github/workflows/deploy.yml` (push a `main`/manual) y `scripts/deploy-vps.sh`. El job `deploy` usa el entorno `production` con revisor obligatorio y rama permitida `main`, por lo que todo despliegue queda pendiente hasta **Review deployments → Approve**. Tras la aprobación se conecta por SSH con una clave de despliegue restringida por forced command al script del VPS, despliega el SHA exacto aprobado, actualiza addons Odoo solo si cambiaron y valida health checks. Guía completa, secretos y rotación: [`12-github-actions-despliegue.md`](./12-github-actions-despliegue.md).
+
 ### 2.3. Variables de entorno
 
 | Variable | Servicio | Descripción |
