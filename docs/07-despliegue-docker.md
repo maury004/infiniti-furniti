@@ -185,7 +185,48 @@ Opción B — integrar `docker/nginx.conf` en tu proxy Nginx/Traefik existente:
 - `/infiniti/` → **403** (el addon solo debe ser accesible desde el BFF por la red interna)
 - `/websocket` y `/` → Odoo
 
-TLS, HSTS y rate limiting deben configurarse en el proxy de borde.
+TLS, HSTS y rate limiting deben configurarse en el proxy de borde. `docker/nginx.conf` conserva la cabecera entrante `X-Forwarded-Proto` cuando hay un proxy TLS delante (Caddy, Nginx o Cloudflare), para que Odoo genere URLs `https://` correctas con `--proxy-mode`.
+
+### 2.2.1. VPS con TLS y Caddy (Hostinger u otro proveedor)
+
+1. Instala Docker y Caddy en Ubuntu 22.04/24.04:
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   sudo usermod -aG docker "$USER" && newgrp docker
+   sudo apt update && sudo apt install -y git caddy
+   ```
+2. Clona el repositorio y crea `.env` con secretos propios. En producción publica el proxy del compose solo en loopback para que el único acceso público sea Caddy:
+   ```bash
+   git clone https://github.com/maury004/infiniti-furniti.git
+   cd infiniti-furniti
+   cat > .env <<EOF
+   HTTP_PORT=127.0.0.1:8080
+   ODOO_IMAGE=odoo:19.0
+   ODOO_DB=odoo
+   POSTGRES_DB=odoo
+   POSTGRES_USER=odoo
+   POSTGRES_PASSWORD=$(openssl rand -hex 24)
+   INFINITI_API_TOKEN=$(openssl rand -hex 32)
+   ALLOWED_ORIGINS=https://tudominio.com
+   EOF
+   chmod 600 .env
+   ```
+3. Levanta el stack: `docker compose up -d --build`. La primera vez instala `website_sale,infiniti_configurator,infiniti_manufacturing` y tarda unos minutos.
+4. Configura DNS (`A` de `@` y `www` al IP del VPS), abre puertos `22/80/443` en el firewall y publica Caddy con TLS automático:
+   ```caddyfile
+   www.tudominio.com {
+       redir https://tudominio.com{uri} permanent
+   }
+   tudominio.com {
+       encode zstd gzip
+       reverse_proxy 127.0.0.1:8080
+   }
+   ```
+   `sudo systemctl enable --now caddy && sudo systemctl reload caddy`.
+5. Verifica `curl https://tudominio.com/api/health`, abre `https://tudominio.com/configurador/` y cambia de inmediato la contraseña inicial de Odoo (`admin`/`admin` en el entorno de integración).
+6. Para actualizar: `git pull`, `docker compose stop odoo`, `docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator,infiniti_manufacturing --stop-after-init`, `docker compose up -d --build server web odoo`.
+
+Backups recomendados: `pg_dump` de PostgreSQL y copia del volumen `odoo-data` (`/var/lib/odoo`), además de instantáneas del VPS.
 
 ### 2.3. Variables de entorno
 
