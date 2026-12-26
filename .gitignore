@@ -9,3 +9,5 @@ coverage/
 .DS_Store
 __pycache__/
 *.py[cod]
+.odoo-admin-password
+docker-compose.override.yml
