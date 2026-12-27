@@ -5,6 +5,7 @@ import {
   getFieldIssues,
   getMenuValue,
   listBoardSizes,
+  listDrawerTypes,
   listMaterialColors,
   listMaterialTypes,
   listMaterialsForArchetype,
@@ -538,18 +539,27 @@ export function FieldRenderer({
       field.optionsSource === "allowedMaterials"
         ? listMaterialsForArchetype(catalog, archetype)
         : [];
-    const options =
-      allowedMaterials.length > 0
-        ? allowedMaterials.map((material) => ({
-            value: material.id,
-            label: `${material.label} · ${materialTypeLabel(catalog, material)} · ${
-              materialColorLabel(catalog, material) ?? material.colorHex.toUpperCase()
-            }`,
+    const drawerTypeOptions =
+      field.optionsSource === "drawerTypes"
+        ? listDrawerTypes(catalog).map((drawerType) => ({
+            value: drawerType.id,
+            label: drawerType.label,
           }))
-        : (field.options ?? []).map((option) => ({
-            value: option.value,
-            label: option.label,
-          }));
+        : [];
+    const options =
+      drawerTypeOptions.length > 0
+        ? drawerTypeOptions
+        : allowedMaterials.length > 0
+          ? allowedMaterials.map((material) => ({
+              value: material.id,
+              label: `${material.label} · ${materialTypeLabel(catalog, material)} · ${
+                materialColorLabel(catalog, material) ?? material.colorHex.toUpperCase()
+              }`,
+            }))
+          : (field.options ?? []).map((option) => ({
+              value: option.value,
+              label: option.label,
+            }));
     const selected = String(currentValue ?? options[0]?.value ?? "");
     control = (
       <FieldFrame disabled={disabled} hasError={hasError}>

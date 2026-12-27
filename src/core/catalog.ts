@@ -3,6 +3,7 @@ import {
   type ArchetypeSpec,
   type Catalog,
   type ConfiguratorState,
+  type DrawerTypeSpec,
   type HardwareSpec,
   type BayConfig,
   type LayoutInteriorConfig,
@@ -142,6 +143,14 @@ export function requireMaterial(catalog: Catalog, id: string): MaterialSpec {
 
 export function findHardware(catalog: Catalog, id: string): HardwareSpec | undefined {
   return catalog.hardware.find((h) => h.id === id);
+}
+
+export function listDrawerTypes(
+  catalog: Catalog,
+  options: { includeInactive?: boolean } = {}
+): DrawerTypeSpec[] {
+  const source = catalog.drawerTypes ?? [];
+  return options.includeInactive ? source : source.filter((item) => item.active !== false);
 }
 
 export function listArchetypes(

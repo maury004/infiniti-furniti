@@ -7,6 +7,7 @@ import {
   isMaterialAllowedForArchetype,
   listArchetypes,
   listBoardSizes,
+  listDrawerTypes,
   listMaterialColors,
   listMaterialsForArchetype,
   materialColorLabel,
@@ -348,6 +349,37 @@ describe("catálogo y estado por defecto", () => {
     expect(isMaterialAllowedForArchetype(testCatalog.materials[0]!, restrictedByColor)).toBe(false);
     expect(isMaterialAllowedForArchetype(testCatalog.materials[1]!, restrictedByColor)).toBe(true);
     expect(isMaterialAllowedForArchetype(testCatalog.materials[0]!, sloped)).toBe(true);
+  });
+
+  it("lista tipos de cajón activos y permite incluir los inactivos", () => {
+    const catalog: Catalog = {
+      ...testCatalog,
+      drawerTypes: [
+        {
+          id: "standard",
+          code: "standard",
+          label: "Cajón estándar",
+          slideQty: 1,
+          handleQty: 1,
+          assemblyDurationMinutes: 0,
+          active: true,
+        },
+        {
+          id: "legacy",
+          code: "legacy",
+          label: "Cajón antiguo",
+          slideQty: 1,
+          handleQty: 1,
+          assemblyDurationMinutes: 0,
+          active: false,
+        },
+      ],
+    };
+    expect(listDrawerTypes(catalog).map((item) => item.id)).toEqual(["standard"]);
+    expect(listDrawerTypes(catalog, { includeInactive: true }).map((item) => item.id)).toEqual([
+      "standard",
+      "legacy",
+    ]);
   });
 
   it("respeta arquetipos inactivos al listar y buscar", () => {

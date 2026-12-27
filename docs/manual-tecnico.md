@@ -1,4 +1,4 @@
-# Manual técnico — Infiniti Furniti Configurador
+﻿# Manual técnico — Infiniti Furniti Configurador
 
 
 > **Actualización vigente — 2026-12-27 (infiniti_configurator 1.21.1 / infiniti_manufacturing 1.6.2):**
@@ -7,7 +7,7 @@
 > - **Luces LED:** opción `params.interior.lightEnabled` (“Luces LED”) en Organizador, Closet, Velador, Cómoda y Peinadora; se contabiliza como insumo adicional al mismo nivel que los herrajes con el herraje de catálogo `led-light-kit` (producto de inventario `INF-ACC-LED-LIGHT-KIT`), precio, peso y costo en BOM/snapshot/PDF.
 > - **Sitio web y tienda Odoo:** la home y `/muebles-a-medida` muestran una cuadrícula de **tipos de mueble visibles** (`active` + `customer_visible`), no de arquetipos. Cada tipo visible se publica como producto de tienda `INF-TYPE-<CODE>` en la categoría **Muebles a medida**, con enlace al configurador `/configurador/?tipo=<code>` cuando tiene arquetipos visibles. Los antiguos productos `INF-ARCH-*` quedan despublicados.
 > - **Documentos/impresión:** plantilla de impresión administrable en **Configurador → Plantillas de impresión** (`infiniti.print.template`) con Document Layout **Bold** por defecto, vista previa HTML embebida y reporte de despiece con piezas agrupadas y columna Cantidad; en Docker local `report.url=http://odoo:8069` permite a wkhtmltopdf cargar los estilos del PDF.
-> - **Pruebas y versiones:** `npm run typecheck`, `npm run build`, `npm run server:build` y `npm test` (**154/154** en 15 archivos) en verde; Odoo actualizado a `1.21.1` / `1.6.2` con migraciones `19.0.1.21.0`, `19.0.1.21.1` y `19.0.1.6.2`.
+> - **Pruebas y versiones:** `npm run typecheck`, `npm run build`, `npm run server:build` y `npm test` (**155/155** en 15 archivos) en verde; Odoo actualizado a `1.21.1` / `1.6.2` con migraciones `19.0.1.21.0`, `19.0.1.21.1` y `19.0.1.6.2`.
 
 - **Versión del documento:** 1.0 (2026-12-24)
 - **Aplicación:** configurador paramétrico 3D de muebles a medida + carrito e integración de fabricación con Odoo 19 Community (el despiece es interno del fabricante; no visible al cliente).
@@ -355,7 +355,7 @@ Requieren Edge/Chrome/Chromium del sistema (`PLAYWRIGHT_CHROMIUM_EXECUTABLE` opc
 ### 9.1 Automatizadas
 
 - `npm run typecheck`: TypeScript estricto en cliente, core, BFF y scripts.
-- `npm test`: **154/154** pruebas en 15 archivos (core + BFF; incluye menú dinámico, layout de los 8 tipos nuevos, accesorios, validaciones, BOM/snapshot deterministas, pricing `used_area`/`sheet_usage`/`net_area` y selección Tipo → Modelo).
+- `npm test`: **155/155** pruebas en 15 archivos (core + BFF; incluye menú dinámico, layout de los 8 tipos nuevos, accesorios, validaciones, BOM/snapshot deterministas, pricing `used_area`/`sheet_usage`/`net_area` y selección Tipo → Modelo).
 - `npm run build`: compilación de la SPA (Vite).
 - `npm run server:build`: bundle ESM autocontenido del BFF.
 - Validación en vivo contra Odoo 19 real mediante RPC/HTTP y E2E de capturas de fabricación.
