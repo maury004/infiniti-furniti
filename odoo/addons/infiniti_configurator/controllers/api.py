@@ -42,7 +42,7 @@ _DEFAULT_THEME_FONTS = {
     "monospace": 'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
 }
 _NAMED_COLORS = {"white": "#FFFFFF", "black": "#000000"}
-_FONT_STACK_RE = re.compile(r"^[A-Za-z0-9\s,\"_.\-]{1,260}$")
+_FONT_STACK_RE = re.compile(r"^[A-Za-z0-9\s,\"_.'\-]{1,260}$")
 _ARCHETYPE_IMAGE_DATA_RE = re.compile(r"^data:(image/(?:png|jpeg|webp));base64,(.+)$", re.S)
 _MAX_ARCHETYPE_IMAGE_BYTES = 1_000_000
 

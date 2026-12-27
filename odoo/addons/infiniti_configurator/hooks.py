@@ -1,6 +1,7 @@
 import os
 import socket
 
+from .brand_theme import ensure_infiniti_theme
 from .website_content import ensure_website_content
 from .furniture_type_seed import ensure_furniture_types
 
@@ -1365,3 +1366,4 @@ def post_init_hook(env):
     ensure_archetype_back_panel_defaults(env)
     ensure_print_templates(env)
     ensure_website_content(env)
+    ensure_infiniti_theme(env)

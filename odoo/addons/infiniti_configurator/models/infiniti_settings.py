@@ -1,6 +1,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
+from ..brand_theme import ensure_infiniti_theme
+
 
 class InfinitiSettings(models.Model):
     _name = "infiniti.settings"
@@ -157,6 +159,23 @@ class InfinitiSettings(models.Model):
         if any(key in vals for key in ("labor_monthly_salary", "labor_monthly_hours")):
             self._sync_labor_rates()
         return res
+
+    def action_apply_infiniti_theme(self):
+        self.ensure_one()
+        ensure_infiniti_theme(self.env)
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": "Tema Infiniti Furniti",
+                "message": (
+                    "Paleta, tipografías (Manrope/Inter), logo y estilos de marca aplicados "
+                    "al Website activo."
+                ),
+                "type": "success",
+                "sticky": False,
+            },
+        }
 
     @api.model
     def get_settings(self):

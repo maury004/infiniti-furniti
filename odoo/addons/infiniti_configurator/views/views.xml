@@ -280,6 +280,18 @@
                             <field name="min_remnant_height_mm"/>
                         </group>
                     </group>
+                    <group string="Tema y marca">
+                        <group>
+                            <button name="action_apply_infiniti_theme" type="object"
+                                    string="Aplicar tema Infiniti Furniti" class="btn-primary"/>
+                        </group>
+                        <group>
+                            <p class="text-muted">
+                                Aplica la paleta de DESIGN.md, tipografías Manrope/Inter, logo y estilos
+                                de marca al Website activo (también actualiza el tema del configurador).
+                            </p>
+                        </group>
+                    </group>
                 </sheet>
             </form>
         </field>
