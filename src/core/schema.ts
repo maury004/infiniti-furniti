@@ -1,4 +1,15 @@
 import { z } from "zod";
+import {
+  FURNITURE_TYPE_BLUEPRINT,
+  FURNITURE_TYPE_CODES,
+  IMPLEMENTED_FURNITURE_TYPE_CODES,
+  isImplementedFurnitureType,
+  type FurnitureTypeCode,
+  type ImplementedFurnitureTypeCode,
+} from "./furnitureTypes/codes";
+import { FurnitureTypeCatalogSpecSchema } from "./furnitureTypes/schemas";
+
+export type { FurnitureTypeCode, ImplementedFurnitureTypeCode };
 
 /** Arquetipos integrados de respaldo cuando el catálogo antiguo no los define. */
 export const ARCHETYPE_IDS = ["under_stairs_cabinet", "custom_bench"] as const;
@@ -27,7 +38,7 @@ export const EdgeBandSpecSchema = z.object({
   label: z.string().min(1),
   colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   thicknessMm: z.number().positive(),
-  pricePerMeterCents: z.number().int().nonnegative(),
+  pricePerMeterCents: z.number().int().nonnegative().default(0),
 });
 export type EdgeBandSpec = z.infer<typeof EdgeBandSpecSchema>;
 
@@ -59,7 +70,17 @@ export const MaterialColorSpecSchema = z.object({
 });
 export type MaterialColorSpec = z.infer<typeof MaterialColorSpecSchema>;
 
-export const ArchetypeGeometrySchema = z.enum(["sloped_cabinet", "flat_bench"]);
+export const FurnitureTypeCodeSchema = z.enum(FURNITURE_TYPE_CODES);
+export const ImplementedFurnitureTypeCodeSchema = z.enum(IMPLEMENTED_FURNITURE_TYPE_CODES);
+
+export const ArchetypeGeometrySchema = z.enum([
+  "sloped_cabinet",
+  "flat_bench",
+  "box_layout",
+  "modular_closet",
+  "desk",
+  "corner_cabinet",
+]);
 export type ArchetypeGeometry = z.infer<typeof ArchetypeGeometrySchema>;
 
 export const BackPanelThicknessModeSchema = z.enum(["same", "custom"]);
@@ -132,13 +153,24 @@ export const ArchetypeLimitsSchema = z.object({
 });
 export type ArchetypeLimits = z.infer<typeof ArchetypeLimitsSchema>;
 
-export const ArchetypeSpecSchema = z
+function inferArchetypeTypeCode(input: unknown): unknown {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const candidate = input as Record<string, unknown>;
+  if (typeof candidate.typeCode === "string" && candidate.typeCode.length > 0) return candidate;
+  return {
+    ...candidate,
+    typeCode: candidate.geometry === "flat_bench" ? "bench" : "under_stairs_cabinet",
+  };
+}
+
+const ArchetypeSpecBaseSchema = z
   .object({
     id: z.string().min(1),
     code: z.string().min(1),
     label: z.string().min(1),
     description: z.string().default(""),
     icon: z.string().min(1).default("▭"),
+    typeCode: FurnitureTypeCodeSchema,
     geometry: ArchetypeGeometrySchema,
     defaults: ArchetypeDefaultsSchema,
     limits: ArchetypeLimitsSchema,
@@ -149,6 +181,8 @@ export const ArchetypeSpecSchema = z
     defaultBackPanelMaterialId: z.string().min(1).optional(),
     defaultHardwareId: z.string().min(1).optional(),
     backPanelRequired: z.boolean().default(false),
+    defaultDrawerTypeId: z.string().min(1).optional(),
+    referencePriceCents: z.number().int().nonnegative().optional(),
     fabricationFeeFixedCents: z.number().int().nonnegative().optional(),
     referenceImageDataUrl: z
       .string()
@@ -216,6 +250,20 @@ export const ArchetypeSpecSchema = z
         });
       }
     }
+    const expectedBlueprint = FURNITURE_TYPE_BLUEPRINT[archetype.typeCode];
+    const expectedGeometry =
+      expectedBlueprint === "flat_bench"
+        ? "flat_bench"
+        : expectedBlueprint === "sloped_cabinet"
+          ? "sloped_cabinet"
+          : expectedBlueprint;
+    if (expectedGeometry && archetype.geometry !== expectedGeometry) {
+      ctx.addIssue({
+        code: "custom",
+        message: "La geometría del arquetipo no corresponde a su tipo de mueble.",
+        path: ["geometry"],
+      });
+    }
     if (
       archetype.geometry === "flat_bench" &&
       Math.abs(defaults.heightLeftCm - defaults.heightRightCm) > 0.01
@@ -227,6 +275,11 @@ export const ArchetypeSpecSchema = z
       });
     }
   });
+
+export const ArchetypeSpecSchema = z.preprocess(
+  inferArchetypeTypeCode,
+  ArchetypeSpecBaseSchema
+);
 export type ArchetypeSpec = z.infer<typeof ArchetypeSpecSchema>;
 
 export const MaterialSpecSchema = z.object({
@@ -236,8 +289,8 @@ export const MaterialSpecSchema = z.object({
   type: z.string().min(1),
   typeLabel: z.string().min(1).optional(),
   thicknessMm: z.number().positive(),
-  pricePerM2Cents: z.number().int().nonnegative(),
-  densityKgM3: z.number().positive(),
+  pricePerM2Cents: z.number().int().nonnegative().default(0),
+  densityKgM3: z.number().positive().default(680),
   colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   colorId: z.string().min(1).optional(),
   colorLabel: z.string().min(1).optional(),
@@ -252,29 +305,136 @@ export const MaterialSpecSchema = z.object({
 });
 export type MaterialSpec = z.infer<typeof MaterialSpecSchema>;
 
+export const HardwareCategorySchema = z.enum([
+  "slide",
+  "hinge",
+  "handle",
+  "rod",
+  "rod_support",
+  "leg",
+  "grommet",
+  "hanger",
+  "wall_fixing",
+  "adjustable_foot",
+  "lighting",
+  "other",
+]);
+export type HardwareCategory = z.infer<typeof HardwareCategorySchema>;
+
+export const HardwareUomSchema = z.enum(["unit", "m"]);
+export type HardwareUom = z.infer<typeof HardwareUomSchema>;
+
 export const HardwareSpecSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
   colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-  unitPriceCents: z.number().int().nonnegative(),
-  weightKg: z.number().nonnegative(),
+  unitPriceCents: z.number().int().nonnegative().default(0),
+  weightKg: z.number().nonnegative().default(0),
+  category: HardwareCategorySchema.default("slide"),
+  uom: HardwareUomSchema.default("unit"),
+  inventoryProductCode: z.string().min(1).optional(),
 });
 export type HardwareSpec = z.infer<typeof HardwareSpecSchema>;
 
+export const MaterialCostModeSchema = z.enum(["used_area", "sheet_usage", "net_area"]);
+export type MaterialCostMode = z.infer<typeof MaterialCostModeSchema>;
+
+export const RoundingRuleSchema = z.enum(["cent", "0.05", "0.10", "0.90", "0.99"]);
+export type RoundingRule = z.infer<typeof RoundingRuleSchema>;
+
 export const PricingConfigSchema = z.object({
-  marginPct: z.number().min(0).max(500),
-  edgeBandingPricePerMeterCents: z.number().int().nonnegative(),
-  defaultBoardWidthMm: z.number().int().min(100),
-  defaultBoardHeightMm: z.number().int().min(100),
-  kerfMm: z.number().nonnegative(),
-  minRemnantWidthMm: z.number().int().nonnegative(),
-  minRemnantHeightMm: z.number().int().nonnegative(),
+  marginPct: z.number().min(0).max(500).default(0),
+  edgeBandingPricePerMeterCents: z.number().int().nonnegative().default(0),
+  defaultBoardWidthMm: z.number().int().min(100).default(2400),
+  defaultBoardHeightMm: z.number().int().min(100).default(3050),
+  kerfMm: z.number().nonnegative().default(4),
+  minRemnantWidthMm: z.number().int().nonnegative().default(150),
+  minRemnantHeightMm: z.number().int().nonnegative().default(150),
   assemblyDurationMinutes: z.number().positive().optional(),
   assemblyCostPerHourCents: z.number().int().nonnegative().optional(),
   finishingDurationMinutes: z.number().positive().optional(),
   finishingCostPerHourCents: z.number().int().nonnegative().optional(),
+  materialCostMode: MaterialCostModeSchema.default("used_area"),
+  offcutValuePct: z.number().min(0).max(100).default(100),
+  edgeBandTrimWastePct: z.number().min(0).max(100).default(5),
+  roundingRule: RoundingRuleSchema.default("cent"),
+  laborMonthlySalaryCents: z.number().int().nonnegative().optional(),
+  laborMonthlyHours: z.number().positive().optional(),
+  laborHourlyRateCents: z.number().int().nonnegative().optional(),
+  fabricationFeeEnabled: z.boolean().optional(),
+  fabricationFeeFixedCents: z.number().int().nonnegative().default(0),
+  pricingVersion: z.string().min(1).default("1.0.0"),
 });
 export type PricingConfig = z.infer<typeof PricingConfigSchema>;
+
+export const DrawerTypeSpecSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1),
+  label: z.string().min(1),
+  slideHardwareId: z.string().min(1).optional(),
+  slideQty: z.number().nonnegative().default(1),
+  handleHardwareId: z.string().min(1).optional(),
+  handleQty: z.number().nonnegative().default(1),
+  boxMaterialId: z.string().min(1).optional(),
+  boxThicknessMm: z.number().positive().optional(),
+  boxHeightMm: z.number().positive().optional(),
+  assemblyDurationMinutes: z.number().nonnegative().default(0),
+  maxWidthCm: z.number().positive().optional(),
+  maxLoadKg: z.number().positive().optional(),
+  active: z.boolean().default(true),
+});
+export type DrawerTypeSpec = z.infer<typeof DrawerTypeSpecSchema>;
+
+export const DoorHardwareStyleSchema = z.enum(["hinged", "sliding", "lift_up", "none"]);
+export type DoorHardwareStyle = z.infer<typeof DoorHardwareStyleSchema>;
+
+export const DoorHardwareRuleSpecSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1),
+  label: z.string().min(1),
+  style: DoorHardwareStyleSchema,
+  minHeightMm: z.number().nonnegative().default(0),
+  maxHeightMm: z.number().positive().default(100000),
+  minWidthMm: z.number().nonnegative().default(0),
+  maxWidthMm: z.number().positive().default(100000),
+  hingeHardwareId: z.string().min(1).optional(),
+  hingeQty: z.number().nonnegative().default(0),
+  handleHardwareId: z.string().min(1).optional(),
+  handleQty: z.number().nonnegative().default(0),
+  railHardwareId: z.string().min(1).optional(),
+  railQty: z.number().nonnegative().default(0),
+  rollerHardwareId: z.string().min(1).optional(),
+  rollerQty: z.number().nonnegative().default(0),
+  liftHardwareId: z.string().min(1).optional(),
+  liftQty: z.number().nonnegative().default(0),
+  assemblyDurationMinutes: z.number().nonnegative().default(0),
+  active: z.boolean().default(true),
+});
+export type DoorHardwareRuleSpec = z.infer<typeof DoorHardwareRuleSpecSchema>;
+
+export const OperationAppliesToSchema = z.enum([
+  "per_material_type",
+  "per_board",
+  "per_edge_meter",
+  "per_panel",
+  "per_drawer",
+  "per_door",
+  "per_module",
+  "per_order",
+]);
+export type OperationAppliesTo = z.infer<typeof OperationAppliesToSchema>;
+
+export const FabricationOperationSpecSchema = z.object({
+  id: z.string().min(1),
+  code: z.string().min(1),
+  label: z.string().min(1),
+  appliesTo: OperationAppliesToSchema,
+  materialType: z.string().min(1).optional(),
+  minutes: z.number().nonnegative().default(0),
+  costPerHourCents: z.number().int().nonnegative().default(0),
+  active: z.boolean().default(true),
+});
+export type FabricationOperationSpec = z.infer<typeof FabricationOperationSpecSchema>;
 
 export const OffcutSchema = z.object({
   id: z.string().min(1),
@@ -299,6 +459,10 @@ export const CatalogSchema = z.object({
   materialTypes: z.array(MaterialTypeSpecSchema).default([]),
   colors: z.array(MaterialColorSpecSchema).default([]),
   archetypes: z.array(ArchetypeSpecSchema).default([]),
+  furnitureTypes: z.array(FurnitureTypeCatalogSpecSchema).default([]),
+  drawerTypes: z.array(DrawerTypeSpecSchema).default([]),
+  doorHardwareRules: z.array(DoorHardwareRuleSpecSchema).default([]),
+  fabricationOperations: z.array(FabricationOperationSpecSchema).default([]),
   hardware: z.array(HardwareSpecSchema).min(1),
   edgeBands: z.array(EdgeBandSpecSchema).default([]),
   pricing: PricingConfigSchema,
@@ -306,48 +470,288 @@ export const CatalogSchema = z.object({
 });
 export type Catalog = z.infer<typeof CatalogSchema>;
 
-export const ConfiguratorStateSchema = z.object({
+export const MaterialsSelectionSchema = z.object({
+  primaryId: z.string().min(1),
+  secondaryId: z.string().min(1),
+  hardwareId: z.string().min(1),
+});
+export type MaterialsSelection = z.infer<typeof MaterialsSelectionSchema>;
+
+/** Ids de pasos usados por la versión anterior del asistente (migración de `stepIndex`). */
+export const LEGACY_VIEWPORT_STEP_IDS = [
+  "arquetipo",
+  "dimensiones",
+  "maletero",
+  "interior",
+  "materiales",
+  "resumen",
+] as const;
+
+function normalizeViewport(input: unknown): unknown {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const viewport = { ...(input as Record<string, unknown>) };
+  if (typeof viewport.stepId !== "string" || viewport.stepId.length === 0) {
+    const rawIndex =
+      typeof viewport.stepIndex === "number" && Number.isFinite(viewport.stepIndex)
+        ? Math.trunc(viewport.stepIndex)
+        : 0;
+    const index = Math.min(
+      Math.max(rawIndex, 0),
+      LEGACY_VIEWPORT_STEP_IDS.length - 1
+    );
+    viewport.stepId = LEGACY_VIEWPORT_STEP_IDS[index];
+  }
+  delete viewport.stepIndex;
+  return viewport;
+}
+
+const ViewportObjectSchema = z.object({
+  mode: z.enum(["wizard", "expert"]),
+  stepId: z.string().min(1),
+  showDimensions: z.boolean(),
+  showHumanScale: z.boolean(),
+  humanHeightCm: z.number().min(100).max(230),
+  openFactor: z.number().min(0).max(1),
+  openDoorsFactor: z.number().min(0).max(1).default(0),
+});
+
+export const ViewportSchema = z.preprocess(normalizeViewport, ViewportObjectSchema);
+export type ViewportConfig = z.infer<typeof ViewportSchema>;
+
+export const CabinetDimensionsSchema = z.object({
+  widthCm: z.number().positive(),
+  depthCm: z.number().positive(),
+  heightLeftCm: z.number().positive(),
+  heightRightCm: z.number().positive(),
+});
+export type CabinetDimensions = z.infer<typeof CabinetDimensionsSchema>;
+
+export const LayoutDimensionsSchema = CabinetDimensionsSchema.extend({
+  heightCm: z.number().positive().optional(),
+  runACm: z.number().positive().optional(),
+  runBCm: z.number().positive().optional(),
+  depthACm: z.number().positive().optional(),
+  depthBCm: z.number().positive().optional(),
+  angleDeg: z.number().positive().max(180).optional(),
+});
+export type LayoutDimensions = z.infer<typeof LayoutDimensionsSchema>;
+
+export const SupportTypeSchema = z.enum(["sides", "legs", "pedestal"]);
+export type SupportType = z.infer<typeof SupportTypeSchema>;
+
+export const PedestalSideSchema = z.enum(["left", "right"]);
+export type PedestalSide = z.infer<typeof PedestalSideSchema>;
+
+export const BayModuleSchema = z.enum(["shelf", "hang", "drawers", "shoe"]);
+export type BayModule = z.infer<typeof BayModuleSchema>;
+
+export const BayConfigSchema = z.object({
+  id: z.string().min(1).default("bay-1"),
+  widthCm: z.number().positive(),
+  modules: z.array(BayModuleSchema).default([]),
+});
+export type BayConfig = z.infer<typeof BayConfigSchema>;
+
+export const TopCompartmentSchema = z.object({
+  enabled: z.boolean(),
+  heightCm: z.number().positive(),
+});
+export type TopCompartmentConfig = z.infer<typeof TopCompartmentSchema>;
+
+export const InteriorConfigSchema = z.object({
+  shelvesCount: z.number().int().min(0).max(24),
+  verticalDivisionsPerShelf: z.number().int().min(0).max(8).default(1),
+  drawersCount: z.number().int().min(0).max(16),
+  drawerGapMm: z.number().min(0).max(50),
+  drawerTypeId: z.string().min(1).optional(),
+});
+export type InteriorConfig = z.infer<typeof InteriorConfigSchema>;
+
+export const CabinetParamsSchema = z.object({
+  topCompartment: TopCompartmentSchema,
+  interior: InteriorConfigSchema,
+  backPanel: BackPanelConfigSchema.default(DEFAULT_BACK_PANEL_CONFIG),
+  doors: DoorsConfigSchema.default(DEFAULT_DOORS_CONFIG),
+});
+export type CabinetParams = z.infer<typeof CabinetParamsSchema>;
+
+export const LayoutInteriorConfigSchema = InteriorConfigSchema.extend({
+  columnsCount: z.number().int().min(1).max(12).default(3),
+  rowsCount: z.number().int().min(1).max(12).default(3),
+  cubbiesCount: z.number().int().min(0).max(64).default(9),
+  drawersPerColumn: z.number().int().min(1).max(8).default(3),
+  openShelvesCount: z.number().int().min(0).max(12).default(0),
+  nicheEnabled: z.boolean().default(false),
+  nicheHeightCm: z.number().positive().default(15),
+  shoeLevels: z.number().int().min(1).max(8).default(4),
+  shoeTilted: z.boolean().default(false),
+  benchEnabled: z.boolean().default(false),
+  benchHeightCm: z.number().positive().default(45),
+  towerEnabled: z.boolean().default(false),
+  cornerModuleEnabled: z.boolean().default(true),
+  cornerPostEnabled: z.boolean().default(true),
+  mirrorEnabled: z.boolean().default(false),
+  lightEnabled: z.boolean().default(false),
+  pedestalEnabled: z.boolean().default(false),
+  pedestalSide: PedestalSideSchema.default("right"),
+  pedestalDrawers: z.number().int().min(1).max(6).default(3),
+  modestyPanelEnabled: z.boolean().default(false),
+  cableGrommetEnabled: z.boolean().default(false),
+  kneeSpaceWidthCm: z.number().positive().default(60),
+  kneeSpaceHeightCm: z.number().positive().default(65),
+  supportType: SupportTypeSchema.default("sides"),
+  legHeightCm: z.number().nonnegative().default(15),
+  plinthHeightCm: z.number().nonnegative().default(8),
+  wallMounted: z.boolean().default(false),
+  hangingRodEnabled: z.boolean().default(true),
+  slideDoorsEnabled: z.boolean().default(false),
+  hingedDoorsEnabled: z.boolean().default(false),
+});
+export type LayoutInteriorConfig = z.infer<typeof LayoutInteriorConfigSchema>;
+
+export const DoorStyleSchema = z.enum(["hinged", "sliding"]);
+export type DoorStyle = z.infer<typeof DoorStyleSchema>;
+
+export const LayoutDoorsConfigSchema = DoorsConfigSchema.extend({
+  style: DoorStyleSchema.default("hinged"),
+});
+export type LayoutDoorsConfig = z.infer<typeof LayoutDoorsConfigSchema>;
+
+export const DEFAULT_LAYOUT_DOORS_CONFIG: LayoutDoorsConfig = {
+  mode: "none",
+  opening: "left",
+  style: "hinged",
+};
+
+export const LayoutParamsSchema = z.object({
+  topCompartment: TopCompartmentSchema,
+  interior: LayoutInteriorConfigSchema,
+  backPanel: BackPanelConfigSchema.default(DEFAULT_BACK_PANEL_CONFIG),
+  doors: LayoutDoorsConfigSchema.default(DEFAULT_LAYOUT_DOORS_CONFIG),
+  bays: z.array(BayConfigSchema).default([]),
+});
+export type LayoutParams = z.infer<typeof LayoutParamsSchema>;
+
+const commonV3StateFields = {
+  schemaVersion: z.literal("3.0.0"),
+  archetype: z.string().min(1),
+  units: z.enum(["cm", "mm"]),
+  materials: MaterialsSelectionSchema,
+  viewport: ViewportSchema,
+};
+
+export const UnderStairsCabinetStateSchema = z.object({
+  ...commonV3StateFields,
+  type: z.literal("under_stairs_cabinet"),
+  dimensions: CabinetDimensionsSchema,
+  params: CabinetParamsSchema,
+});
+export type UnderStairsCabinetState = z.infer<typeof UnderStairsCabinetStateSchema>;
+
+export const BenchStateSchema = z.object({
+  ...commonV3StateFields,
+  type: z.literal("bench"),
+  dimensions: CabinetDimensionsSchema,
+  params: CabinetParamsSchema,
+});
+export type BenchState = z.infer<typeof BenchStateSchema>;
+
+function layoutStateSchema<T extends FurnitureTypeCode>(type: T) {
+  return z.object({
+    ...commonV3StateFields,
+    type: z.literal(type),
+    dimensions: LayoutDimensionsSchema,
+    params: LayoutParamsSchema,
+  });
+}
+
+export const OrganizerStateSchema = layoutStateSchema("organizer");
+export const ClosetStateSchema = layoutStateSchema("closet");
+export const NightstandStateSchema = layoutStateSchema("nightstand");
+export const CornerCabinetStateSchema = layoutStateSchema("corner_cabinet");
+export const DeskStateSchema = layoutStateSchema("desk");
+export const DresserStateSchema = layoutStateSchema("dresser");
+export const ShoeRackStateSchema = layoutStateSchema("shoe_rack");
+export const VanityStateSchema = layoutStateSchema("vanity");
+
+export const ConfiguratorStateV3Schema = z.discriminatedUnion("type", [
+  UnderStairsCabinetStateSchema,
+  BenchStateSchema,
+  OrganizerStateSchema,
+  ClosetStateSchema,
+  NightstandStateSchema,
+  CornerCabinetStateSchema,
+  DeskStateSchema,
+  DresserStateSchema,
+  ShoeRackStateSchema,
+  VanityStateSchema,
+]);
+export type ConfiguratorStateV3 = z.infer<typeof ConfiguratorStateV3Schema>;
+
+/** Esquema v2 legado, conservado para migrar estados persistidos/importados. */
+export const LegacyConfiguratorStateV2Schema = z.object({
   schemaVersion: z.literal("2.0.0"),
   archetype: z.string().min(1),
   units: z.enum(["cm", "mm"]),
-  dimensions: z.object({
-    widthCm: z.number().positive(),
-    depthCm: z.number().positive(),
-    heightLeftCm: z.number().positive(),
-    heightRightCm: z.number().positive(),
-  }),
-  topCompartment: z.object({
-    enabled: z.boolean(),
-    heightCm: z.number().positive(),
-  }),
-  interior: z.object({
-    shelvesCount: z.number().int().min(0).max(24),
-    verticalDivisionsPerShelf: z.number().int().min(0).max(8).default(1),
-    drawersCount: z.number().int().min(0).max(16),
-    drawerGapMm: z.number().min(0).max(50),
-  }),
-  materials: z.object({
-    primaryId: z.string().min(1),
-    secondaryId: z.string().min(1),
-    hardwareId: z.string().min(1),
-  }),
-  backPanel: BackPanelConfigSchema.default({
-    enabled: false,
-    materialId: "mel-white-18",
-    thicknessMode: "custom",
-    thicknessMm: 3,
-  }),
-  doors: DoorsConfigSchema.default({ mode: "none", opening: "left" }),
-  viewport: z.object({
-    mode: z.enum(["wizard", "expert"]),
-    stepIndex: z.number().int().min(0).max(10),
-    showDimensions: z.boolean(),
-    showHumanScale: z.boolean(),
-    humanHeightCm: z.number().min(100).max(230),
-    openFactor: z.number().min(0).max(1),
-    openDoorsFactor: z.number().min(0).max(1).default(0),
-  }),
+  dimensions: CabinetDimensionsSchema,
+  topCompartment: TopCompartmentSchema,
+  interior: InteriorConfigSchema,
+  materials: MaterialsSelectionSchema,
+  backPanel: BackPanelConfigSchema.default(DEFAULT_BACK_PANEL_CONFIG),
+  doors: DoorsConfigSchema.default(DEFAULT_DOORS_CONFIG),
+  viewport: ViewportSchema,
 });
+export type LegacyConfiguratorStateV2 = z.infer<typeof LegacyConfiguratorStateV2Schema>;
+
+function inferLegacyStateType(archetype: unknown): ImplementedFurnitureTypeCode {
+  return typeof archetype === "string" && archetype.toLowerCase().includes("bench")
+    ? "bench"
+    : "under_stairs_cabinet";
+}
+
+/**
+ * Migra un estado v2 al estado v3 con `type` y `params` sin pérdida de datos.
+ * Si ya es v3 lo devuelve intacto para que lo valide el esquema discriminado.
+ */
+export function migrateConfiguratorState(input: unknown): unknown {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  const candidate = input as Record<string, unknown>;
+  if (candidate.schemaVersion === "3.0.0" && typeof candidate.type === "string") {
+    return { ...candidate, viewport: normalizeViewport(candidate.viewport) };
+  }
+  const nestedParams =
+    candidate.params && typeof candidate.params === "object" && !Array.isArray(candidate.params)
+      ? (candidate.params as Record<string, unknown>)
+      : null;
+  const type =
+    typeof candidate.type === "string" && isImplementedFurnitureType(candidate.type)
+      ? candidate.type
+      : inferLegacyStateType(candidate.archetype);
+  return {
+    schemaVersion: "3.0.0",
+    type,
+    archetype: candidate.archetype,
+    units: candidate.units,
+    dimensions: candidate.dimensions,
+    params: {
+      topCompartment: nestedParams?.topCompartment ?? candidate.topCompartment,
+      interior: nestedParams?.interior ?? candidate.interior,
+      ...(nestedParams?.backPanel !== undefined || candidate.backPanel !== undefined
+        ? { backPanel: nestedParams?.backPanel ?? candidate.backPanel }
+        : {}),
+      ...(nestedParams?.doors !== undefined || candidate.doors !== undefined
+        ? { doors: nestedParams?.doors ?? candidate.doors }
+        : {}),
+    },
+    materials: candidate.materials,
+    viewport: normalizeViewport(candidate.viewport),
+  };
+}
+
+export const ConfiguratorStateSchema = z.preprocess(
+  migrateConfiguratorState,
+  ConfiguratorStateV3Schema
+);
 export type ConfiguratorState = z.infer<typeof ConfiguratorStateSchema>;
 
 export const ThemeColorsSchema = z.object({
@@ -424,6 +828,11 @@ export const CartRequestSchema = z.object({
   referenceImage: ReferenceImageSchema.optional(),
 });
 export type CartRequest = z.infer<typeof CartRequestSchema>;
+
+export const QuoteRequestSchema = z.object({
+  state: ConfiguratorStateSchema,
+});
+export type QuoteRequest = z.infer<typeof QuoteRequestSchema>;
 
 export const ArchetypeSaveRequestSchema = z.object({
   code: z.string().min(1),

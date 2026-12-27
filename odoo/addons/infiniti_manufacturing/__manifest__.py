@@ -1,6 +1,6 @@
 {
   "name": "Infiniti Furniti Manufacturing",
-  "version": "1.2.0",
+  "version": "1.6.2",
   "author": "Infiniti Furniti",
   "summary": "Fabricación bajo demanda de muebles configurados: variantes, BOM, despiece histórico, centros, empleados y consumos",
   "category": "Manufacturing",

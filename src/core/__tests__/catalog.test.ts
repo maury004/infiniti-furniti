@@ -374,7 +374,7 @@ describe("catálogo y estado por defecto", () => {
       heightLeftCm: 45,
       heightRightCm: 45,
     });
-    expect(bench.interior).toEqual({ shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 1, drawerGapMm: 4 });
+    expect(bench.params.interior).toEqual({ shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 1, drawerGapMm: 4 });
     expect(bench.materials).toEqual({
       primaryId: "mel-oak-18",
       secondaryId: "mel-white-18",

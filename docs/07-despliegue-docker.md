@@ -1,5 +1,14 @@
 # 07 — Despliegue e integración con Docker
 
+
+> **Actualización vigente — 2026-12-27 (infiniti_configurator 1.21.1 / infiniti_manufacturing 1.6.2):**
+> - **Fee de fabricación:** el fee fijo por arquetipo quedó **desactivado** (0 en todos los arquetipos). Ahora es un ajuste global en **Configurador → Ajustes → Mano de obra y fee**: `fabrication_fee_enabled` (por defecto **No**) y `fabrication_fee_fixed` (por defecto **0,00**). Solo si se activa se suma una vez por mueble antes del margen; el precio de referencia del catálogo viaja en `pricing.fabricationFeeFixedCents`.
+> - **Configurador UI:** el bloque **Proyecto** (Exportar/Importar JSON) solo se muestra en **modo definición de arquetipo**; en cliente y petición queda oculto. El **Listado de materiales** muestra solo el resumen por material en cliente/petición; en modo arquetipo despliega además piezas agrupadas, cantos y herrajes/accesorios. La barra superior usa el mismo theme/encabezado del Website de Odoo (logo, menú y tipografía).
+> - **Luces LED:** opción `params.interior.lightEnabled` (“Luces LED”) en Organizador, Closet, Velador, Cómoda y Peinadora; se contabiliza como insumo adicional al mismo nivel que los herrajes con el herraje de catálogo `led-light-kit` (producto de inventario `INF-ACC-LED-LIGHT-KIT`), precio, peso y costo en BOM/snapshot/PDF.
+> - **Sitio web y tienda Odoo:** la home y `/muebles-a-medida` muestran una cuadrícula de **tipos de mueble visibles** (`active` + `customer_visible`), no de arquetipos. Cada tipo visible se publica como producto de tienda `INF-TYPE-<CODE>` en la categoría **Muebles a medida**, con enlace al configurador `/configurador/?tipo=<code>` cuando tiene arquetipos visibles. Los antiguos productos `INF-ARCH-*` quedan despublicados.
+> - **Documentos/impresión:** plantilla de impresión administrable en **Configurador → Plantillas de impresión** (`infiniti.print.template`) con Document Layout **Bold** por defecto, vista previa HTML embebida y reporte de despiece con piezas agrupadas y columna Cantidad; en Docker local `report.url=http://odoo:8069` permite a wkhtmltopdf cargar los estilos del PDF.
+> - **Pruebas y versiones:** `npm run typecheck`, `npm run build`, `npm run server:build` y `npm test` (**154/154** en 15 archivos) en verde; Odoo actualizado a `1.21.1` / `1.6.2` con migraciones `19.0.1.21.0`, `19.0.1.21.1` y `19.0.1.6.2`.
+
 Esta guía cubre dos escenarios:
 
 1. **Integración local completa con Docker Compose** (PostgreSQL + Odoo 19 + BFF + Nginx/SPA) para pruebas.
@@ -252,7 +261,7 @@ El repositorio incluye `.github/workflows/ci.yml` (PR), `.github/workflows/deplo
 
 1. El navegador carga `/configurador/` y pide `GET /api/v1/catalog` y `GET /api/v1/theme` en paralelo.
 2. El BFF consulta el addon (`GET /infiniti/api/v1/catalog` y `GET /infiniti/api/v1/theme`) con el token y cachea ambos con el TTL configurado; aplica fallback `DEFAULT_THEME` si el tema falla.
-3. Al pulsar **Añadir al carrito**, el navegador envía `POST /api/v1/cart` con el estado JSON (`schemaVersion: "2.0.0"`) y `Idempotency-Key`.
+3. Al pulsar **Añadir al carrito**, el navegador envía `POST /api/v1/cart` con el estado JSON (`schemaVersion: "3.0.0"`; los estados `2.0.0` se migran automáticamente) y `Idempotency-Key`.
 4. El BFF revalida la configuración, recalcula geometría, BOM, peso y precio con `src/core`, y llama al addon reenviando cookie y cabeceras de host/proto.
 5. El addon prepara el contexto de sesión de `website_sale` (`request.website`, `request.pricelist`, `request.fiscal_position` con `_get_and_cache_current_*` y `request.cart or website._create_cart()`), crea `infiniti.configuration` (idempotente por `config_uuid`) y la línea de pedido con el precio autoritativo; sincroniza `website_sale_cart_quantity` en la sesión para que `/shop/cart` muestre la cantidad. Odoo aplica impuestos, pago y factura.
 6. El BFF devuelve `cartUrl` (`/shop/cart`) y la UI muestra el enlace **Ver carrito →**.

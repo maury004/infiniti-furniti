@@ -1,6 +1,15 @@
 # 08 — Next Steps (backlog de fixes)
 
 - **Fecha:** 2026-12-24
+
+> **Actualización vigente — 2026-12-27 (infiniti_configurator 1.21.1 / infiniti_manufacturing 1.6.2):**
+> - **Fee de fabricación:** el fee fijo por arquetipo quedó **desactivado** (0 en todos los arquetipos). Ahora es un ajuste global en **Configurador → Ajustes → Mano de obra y fee**: `fabrication_fee_enabled` (por defecto **No**) y `fabrication_fee_fixed` (por defecto **0,00**). Solo si se activa se suma una vez por mueble antes del margen; el precio de referencia del catálogo viaja en `pricing.fabricationFeeFixedCents`.
+> - **Configurador UI:** el bloque **Proyecto** (Exportar/Importar JSON) solo se muestra en **modo definición de arquetipo**; en cliente y petición queda oculto. El **Listado de materiales** muestra solo el resumen por material en cliente/petición; en modo arquetipo despliega además piezas agrupadas, cantos y herrajes/accesorios. La barra superior usa el mismo theme/encabezado del Website de Odoo (logo, menú y tipografía).
+> - **Luces LED:** opción `params.interior.lightEnabled` (“Luces LED”) en Organizador, Closet, Velador, Cómoda y Peinadora; se contabiliza como insumo adicional al mismo nivel que los herrajes con el herraje de catálogo `led-light-kit` (producto de inventario `INF-ACC-LED-LIGHT-KIT`), precio, peso y costo en BOM/snapshot/PDF.
+> - **Sitio web y tienda Odoo:** la home y `/muebles-a-medida` muestran una cuadrícula de **tipos de mueble visibles** (`active` + `customer_visible`), no de arquetipos. Cada tipo visible se publica como producto de tienda `INF-TYPE-<CODE>` en la categoría **Muebles a medida**, con enlace al configurador `/configurador/?tipo=<code>` cuando tiene arquetipos visibles. Los antiguos productos `INF-ARCH-*` quedan despublicados.
+> - **Documentos/impresión:** plantilla de impresión administrable en **Configurador → Plantillas de impresión** (`infiniti.print.template`) con Document Layout **Bold** por defecto, vista previa HTML embebida y reporte de despiece con piezas agrupadas y columna Cantidad; en Docker local `report.url=http://odoo:8069` permite a wkhtmltopdf cargar los estilos del PDF.
+> - **Pruebas y versiones:** `npm run typecheck`, `npm run build`, `npm run server:build` y `npm test` (**154/154** en 15 archivos) en verde; Odoo actualizado a `1.21.1` / `1.6.2` con migraciones `19.0.1.21.0`, `19.0.1.21.1` y `19.0.1.6.2`.
+
 - **Contexto:** despliegue Docker Compose activo y verificado contra Odoo 19 (`docs/07-despliegue-docker.md`). Estas tareas son la siguiente iteración; cada una tiene un **código de fix** estable para referenciarla en commits, PRs e incidencias.
 
 ## Tablero de tareas
@@ -899,6 +908,236 @@ Convención de commits: `fix(FIX-003): ...`, `docs(FIX-001): ...`. Al completar 
 - [x] La figura tiene silueta de persona real (no cilindros/cápsulas).
 - [x] Los pies tocan el piso y la altura corresponde a la estatura configurada.
 - [x] No hay regresiones en precio, despiece ni rendimiento del visor.
+
+---
+
+## FIX-041 — Contrato de pricing determinista y separación público/interno
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / BFF / Odoo / UI.
+
+- Nuevo motor `src/core/pricing.ts` con `CostBreakdown` interno (`visibility: "internal"`, `pricingVersion`, tableros, retazos, cantos, herrajes, cajones, puertas, operaciones, fee, margen, redondeo y total) y `PublicQuote` mínimo (`totalCents`, `currency`, `weightKg`, `taxIncluded: false`, `pricingVersion`).
+- `PricingConfig` ampliado con `materialCostMode`, `offcutValuePct`, `edgeBandTrimWastePct`, `roundingRule` y `pricingVersion`.
+- Helpers `buildPublicQuote` y `sanitizePublicCatalog`; cálculo siempre en centavos enteros y determinista.
+
+---
+
+## FIX-042 — Costo de tableros y cantos por uso real del plan de corte
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / Nesting / BOM.
+
+- Modo por defecto `used_area`: cobra únicamente los **m² realmente ocupados por las piezas en cada tablero abierto** (`Σ área de piezas colocadas / hoja × pricePerM2Cents`) y, si se usan retazos, los m² ocupados del retazo valorados a `offcutValuePct`; no se cobra el tablero completo ni el área no utilizada. El desglose `boards[]` expone `usedAreaM2`, `boardAreaM2` y `areaM2` facturada.
+- Modos legados: `sheet_usage` (tablero completo por variante/lote) y `net_area` (área neta de piezas) conservados para comparación. `infiniti.settings.material_cost_mode` migrado a `used_area` en `19.0.1.18.0`.
+- Canto por tipo con merma `edgeBandTrimWastePct`; desglose interno por material, espesor, variante/lote y retazos.
+- El mismo plan determinista alimenta snapshot/PDF.
+
+---
+
+## FIX-043 — Costeo de cajones por tipo de cajón
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Odoo / Core / BOM / UI.
+
+- Modelo Odoo `infiniti.drawer.type` (correderas, tiradores, caja, material/espesor/alto, minutos de armado, ancho/carga máximos) y semilla `standard`, `premium_softclose`, `push_open`.
+- Campo `params.interior.drawerTypeId` en estado/tipos/menú y opciones públicas `drawerTypes[]` sin costos.
+- Cada celda de cajón (`filas × columnas`) suma correderas, tirador, caja (laterales, trasera y fondo) y minutos de armado; cambiar tipo cambia BOM, peso y precio final.
+
+---
+
+## FIX-044 — Herrajes y mecanismos de puertas en el precio
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Odoo / Core / BOM / PDF.
+
+- Modelo Odoo `infiniti.door.hardware.rule` por estilo `hinged` / `sliding` / `lift_up` / `none`, rangos de alto/ancho y cantidades de bisagras, tiradores, rieles, rodillos y mecanismos.
+- Semilla de reglas batiente por altura (2/3/4 bisagras), corrediza y abatible; herraje `lift-mechanism`.
+- El BFF/core determina estilo por tipo de apertura y dimensiones de hoja, agrega herrajes y minutos de montaje sin duplicar los placements de geometría; sin puertas no añade herrajes.
+
+---
+
+## FIX-045 — Fee de armado y operaciones internas de fabricación
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Odoo / Core / Snapshot / PDF.
+
+- **Mano de obra derivada del sueldo (Ecuador):** `infiniti.settings` incorpora `labor_monthly_salary` (por defecto **620 USD/mes**, salario base de Ecuador), `labor_monthly_hours` (por defecto **160 h/mes**) y `labor_hourly_rate` = `sueldo / horas` (**3,875 USD/h**; serializado a 388 ¢/h). Al cambiar el sueldo o las horas se actualizan automáticamente `infiniti.fabrication.operation.cost_per_hour`, los centros semilla `WC-*` (`costs_hour`) y `assemblyCostPerHourCents`/`finishingCostPerHourCents`. Migraciones `19.0.1.19.0` y `19.0.1.5.1`.
+- Modelo Odoo `infiniti.fabrication.operation` con plantillas por tipo de material, tablero, metro de canto, panel, cajón, puerta, módulo o pedido; tarifa/hora derivada del sueldo y minutos configurables.
+- Semilla de operaciones internas: corte, canteado, taladrado/CNC, armado de módulos, acabados y embalaje; se suman a `CostoTotal` antes del margen junto al fee fijo del arquetipo.
+- Las líneas internas llevan `visibility: "internal"` y nunca aparecen en `PublicQuote`, carrito, factura cliente ni UI pública.
+
+---
+
+## FIX-046 — Precio final, margen, redondeo, versión y precio de referencia
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / Odoo / Tienda.
+
+- Precio final = `redondear(CostoTotal + Margen, roundingRule)` con reglas `cent`, `0.05`, `0.10`, `0.90` y `0.99`; impuestos siempre fuera.
+- `pricingVersion` viaja en catálogo, quote, carrito, snapshot y PDF; los históricos no cambian al modificar tarifas.
+- Precios de referencia recalculados con el nuevo motor y sincronizados en `website_price`/productos de tienda (27 arquetipos locales actualizados; base para migración FIX-049).
+
+---
+
+## FIX-047 — Presupuesto público en BFF, catálogo sanitizado y UI sin fee
+
+**Estado:** Hecho en local (2026-12-27). **Área:** BFF / UI / Integración.
+
+- `POST /api/v1/quote` valida en BFF con catálogo interno y devuelve solo `PublicQuote` + avisos públicos.
+- `GET /api/v1/catalog` sanitizado: sin precios de materiales/herrajes/cantos, sin margen, tarifas, fee, duraciones, operaciones ni reglas internas.
+- `POST /api/v1/cart` devuelve solo totales públicos; el desglose interno viaja a Odoo en el payload privado/snapshot.
+- Inspector y barra de carrito muestran únicamente precio final, peso y texto “incluye materiales, herrajes, armado y acabados”, con estado “Calculando precio…” y debounce en store; ya no calculan `buildBom` en el navegador.
+
+---
+
+## FIX-048 — Administración Odoo de pricing y desglose interno
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Odoo / PDF / Seguridad.
+
+- Menú **Configurador → Pricing** (solo `base.group_system`) con Tipos de cajón, Reglas de puertas y Operaciones internas; ajustes de costeo en `infiniti.settings` y `default_drawer_type_id` en arquetipos.
+- **Administrador de plantillas de impresión (`infiniti.print.template`):** nuevo modelo y menú **Configurador → Plantillas de impresión** (`base.group_system`) para gestionar los templates del módulo por documento y empresa: Documento (`despiece_document`), Document Layout de Odoo (`report.layout`; por defecto **Bold**), mostrar imagen de referencia, mostrar desglose interno de costos y notas. El reporte de despiece invoca dinámicamente el layout seleccionado (`web.external_layout_bold` por defecto) y hereda logo, colores, tipografía, cabecera y pie del Document Layout de la empresa. Semilla vía `ensure_print_templates` y migración `19.0.1.20.0`; `infiniti_manufacturing` v1.6.0.
+- Serialización interna en `/infiniti/api/v1/catalog` y migraciones `19.0.1.17.0` (configurador) / `19.0.1.4.0` (fabricación).
+- Snapshot de fabricación conserva `costs.breakdown`, `boards`, `offcuts`, `edgeBands`, `hardware`, `drawers`, `doors`, operaciones, fee y margen; PDF interno muestra desglose completo y sigue siendo exclusivo del fabricante.
+
+---
+
+## FIX-049 — Migración de precios, pruebas integrales y cierre de la versión
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / BFF / Odoo / Docker / Docs.
+
+- Recalculados los 27 arquetipos activos con `used_area` (m² usados por tablero), cajones, puertas y operaciones a tarifa derivada del sueldo base (620 USD / 160 h = 3,875 USD/h), con informe de diferencias y sincronización a `website_price`/productos; los snapshots históricos no se modifican.
+- PDF de despiece con Document Layout **Bold** de Odoo, tabla de piezas agrupadas con columna **Cantidad**, total de piezas y desglose de tableros/retazos por material; caracteres especiales y acentos corregidos en módulos Odoo, core, BFF y documentos (migración `19.0.1.18.0` corrige nombres semilla existentes).
+- **PDF y resumen:** el reporte usa el Document Layout **Bold** de Odoo (`web.external_layout_bold`) elegido dinámicamente desde `infiniti.print.template` (**Configurador → Plantillas de impresión**) con vista previa HTML embebida; `report.url=http://odoo:8069` en Docker permite a wkhtmltopdf cargar los assets y maquetar el PDF. El resumen del configurador muestra el **Listado de materiales**: en modo definición de arquetipo despliega materiales e insumos completos (piezas agrupadas con cantidades, cantos y herrajes/accesorios); en modo cliente y petición solo muestra la primera parte (resumen por material), sin piezas agrupadas, cantos ni herrajes. Sin precios ni costos.
+- Suite: **152/152** pruebas (14 archivos, incluidas pricing `used_area`/`sheet_usage`/`net_area`, cajones, puertas, operaciones, redondeo, catálogo sanitizado, quote/carrito, homologación de cajones y resumen de materiales agrupado).
+- Docker local reconstruido y validado; pendiente de aprobación para VPS.
+
+---
+
+## FIX-030 — Selección Tipo → Modelo, deep links y compatibilidad
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / UI / Store / Docs.
+
+- `listFurnitureTypes`, `listArchetypesForType` y `createCustomStateForType` agrupan arquetipos activos por tipo y calculan el precio “desde” con BOM real.
+- `store.ts` incorpora `selection` (`type` → `model` → configurador): `?tipo=` abre modelos, `?arquetipo=` abre directamente el configurador (compatibilidad), breadcrumb Tipo › Modelo y cambio de tipo/modelo.
+- `TypeModelSelector.tsx` muestra Paso 1 Tipo con categorías y contadores, Paso 2 Modelo con presets, precios, imagen y “Personalizar desde cero”.
+- Pruebas `selection.test.ts`; Playwright local: 10 tipos, 3 modelos de closet, deep link legado.
+
+---
+
+## FIX-031 — Odoo: administración de pasos, campos y opciones por tipo
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Odoo / Core / BFF / UI.
+
+- Modelos `infiniti.furniture.type`, `infiniti.furniture.type.step` y `infiniti.furniture.type.field` (ACL solo `base.group_system`) con formularios, lista de pasos y edición inline de campos.
+- Validación Odoo de `field_key` por blueprint, duplicados, condiciones declarativas y pasos fijos; unión de `furnitureTypes[]` al catálogo (`/infiniti/api/v1/catalog` → `/api/v1/catalog`).
+- Semilla de los 10 tipos desde `furniture_type_seed.py`; el core prioriza el menú de Odoo sobre `defaultSteps` (`Catalog.furnitureTypes`).
+
+---
+
+## FIX-032 — Odoo: arquetipos por tipo y creación de nuevos arquetipos
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Odoo / BFF / Core / Tienda.
+
+- `infiniti.archetype.furniture_type_id` obligatorio con validación de blueprint/geometría, `defaults_json`/`limits_json` sincronizados, filtro/agrupación por tipo y pestaña “Menú del tipo (heredado)” con enlace para editar el tipo.
+- El endpoint visual valida `state.type`; alta de arquetipo en Odoo sincroniza producto de tienda e imagen. Migración `19.0.1.14.0` asigna tipos a arquetipos existentes.
+- Verificado con alta `smoke_fix032` en Odoo: aparece en catálogo/BFF y producto `INF-ARCH-*`; se elimina la prueba después de validar.
+
+---
+
+## FIX-033 — Catálogo de accesorios y modelo de fabricación
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / Odoo / BOM / Snapshot / PDF.
+
+- `HardwareSpec` amplía `category`, `uom` e `inventoryProductCode`; semilla de 12 herrajes/insumos (barras, soportes, patas, bisagras, tiradores, pasacables, perchas, fijaciones, pies, correderas).
+- Productos `INF-HW-*` / `INF-ACC-*` con UoM unidad/metro y coste sincronizado.
+- `FurnitureModel` añade `hardwarePlacements[]` y `accessories[]`; `Opening` admite `door`/`slide`; `PanelRole` añade plinth, leg, worktop, modesty_panel, mirror, corner_post, rod, shoe_shelf, desk_support, pedestal_side, panel_front, bay_divider, bench_top.
+- BOM, snapshot, componentes, costos y PDF consumen placements (unidades o metros); nesting solo procesa tableros.
+
+---
+
+## FIX-034 — Tipos Organizador y Velador
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / UI / Odoo / BOM.
+
+- Blueprint `box_layout`: grilla columnas/filas/cubos, repisas, cajones, puertas, zócalo y fondo; Velador con cajones, nicho, patas/zócalo/colgado, pasacables, puertas.
+- 6 arquetipos semilla (3 Organizador, 3 Velador). Validación de cubos >= 15 cm y configuraciones válidas.
+
+---
+
+## FIX-035 — Tipos Cómoda y Zapatera
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / UI / Odoo / BOM.
+
+- Cómoda con columnas y filas de cajones, tiradores, correderas, patas/zócalo y espejo opcional.
+- Zapatera con niveles, inclinación, banco, torre y puertas; validación de niveles >= 12 cm y banco.
+- 6 arquetipos semilla; panel de espejo y herrajes incluidos en BOM/snapshot.
+
+---
+
+## FIX-036 — Tipos Escritorio y Peinadora
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / UI / Odoo / BOM.
+
+- Blueprint `desk`: tablero, soportes laterales/patas/cajonera, panel frontal, hueco de piernas, pasacables; Peinadora añade espejo, iluminación lógica, cajones laterales y nicho.
+- Validaciones de hueco de piernas (>= 35 × 55 cm), cajonera (>= 90 cm de ancho), altura de tablero y patas.
+- 6 arquetipos semilla y roles `worktop`, `desk_support`, `pedestal_side`, `modesty_panel`, `mirror`.
+
+---
+
+## FIX-037 — Tipo Closet modular por bahías
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / UI / Odoo / BOM.
+
+- Campo `repeatable` `params.bays[]` con subcampos ancho y módulos (`segmented` múltiple shelf/hang/drawers/shoe); UI para añadir/quitar bahías.
+- Validación 1–N bahías, 30–200 cm por bahía y suma <= ancho total.
+- Barras de colgar (`rod-chrome` en metros + 2 soportes), repisas, zapateros, cajones con correderas/tiradores y puertas batientes o corredizas (`Opening.type = "slide"`).
+- 3 arquetipos semilla (2 bahías, 3 bahías, vestidor abierto).
+
+---
+
+## FIX-038 — Tipo Esquinero en L / diagonal
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / UI / Odoo / BOM.
+
+- Dimensiones `runACm/runBCm/depthACm/depthBCm/angleDeg`; dos tramos sin solape, poste/módulo de esquina, repisas, cajones y puertas orientadas.
+- Validaciones de tramos/fondos y ángulo 45–135°. 3 arquetipos semilla.
+
+---
+
+## FIX-039 — Adaptar Bajo escalera y Banco al modelo de tipos
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Core / Odoo / Regresión.
+
+- Los dos tipos actuales conservan blueprint, defaults, límites, precios de referencia (464,49 / 264,88 USD), productos, deep links y todo FIX-022–FIX-029.
+- Suite de regresión en verde; la unión discriminada v3 convive con los 8 tipos nuevos.
+
+---
+
+## FIX-040 — Tienda, contenido, migraciones y validación integral
+
+**Estado:** Hecho en local (2026-12-27). **Área:** Odoo / Docker local / Docs / QA.
+
+- Migraciones idempotentes `19.0.1.13.0`–`19.0.1.16.0`: tipos/pasos/campos, relación de arquetipos, accesorios, arquetipos semilla nuevos, sincronización de etiquetas y productos de tienda.
+- Docker local reconstruido (BFF + SPA + actualización Odoo) y validado con Playwright/Edge: selección de 10 tipos, closet con bahías repetibles y error de suma, escritorio con cajonera y validación de ancho, deep link legado, 0 errores de consola.
+- Documentación actualizada; sin push ni despliegue en VPS hasta aprobación manual.
+
+---
+
+## FIX-029 ? Motor de menú dinámico y renderizador de campos
+
+**Estado:** Hecho en local (2026-12-26). **Área:** Core / UI / Docs.
+
+- `src/core/furnitureTypes/` añade `conditions.ts` (condiciones declarativas `all`/`any`/`not` y operadores), `menuTypes.ts` (`MenuStepSpec`, `FieldSpec`, `ResolvedMenuStep`), `defaultMenus.ts` (semilla de pasos/campos para Bajo escalera y Banco), `paths.ts` (lectura/escritura inmutable de rutas) y `menu.ts` (resolución de pasos/campos visibles, `applyMenuFieldChange`, `validateMenuSteps`).
+- `wizard.ts` elimina `WIZARD_STEPS` fijo: `getWizardSteps(state, { steps? })` obtiene el menú del tipo, ordena por `sequence`, evalúa condiciones y oculta pasos sin campos visibles; los pasos fijos `start`/`end` siempre permanecen. `normalizeStateForCatalog` recoloca `viewport.stepId`; los estados con `stepIndex` legado se migran automáticamente.
+- Validación: `validation.ts` emite claves canónicas (`params.*`, `dimensions.*`, `materials.*`, `viewport.*`); `getStepIssues`, `getFieldIssues`, `getUnassignedStepIssues`, `getStepStatuses` y `stepHasBlockingErrors` asignan incidencias al paso y campo correspondientes (incluidos campos ocultos como incidencia del paso).
+- UI: `src/ui/Fields.tsx` renderiza genéricamente `number`, `integer`, `toggle`, `segmented`, `select`, `material`, `hardware` y `repeatable`; `Controls.tsx` recorre los pasos del tipo en asistente y modo experto sin secciones fijas, muestra errores inline y conserva el paso actual si sigue visible.
+- Pruebas nuevas en `src/core/__tests__/menu.test.ts`; `npm run typecheck`, `npm test` **133/133** (10 archivos), `npm run build` y `npm run server:build` en verde.
+- Especificación y estado en [`docs/nextversions/02-tipos-mueble-menu-dinamico-y-arquetipos.md`](./nextversions/02-tipos-mueble-menu-dinamico-y-arquetipos.md).
+
+---
+
+## FIX-028 ? Tipos de mueble, estado v3 y migración
+
+**Estado:** Hecho en local (2026-12-26). **Área:** Core / BFF / Odoo / UI / Docs.
+
+- `src/core/furnitureTypes/` con registro de blueprints, versión de contrato y `allowedFieldKeys` para los tipos implementados (`under_stairs_cabinet`, `bench`); códigos de los 10 tipos previstos en `codes.ts`.
+- `ConfiguratorState` v3 discriminado por `type` con `params` (`topCompartment`, `interior`, `backPanel`, `doors`), migración automática `2.0.0 → 3.0.0` y normalización por catálogo; `ArchetypeSpec.typeCode` con fallback desde `geometry` y validación `ARCHETYPE_TYPE_MISMATCH`.
+- Adaptados geometría, validación, BOM, snapshot, wizard, UI, fixtures y addon Odoo (`params` con compatibilidad v2); nueva prueba `furnitureTypes.test.ts`; `npm run typecheck`, `npm test` **123/123**, `npm run build` y `npm run server:build` en verde.
+- Especificación y estado en [`docs/nextversions/02-tipos-mueble-menu-dinamico-y-arquetipos.md`](./nextversions/02-tipos-mueble-menu-dinamico-y-arquetipos.md).
 
 ---
 

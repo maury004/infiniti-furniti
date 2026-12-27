@@ -5,12 +5,15 @@ import {
   CartRequestSchema,
   DEFAULT_THEME,
   ManufacturingSnapshotError,
+  QuoteRequestSchema,
   buildBom,
   buildManufacturingSnapshot,
+  buildPublicQuote,
   canonicalJson,
   describeManufacturingConfiguration,
   parseCatalog,
   parseTheme,
+  sanitizePublicCatalog,
   solveGeometry,
   validateConfig,
   type Catalog,
@@ -166,7 +169,7 @@ export function buildApp(deps: AppDeps): Hono {
     try {
       const catalog = await catalogService.get();
       c.header("Cache-Control", "no-store");
-      return c.json(catalog);
+      return c.json(sanitizePublicCatalog(catalog));
     } catch (error) {
       const mapped = mapOdooError(error);
       if (mapped.status === 500) console.error("[catalog] error inesperado", error);
@@ -178,6 +181,59 @@ export function buildApp(deps: AppDeps): Hono {
     const theme = await themeService.getWithFallback();
     c.header("Cache-Control", "no-store");
     return c.json(theme);
+  });
+
+  app.post("/api/v1/quote", async (c) => {
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json(errorJson("VALIDATION_ERROR", "El cuerpo debe ser JSON válido."), 400);
+    }
+    const parsed = QuoteRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        errorJson(
+          "VALIDATION_ERROR",
+          "El estado del configurador no es válido.",
+          parsed.error.issues.map((issue) => ({
+            path: issue.path.join("."),
+            message: issue.message,
+          }))
+        ),
+        400
+      );
+    }
+    try {
+      const catalog = await catalogService.get();
+      const state = parsed.data.state;
+      const validation = validateConfig(state, catalog);
+      if (!validation.valid) {
+        return c.json(
+          errorJson(
+            "INVALID_CONFIGURATION",
+            "La configuración tiene errores bloqueantes.",
+            validation.errors.map((issue) => ({
+              code: issue.code,
+              message: issue.message,
+              field: issue.field,
+            }))
+          ),
+          400
+        );
+      }
+      const model = solveGeometry(state, catalog);
+      const bom = buildBom(model, catalog, state);
+      c.header("Cache-Control", "no-store");
+      return c.json({
+        ...buildPublicQuote({ breakdown: bom.breakdown }),
+        warnings: validation.warnings.map((issue) => issue.message),
+      });
+    } catch (error) {
+      const mapped = mapOdooError(error);
+      if (mapped.status === 500) console.error("[quote] error inesperado", error);
+      return c.json(mapped.body, mapped.status);
+    }
   });
 
   app.post("/api/v1/archetype", async (c) => {
@@ -343,6 +399,7 @@ export function buildApp(deps: AppDeps): Hono {
             ...totals,
             panelCount: bom.panelCount,
             totalAreaM2: bom.totalAreaM2,
+            breakdown: bom.breakdown,
           },
           ...(parsed.data.referenceImage
             ? { referenceImage: parsed.data.referenceImage }
@@ -359,9 +416,8 @@ export function buildApp(deps: AppDeps): Hono {
         lineId: result.lineId,
         configurationId: result.configurationId,
         totals: {
-          ...totals,
-          panelCount: bom.panelCount,
-          totalAreaM2: bom.totalAreaM2,
+          ...buildPublicQuote({ breakdown: bom.breakdown }),
+          warnings: validation.warnings.map((issue) => issue.message),
         },
       });
     } catch (error) {

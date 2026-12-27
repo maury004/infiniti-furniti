@@ -1,3 +1,4 @@
+import json
 import re
 
 from odoo import api, fields, models
@@ -10,6 +11,32 @@ class InfinitiArchetype(models.Model):
     _name = "infiniti.archetype"
     _description = "Arquetipo de mueble del configurador"
     _order = "sequence, id"
+
+    furniture_type_id = fields.Many2one(
+        "infiniti.furniture.type",
+        string="Tipo de mueble",
+        required=False,
+        index=True,
+        ondelete="restrict",
+        help="Tipo de mueble al que pertenece el arquetipo; el menú y los campos siempre se heredan del tipo.",
+    )
+    defaults_json = fields.Text(
+        "Valores recomendados (JSON)",
+        readonly=True,
+        copy=False,
+        help="Instantánea JSON normalizada de los valores recomendados, validada por el core.",
+    )
+    limits_json = fields.Text(
+        "Límites (JSON)",
+        readonly=True,
+        copy=False,
+        help="Instantánea JSON normalizada de los límites, validada por el core.",
+    )
+    furniture_type_step_ids = fields.One2many(
+        related="furniture_type_id.step_ids",
+        string="Pasos del menú del tipo",
+        readonly=True,
+    )
 
     name = fields.Char("Nombre", required=True)
     code = fields.Char("Código", required=True, index=True)
@@ -24,12 +51,21 @@ class InfinitiArchetype(models.Model):
         [
             ("sloped_cabinet", "Armario inclinado"),
             ("flat_bench", "Mueble recto / banco"),
+            ("box_layout", "Caja modular (columnas/filas)"),
+            ("modular_closet", "Closet modular por bahías"),
+            ("desk", "Superficie de trabajo"),
+            ("corner_cabinet", "Esquinero en L / diagonal"),
         ],
         string="Geometría",
         required=True,
         default="flat_bench",
     )
     active = fields.Boolean(default=True)
+    customer_visible = fields.Boolean(
+        "Visible para clientes",
+        default=True,
+        help="Si se desmarca, el arquetipo no aparece en el configurador ni en la tienda, pero se conserva activo internamente.",
+    )
     reference_image = fields.Image(
         "Imagen de referencia",
         max_width=960,
@@ -173,6 +209,11 @@ class InfinitiArchetype(models.Model):
     default_hardware_id = fields.Many2one(
         "infiniti.hardware", string="Herraje recomendado", ondelete="set null"
     )
+    default_drawer_type_id = fields.Many2one(
+        "infiniti.drawer.type",
+        string="Tipo de cajón recomendado",
+        ondelete="set null",
+    )
 
     _code_uniq = models.Constraint(
         "unique(code)",
@@ -212,14 +253,116 @@ class InfinitiArchetype(models.Model):
             "target": "new",
         }
 
+    @api.onchange("furniture_type_id")
+    def _onchange_furniture_type(self):
+        """Ajusta la geometría al blueprint del tipo elegido."""
+        if self.furniture_type_id:
+            blueprint = self.furniture_type_id.blueprint
+            if blueprint in (
+                "sloped_cabinet",
+                "flat_bench",
+                "box_layout",
+                "modular_closet",
+                "desk",
+                "corner_cabinet",
+            ):
+                self.geometry = blueprint
+
+    def action_open_furniture_type(self):
+        """Abre el tipo de mueble para editar su menú heredado."""
+        self.ensure_one()
+        if not self.furniture_type_id:
+            raise UserError("El arquetipo no tiene un tipo de mueble asignado.")
+        return {
+            "type": "ir.actions.act_window",
+            "name": "Tipo de mueble",
+            "res_model": "infiniti.furniture.type",
+            "res_id": self.furniture_type_id.id,
+            "view_mode": "form",
+            "target": "current",
+        }
+
+    def _infiniti_defaults_payload(self):
+        self.ensure_one()
+        return {
+            "widthCm": self.default_width_cm,
+            "depthCm": self.default_depth_cm,
+            "heightLeftCm": self.default_height_left_cm,
+            "heightRightCm": self.default_height_right_cm,
+            "topCompartmentEnabled": bool(self.default_top_compartment_enabled),
+            "topCompartmentHeightCm": self.default_top_compartment_height_cm,
+            "shelvesCount": int(self.default_shelves_count),
+            "verticalDivisionsPerShelf": int(self.default_vertical_divisions_per_shelf),
+            "drawersCount": int(self.default_drawers_count),
+            "drawerGapMm": self.default_drawer_gap_mm,
+            "backPanelThicknessMode": self.default_back_panel_thickness_mode or "custom",
+            "backPanelThicknessMm": self.default_back_panel_thickness_mm or 3.0,
+            "defaultDoorMode": self.default_door_mode or "none",
+            "defaultDoorOpening": self.default_door_opening or "left",
+        }
+
+    def _infiniti_limits_payload(self):
+        self.ensure_one()
+        return {
+            "minWidthCm": self.min_width_cm,
+            "maxWidthCm": self.max_width_cm,
+            "minDepthCm": self.min_depth_cm,
+            "maxDepthCm": self.max_depth_cm,
+            "minHeightCm": self.min_height_cm,
+            "maxHeightCm": self.max_height_cm,
+            "minTopCompartmentHeightCm": self.min_top_compartment_height_cm,
+            "maxTopCompartmentHeightCm": self.max_top_compartment_height_cm,
+            "minShelves": int(self.min_shelves),
+            "maxShelves": int(self.max_shelves),
+            "minVerticalDivisionsPerShelf": int(self.min_vertical_divisions_per_shelf),
+            "maxVerticalDivisionsPerShelf": int(self.max_vertical_divisions_per_shelf),
+            "minDrawers": int(self.min_drawers),
+            "maxDrawers": int(self.max_drawers),
+            "minDrawerGapMm": self.min_drawer_gap_mm,
+            "maxDrawerGapMm": self.max_drawer_gap_mm,
+        }
+
+    def _infiniti_sync_contract_json(self):
+        for record in self:
+            super(InfinitiArchetype, record).write(
+                {
+                    "defaults_json": json.dumps(
+                        record._infiniti_defaults_payload(), ensure_ascii=False, sort_keys=True
+                    ),
+                    "limits_json": json.dumps(
+                        record._infiniti_limits_payload(), ensure_ascii=False, sort_keys=True
+                    ),
+                }
+            )
+
     @api.model_create_multi
     def create(self, vals_list):
-        records = super().create(vals_list)
+        Type = self.env["infiniti.furniture.type"].sudo().with_context(active_test=False)
+        prepared = []
+        for raw_vals in vals_list:
+            vals = dict(raw_vals)
+            if not vals.get("furniture_type_id"):
+                type_code = vals.pop("furniture_type_code", None)
+                if type_code:
+                    furniture_type = Type.search([("code", "=", type_code)], limit=1)
+                    if not furniture_type:
+                        raise ValidationError(
+                            "Tipo de mueble desconocido: %s" % type_code
+                        )
+                    vals["furniture_type_id"] = furniture_type.id
+                else:
+                    raise ValidationError("El arquetipo debe tener un tipo de mueble.")
+            vals.pop("furniture_type_code", None)
+            prepared.append(vals)
+        records = super().create(prepared)
+        records._infiniti_sync_contract_json()
         if not self.env.context.get("infiniti_skip_archetype_product_sync"):
             records._infiniti_sync_website_product()
         return records
 
     def write(self, vals):
+        if "furniture_type_id" in vals and not vals.get("furniture_type_id"):
+            raise ValidationError("El arquetipo debe tener un tipo de mueble.")
         res = super().write(vals)
         sync_fields = {
             "name",
@@ -227,7 +370,9 @@ class InfinitiArchetype(models.Model):
             "description",
             "icon",
             "geometry",
+            "furniture_type_id",
             "active",
+            "customer_visible",
             "reference_image",
             "website_price",
             "back_panel_required",
@@ -237,6 +382,40 @@ class InfinitiArchetype(models.Model):
             "default_door_mode",
             "default_door_opening",
         }
+        contract_fields = {
+            "default_width_cm",
+            "default_depth_cm",
+            "default_height_left_cm",
+            "default_height_right_cm",
+            "default_top_compartment_enabled",
+            "default_top_compartment_height_cm",
+            "default_shelves_count",
+            "default_vertical_divisions_per_shelf",
+            "default_drawers_count",
+            "default_drawer_gap_mm",
+            "default_back_panel_thickness_mode",
+            "default_back_panel_thickness_mm",
+            "default_door_mode",
+            "default_door_opening",
+            "min_width_cm",
+            "max_width_cm",
+            "min_depth_cm",
+            "max_depth_cm",
+            "min_height_cm",
+            "max_height_cm",
+            "min_top_compartment_height_cm",
+            "max_top_compartment_height_cm",
+            "min_shelves",
+            "max_shelves",
+            "min_vertical_divisions_per_shelf",
+            "max_vertical_divisions_per_shelf",
+            "min_drawers",
+            "max_drawers",
+            "min_drawer_gap_mm",
+            "max_drawer_gap_mm",
+        }
+        if any(key in vals for key in contract_fields):
+            self._infiniti_sync_contract_json()
         if (
             not self.env.context.get("infiniti_skip_archetype_product_sync")
             and any(key in vals for key in sync_fields)
@@ -252,15 +431,18 @@ class InfinitiArchetype(models.Model):
         return res
 
     def _infiniti_sync_website_product(self):
-        """Mantiene publicado un producto de tienda por cada arquetipo activo."""
+        """Oculta el producto legado del arquetipo y sincroniza el producto de su tipo."""
         try:
             from odoo.addons.infiniti_configurator.website_content import (
-                sync_archetype_product,
+                hide_legacy_archetype_product,
+                sync_furniture_type_product,
             )
         except Exception:
             return
         for record in self:
-            sync_archetype_product(self.env, record)
+            hide_legacy_archetype_product(self.env, record)
+            if record.furniture_type_id:
+                sync_furniture_type_product(self.env, record.furniture_type_id)
 
     @api.constrains("code")
     def _check_code(self):
@@ -268,6 +450,25 @@ class InfinitiArchetype(models.Model):
             if not record.code or not CODE_RE.match(record.code):
                 raise ValidationError(
                     "El código del arquetipo solo admite minúsculas, números y guion bajo."
+                )
+
+    @api.constrains("furniture_type_id", "geometry")
+    def _check_furniture_type(self):
+        expected_geometry = {
+            "sloped_cabinet": "sloped_cabinet",
+            "flat_bench": "flat_bench",
+            "box_layout": "box_layout",
+            "modular_closet": "modular_closet",
+            "desk": "desk",
+            "corner_cabinet": "corner_cabinet",
+        }
+        for record in self:
+            if not record.furniture_type_id:
+                raise ValidationError("El arquetipo debe tener un tipo de mueble.")
+            blueprint = record.furniture_type_id.blueprint
+            if expected_geometry.get(blueprint) != record.geometry:
+                raise ValidationError(
+                    "La geometría del arquetipo debe corresponder al blueprint del tipo de mueble."
                 )
 
     @api.constrains(

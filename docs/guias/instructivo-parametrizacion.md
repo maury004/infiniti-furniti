@@ -1,5 +1,14 @@
 # Instructivo de parametrización — Configurador Infiniti Furniti
 
+
+> **Actualización vigente — 2026-12-27 (infiniti_configurator 1.21.1 / infiniti_manufacturing 1.6.2):**
+> - **Fee de fabricación:** el fee fijo por arquetipo quedó **desactivado** (0 en todos los arquetipos). Ahora es un ajuste global en **Configurador → Ajustes → Mano de obra y fee**: `fabrication_fee_enabled` (por defecto **No**) y `fabrication_fee_fixed` (por defecto **0,00**). Solo si se activa se suma una vez por mueble antes del margen; el precio de referencia del catálogo viaja en `pricing.fabricationFeeFixedCents`.
+> - **Configurador UI:** el bloque **Proyecto** (Exportar/Importar JSON) solo se muestra en **modo definición de arquetipo**; en cliente y petición queda oculto. El **Listado de materiales** muestra solo el resumen por material en cliente/petición; en modo arquetipo despliega además piezas agrupadas, cantos y herrajes/accesorios. La barra superior usa el mismo theme/encabezado del Website de Odoo (logo, menú y tipografía).
+> - **Luces LED:** opción `params.interior.lightEnabled` (“Luces LED”) en Organizador, Closet, Velador, Cómoda y Peinadora; se contabiliza como insumo adicional al mismo nivel que los herrajes con el herraje de catálogo `led-light-kit` (producto de inventario `INF-ACC-LED-LIGHT-KIT`), precio, peso y costo en BOM/snapshot/PDF.
+> - **Sitio web y tienda Odoo:** la home y `/muebles-a-medida` muestran una cuadrícula de **tipos de mueble visibles** (`active` + `customer_visible`), no de arquetipos. Cada tipo visible se publica como producto de tienda `INF-TYPE-<CODE>` en la categoría **Muebles a medida**, con enlace al configurador `/configurador/?tipo=<code>` cuando tiene arquetipos visibles. Los antiguos productos `INF-ARCH-*` quedan despublicados.
+> - **Documentos/impresión:** plantilla de impresión administrable en **Configurador → Plantillas de impresión** (`infiniti.print.template`) con Document Layout **Bold** por defecto, vista previa HTML embebida y reporte de despiece con piezas agrupadas y columna Cantidad; en Docker local `report.url=http://odoo:8069` permite a wkhtmltopdf cargar los estilos del PDF.
+> - **Pruebas y versiones:** `npm run typecheck`, `npm run build`, `npm run server:build` y `npm test` (**154/154** en 15 archivos) en verde; Odoo actualizado a `1.21.1` / `1.6.2` con migraciones `19.0.1.21.0`, `19.0.1.21.1` y `19.0.1.6.2`.
+
 Guía paso a paso para configurar un mueble a medida en el configurador 3D y añadirlo al carrito de Odoo. El **despiece y los cortes son facultad interna del fabricante**: el cliente solo ve precio, peso y resumen del mueble; el fabricante consulta el despiece histórico en Odoo. Las capturas se generan automáticamente contra el despliegue Docker real (`Odoo 19 + BFF + Nginx/SPA`) con `npm run docs:screenshots`; por eso reflejan el **catálogo, moneda, tema visual y precios vigentes en Odoo** en el momento de generarlas.
 
 - **URL local de integración:** <http://localhost:8080/configurador/>
@@ -174,7 +183,7 @@ Estos son los 7 materiales, 5 tipos de material, 7 colores y 2 herrajes sembrado
 - **Mostrar cotas:** activa/desactiva las etiquetas de medidas sobre la escena 3D.
 - **Silueta humana de referencia:** muestra una silueta realista de persona de pie junto al mueble, con los pies apoyados en el piso y una sombra de contacto; la **estatura de referencia** se ajusta entre 100 y 230 cm (175 cm por defecto).
 - **Comprobaciones:** si todo es válido aparece *«Todo correcto: la configuración es válida y puede añadirse al carrito»*. Si hay errores o avisos se listan con su severidad; los errores bloquean el carrito y los avisos solo informan.
-- **Proyecto:** en el inspector derecho puedes **Exportar JSON** (esquema versionado `2.0.0`, sin precios) e **Importar JSON**; el archivo importado se normaliza frente al catálogo actual (arquetipo activo, límites, materiales, vista y paso), se valida con Zod y las reglas de negocio antes de aplicarse y nunca restaura una configuración inválida.
+- **Proyecto:** en el inspector derecho puedes **Exportar JSON** (esquema versionado `3.0.0`, sin precios) e **Importar JSON**; el archivo importado se normaliza frente al catálogo actual (arquetipo activo, límites, materiales, vista y paso), se valida con Zod y las reglas de negocio antes de aplicarse y nunca restaura una configuración inválida.
 
 ---
 
@@ -287,7 +296,8 @@ Configuración lista para pegar en **Importar JSON**:
 
 ```json
 {
-  "schemaVersion": "2.0.0",
+  "schemaVersion": "3.0.0",
+  "type": "under_stairs_cabinet",
   "archetype": "under_stairs_cabinet",
   "units": "cm",
   "dimensions": {
@@ -296,8 +306,28 @@ Configuración lista para pegar en **Importar JSON**:
     "heightLeftCm": 190,
     "heightRightCm": 110
   },
-  "topCompartment": { "enabled": true, "heightCm": 35 },
-  "interior": { "shelvesCount": 3, "verticalDivisionsPerShelf": 1, "drawersCount": 2, "drawerGapMm": 4 },
+  "params": {
+    "topCompartment": {
+      "enabled": true,
+      "heightCm": 35
+    },
+    "interior": {
+      "shelvesCount": 3,
+      "verticalDivisionsPerShelf": 1,
+      "drawersCount": 2,
+      "drawerGapMm": 4
+    },
+    "backPanel": {
+      "enabled": false,
+      "materialId": "mel-white-18",
+      "thicknessMode": "custom",
+      "thicknessMm": 3
+    },
+    "doors": {
+      "mode": "none",
+      "opening": "left"
+    }
+  },
   "materials": {
     "primaryId": "mel-white-18",
     "secondaryId": "mel-oak-18",
@@ -305,7 +335,7 @@ Configuración lista para pegar en **Importar JSON**:
   },
   "viewport": {
     "mode": "wizard",
-    "stepIndex": 5,
+    "stepId": "resumen",
     "showDimensions": true,
     "showHumanScale": false,
     "humanHeightCm": 175,
@@ -342,7 +372,8 @@ Configuración lista para pegar en **Importar JSON**:
 
 ```json
 {
-  "schemaVersion": "2.0.0",
+  "schemaVersion": "3.0.0",
+  "type": "bench",
   "archetype": "custom_bench",
   "units": "cm",
   "dimensions": {
@@ -351,8 +382,28 @@ Configuración lista para pegar en **Importar JSON**:
     "heightLeftCm": 45,
     "heightRightCm": 45
   },
-  "topCompartment": { "enabled": false, "heightCm": 35 },
-  "interior": { "shelvesCount": 1, "verticalDivisionsPerShelf": 1, "drawersCount": 1, "drawerGapMm": 4 },
+  "params": {
+    "topCompartment": {
+      "enabled": false,
+      "heightCm": 35
+    },
+    "interior": {
+      "shelvesCount": 1,
+      "verticalDivisionsPerShelf": 1,
+      "drawersCount": 1,
+      "drawerGapMm": 4
+    },
+    "backPanel": {
+      "enabled": false,
+      "materialId": "mel-white-18",
+      "thicknessMode": "custom",
+      "thicknessMm": 3
+    },
+    "doors": {
+      "mode": "none",
+      "opening": "left"
+    }
+  },
   "materials": {
     "primaryId": "mel-graphite-18",
     "secondaryId": "mel-oak-18",
@@ -360,7 +411,7 @@ Configuración lista para pegar en **Importar JSON**:
   },
   "viewport": {
     "mode": "wizard",
-    "stepIndex": 5,
+    "stepId": "resumen",
     "showDimensions": true,
     "showHumanScale": false,
     "humanHeightCm": 175,

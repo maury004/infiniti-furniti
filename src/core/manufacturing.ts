@@ -1,5 +1,5 @@
 import { buildBom, type FabricationOperationLine } from "./bom";
-import { findArchetype, findHardware, materialTypeLabel, requireMaterial } from "./catalog";
+import { findArchetype, materialTypeLabel, requireMaterial } from "./catalog";
 import { solveGeometry } from "./geometry";
 import { optimizeFurnitureCuts, type CutPlanSummary, type GrainAxis } from "./nesting";
 import type { Catalog, ConfiguratorState, MaterialSpec, UnitSystem } from "./schema";
@@ -87,6 +87,7 @@ export interface ManufacturingSheetSnapshot {
 export interface ManufacturingSnapshot {
   schemaVersion: "1.0.0";
   catalogVersion: string;
+  pricingVersion: string;
   displayName: string;
   archetype: string;
   archetypeLabel: string;
@@ -106,6 +107,13 @@ export interface ManufacturingSnapshot {
   };
   materials: ManufacturingMaterialSnapshot[];
   materialTypeIds: string[];
+  accessories: Array<{
+    role: string;
+    hardwareCode: string;
+    label: string;
+    quantity: number;
+    uom: string;
+  }>;
   needsFinishing: boolean;
   pieces: ManufacturingPieceSnapshot[];
   cutPlan: {
@@ -136,8 +144,19 @@ export interface ManufacturingSnapshot {
     costTotalCents: number;
     marginPct: number;
     marginCents: number;
+    roundingRule?: string;
+    roundingAdjustmentCents?: number;
     totalCents: number;
     operations: FabricationOperationLine[];
+    boardsCostCents?: number;
+    offcutsCostCents?: number;
+    boards?: unknown[];
+    offcuts?: unknown[];
+    edgeBands?: unknown[];
+    hardware?: unknown[];
+    drawers?: unknown[];
+    doors?: unknown[];
+    breakdown?: unknown;
   };
 }
 
@@ -332,16 +351,13 @@ export function buildManufacturingSnapshot(
       quantity: round3(lengthM),
     });
   }
-  const hardware = findHardware(catalog, state.materials.hardwareId);
-  const drawerColumns = Math.max(1, state.interior.verticalDivisionsPerShelf + 1);
-  const hardwareQuantity = state.interior.drawersCount * drawerColumns;
-  if (hardware && hardwareQuantity > 0) {
+  for (const line of bom.hardware) {
     components.push({
       kind: "hardware",
-      code: hardware.id,
-      label: hardware.label,
-      uom: "unit",
-      quantity: hardwareQuantity,
+      code: line.hardwareId,
+      label: line.label,
+      uom: line.uom === "m" ? "m" : "unit",
+      quantity: round3(line.qty),
     });
   }
   const kindOrder: Record<ManufacturingComponentKind, number> = {
@@ -392,6 +408,7 @@ export function buildManufacturingSnapshot(
   return {
     schemaVersion: "1.0.0",
     catalogVersion: catalog.version,
+    pricingVersion: bom.breakdown.pricingVersion,
     displayName: describeManufacturingConfiguration(state, catalog),
     archetype: state.archetype,
     archetypeLabel: archetype?.label ?? state.archetype,
@@ -403,14 +420,24 @@ export function buildManufacturingSnapshot(
       heightRightCm: state.dimensions.heightRightCm,
     },
     interior: {
-      shelvesCount: state.interior.shelvesCount,
-      verticalDivisionsPerShelf: state.interior.verticalDivisionsPerShelf,
-      drawersCount: state.interior.drawersCount,
-      drawerGapMm: state.interior.drawerGapMm,
-      doorsMode: state.doors?.mode ?? "none",
+      shelvesCount: state.params.interior.shelvesCount,
+      verticalDivisionsPerShelf: state.params.interior.verticalDivisionsPerShelf,
+      drawersCount: state.params.interior.drawersCount,
+      drawerGapMm: state.params.interior.drawerGapMm,
+      doorsMode: state.params.doors?.mode ?? "none",
     },
     materials,
     materialTypeIds,
+    accessories: model.accessories.map((placement) => {
+      const hardware = catalog.hardware.find((item) => item.id === placement.hardwareId);
+      return {
+        role: placement.role,
+        hardwareCode: placement.hardwareId,
+        label: hardware?.label ?? placement.hardwareId,
+        quantity: round3(placement.quantity),
+        uom: placement.unit,
+      };
+    }),
     needsFinishing: pieces.some((piece) => piece.edgeLengthMm > 0),
     pieces,
     cutPlan: {
@@ -441,8 +468,19 @@ export function buildManufacturingSnapshot(
       costTotalCents: bom.totals.costTotalCents,
       marginPct: catalog.pricing.marginPct,
       marginCents: bom.totals.marginCents,
+      roundingRule: bom.breakdown.roundingRule,
+      roundingAdjustmentCents: bom.breakdown.roundingAdjustmentCents,
       totalCents: bom.totals.totalCents,
       operations: bom.fabricationOperations,
+      boardsCostCents: bom.breakdown.boardsCostCents,
+      offcutsCostCents: bom.breakdown.offcutsCostCents,
+      boards: bom.breakdown.boards,
+      offcuts: bom.breakdown.offcuts,
+      edgeBands: bom.breakdown.edgeBands,
+      hardware: bom.breakdown.hardware,
+      drawers: bom.breakdown.drawers,
+      doors: bom.breakdown.doors,
+      breakdown: bom.breakdown,
     },
   };
 }

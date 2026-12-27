@@ -15,6 +15,8 @@ export function buildThemeCssVariables(theme: Theme): ThemeCssVariables {
     "--surface": tokens.surface,
     "--surface-rgb": rgbChannels(hexToRgb(tokens.surface)),
     "--surface-2": tokens.surface2,
+    "--menu-bg": tokens.menu,
+    "--menu-ink": tokens.menuInk,
     "--ink": tokens.ink,
     "--ink-rgb": rgbChannels(hexToRgb(tokens.ink)),
     "--ink-soft": tokens.inkSoft,

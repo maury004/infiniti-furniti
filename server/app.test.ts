@@ -56,7 +56,12 @@ describe("BFF", () => {
       1220, 2400,
     ]);
     expect(body.edgeBands).toHaveLength(2);
-    expect(body.edgeBands[0].pricePerMeterCents).toBe(250);
+    expect(body.edgeBands[0]).not.toHaveProperty("pricePerMeterCents");
+    expect(body.materials[0]).not.toHaveProperty("pricePerM2Cents");
+    expect(body.hardware[0]).not.toHaveProperty("unitPriceCents");
+    expect(body.pricing).not.toHaveProperty("marginPct");
+    expect(body.pricing).not.toHaveProperty("edgeBandingPricePerMeterCents");
+    expect(body.pricing.pricingVersion).toBe("test-pricing-1");
     expect(body.materialTypes).toHaveLength(2);
     expect(body.materialTypes[0]).toMatchObject({ id: "melamine", label: "Melamina" });
     expect(body.colors).toHaveLength(2);
@@ -266,12 +271,8 @@ describe("BFF", () => {
         assemblyCostPerHourCents: 1500,
         finishingDurationMinutes: 30,
         finishingCostPerHourCents: 1300,
+        fabricationFeeFixedCents: 1000,
       },
-      archetypes: testCatalog.archetypes.map((archetype) =>
-        archetype.code === "under_stairs_cabinet"
-          ? { ...archetype, fabricationFeeFixedCents: 1000 }
-          : archetype
-      ),
     };
     const app = buildApp({
       config,
@@ -284,19 +285,95 @@ describe("BFF", () => {
     });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.totals.fabricationOperationsCents).toBe(2375);
-    expect(body.totals.fabricationFeeFixedCents).toBe(1000);
-    expect(body.totals.fabricationFeeCents).toBe(3375);
-    expect(body.totals.costTotalCents).toBe(body.totals.subtotalCents + 3375);
-    expect(body.totals.marginCents).toBe(
-      Math.round((body.totals.costTotalCents * feeCatalog.pricing.marginPct) / 100)
-    );
-    expect(body.totals.totalCents).toBe(body.totals.costTotalCents + body.totals.marginCents);
+    // La respuesta pública del carrito solo expone el presupuesto público.
+    expect(body.totals).toMatchObject({
+      currency: "EUR",
+      taxIncluded: false,
+      valid: true,
+      pricingVersion: "test-pricing-1",
+    });
+    expect(typeof body.totals.totalCents).toBe("number");
+    expect(body.totals).not.toHaveProperty("fabricationFeeCents");
+    expect(body.totals).not.toHaveProperty("marginCents");
+    expect(body.totals).not.toHaveProperty("costTotalCents");
     expect(odoo.calls[0]?.unitPriceCents).toBe(body.totals.totalCents);
+    const sentTotals = odoo.calls[0]?.totals as Record<string, unknown>;
+    expect(sentTotals).toMatchObject({
+      fabricationOperationsCents: 2375,
+      fabricationFeeFixedCents: 1000,
+      fabricationFeeCents: 3375,
+    });
+    expect(sentTotals.costTotalCents).toBe(
+      (sentTotals.subtotalCents as number) + 3375
+    );
     const snapshot = JSON.parse(odoo.calls[0]!.manufacturingSnapshot.json);
     expect(snapshot.costs.fabricationFeeCents).toBe(3375);
     expect(snapshot.costs.operations).toHaveLength(3);
     expect(snapshot.costs.totalCents).toBe(body.totals.totalCents);
+    expect(snapshot.pricingVersion).toBe("test-pricing-1");
+    expect(snapshot.costs.breakdown).toMatchObject({ visibility: "internal" });
+  });
+
+  it("expone un catálogo público sanitizado y un endpoint de presupuesto sin costos internos", async () => {
+    const odoo = fakeOdoo();
+    const app = buildApp({ config, odoo });
+    const catalogResponse = await app.request("/api/v1/catalog");
+    const catalogText = await catalogResponse.text();
+    expect(catalogResponse.status).toBe(200);
+    for (const internalKey of [
+      "marginPct",
+      "fabricationFeeFixedCents",
+      "costPerHourCents",
+      "operationDurationMinutes",
+      "pricePerM2Cents",
+      "unitPriceCents",
+      "pricePerMeterCents",
+      "costPerBoardCents",
+      "fabricationOperations",
+      "doorHardwareRules",
+    ]) {
+      expect(catalogText).not.toContain(internalKey);
+    }
+    const catalogBody = JSON.parse(catalogText);
+    expect(catalogBody.pricing.pricingVersion).toBe("test-pricing-1");
+    expect(catalogBody.materials[0].boardSizes).toHaveLength(2);
+    expect(catalogBody.materials[0].boardSizes[0]).not.toHaveProperty("costPerBoardCents");
+
+    const quoteResponse = await app.request("/api/v1/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: makeState() }),
+    });
+    expect(quoteResponse.status).toBe(200);
+    const quote = await quoteResponse.json();
+    expect(quote).toMatchObject({
+      currency: "EUR",
+      taxIncluded: false,
+      valid: true,
+      pricingVersion: "test-pricing-1",
+    });
+    expect(typeof quote.totalCents).toBe("number");
+    expect(typeof quote.weightKg).toBe("number");
+    expect(quote).not.toHaveProperty("costTotalCents");
+    expect(quote).not.toHaveProperty("marginCents");
+    expect(quote).not.toHaveProperty("operations");
+    expect(quote).not.toHaveProperty("breakdown");
+    expect(quote).not.toHaveProperty("fabricationFeeCents");
+
+    const invalidResponse = await app.request("/api/v1/quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        state: makeState({
+          interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 1 },
+        }),
+      }),
+    });
+    expect(invalidResponse.status).toBe(400);
+    const invalidBody = await invalidResponse.json();
+    expect(invalidBody.error.code).toBe("INVALID_CONFIGURATION");
+    expect(invalidBody.error.details[0]).toHaveProperty("field");
+    expect(invalidBody.error.details[0]).not.toHaveProperty("costCents");
   });
 
   it("reenvía la imagen de referencia del mueble si el cliente la envía", async () => {
@@ -380,7 +457,7 @@ describe("BFF", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.payload).toMatchObject({
       code: "under_stairs_cabinet",
-      state: { interior: { verticalDivisionsPerShelf: 2 } },
+      state: { type: "under_stairs_cabinet", params: { interior: { verticalDivisionsPerShelf: 2 } } },
       referencePriceCents: expect.any(Number),
       referenceImage,
     });
@@ -517,6 +594,7 @@ describe("BFF", () => {
     const odoo = fakeOdoo({ getCatalog: async () => dynamicCatalog });
     const app = buildApp({ config, odoo });
     const state = makeState({
+      type: "bench",
       archetype: "recibidor",
       dimensions: { widthCm: 140, depthCm: 40, heightLeftCm: 45, heightRightCm: 45 },
       interior: { shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 0, drawerGapMm: 4 },

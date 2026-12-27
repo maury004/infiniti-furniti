@@ -1,13 +1,19 @@
 import { useRef, useState } from "react";
-import type { Catalog, ConfiguratorState } from "../core";
-import { formatKg, formatMoney, formatNumber } from "./format";
+import type { Catalog, ConfiguratorState, MaterialListSummary, PublicQuote } from "../core";
+import { formatKg, formatMoney } from "./format";
+import { MaterialSummary } from "./MaterialSummary";
 
-type Bom = ReturnType<typeof import("../core").buildBom>;
+type QuoteStatus = "idle" | "loading" | "ready" | "error";
 
 interface InspectorProps {
   catalog: Catalog;
   config: ConfiguratorState;
-  bom: Bom;
+  quote: PublicQuote | null;
+  quoteStatus: QuoteStatus;
+  quoteError: string | null;
+  materialSummary: MaterialListSummary | null;
+  detailedMaterials: boolean;
+  showProjectTools: boolean;
   onImport: (raw: unknown) => boolean;
   onExport: () => string;
 }
@@ -15,14 +21,19 @@ interface InspectorProps {
 export function Inspector({
   catalog,
   config,
-  bom,
+  quote,
+  quoteStatus,
+  quoteError,
+  materialSummary,
+  detailedMaterials,
+  showProjectTools,
   onImport,
   onExport,
 }: InspectorProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
-  const { totals } = bom;
-  const currency = totals.currency;
+  const currency = quote?.currency ?? catalog.currency;
+  const calculating = quoteStatus === "loading" || (!quote && quoteStatus !== "error");
 
   const handleExport = () => {
     const json = onExport();
@@ -67,109 +78,85 @@ export function Inspector({
           <h2 id="summary-title">Resumen del mueble</h2>
           <span className="pill">{catalog.version}</span>
         </header>
-        <div className="summary-price">
-          <strong>{formatMoney(totals.totalCents, currency)}</strong>
+        <div className="summary-price" aria-live="polite">
+          {calculating ? (
+            <strong className="summary-price__loading">Calculando precio…</strong>
+          ) : quote ? (
+            <strong>{formatMoney(quote.totalCents, currency)}</strong>
+          ) : (
+            <strong>—</strong>
+          )}
           <span>sin impuestos</span>
         </div>
         <dl className="stat-grid">
           <div>
             <dt>Peso estimado</dt>
-            <dd>{formatKg(totals.weightKg)}</dd>
+            <dd>{quote ? formatKg(quote.weightKg) : "-"}</dd>
           </div>
           <div>
             <dt>Cajones</dt>
-            <dd>{config.interior.drawersCount}</dd>
+            <dd>{config.params.interior.drawersCount}</dd>
           </div>
         </dl>
-        <table className="breakdown">
-          <caption className="sr-only">Desglose de costes sin impuestos</caption>
-          <tbody>
-            <tr>
-              <th scope="row">Tableros</th>
-              <td>{formatMoney(totals.materialCostCents, currency)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Canto</th>
-              <td>{formatMoney(totals.edgeBandingCostCents, currency)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Herrajes</th>
-              <td>{formatMoney(totals.hardwareCostCents, currency)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Subtotal materiales</th>
-              <td>{formatMoney(totals.subtotalCents, currency)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Fee de fabricación</th>
-              <td>{formatMoney(totals.fabricationFeeCents, currency)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Costo total</th>
-              <td>{formatMoney(totals.costTotalCents, currency)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Margen ({formatNumber(catalog.pricing.marginPct, 1)} %)</th>
-              <td>{formatMoney(totals.marginCents, currency)}</td>
-            </tr>
-            <tr className="breakdown__total">
-              <th scope="row">Total sin impuestos</th>
-              <td>{formatMoney(totals.totalCents, currency)}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="fineprint">
-          Impuestos, envío y precio definitivo se calculan en Odoo al añadir al carrito y finalizar el pedido.
-        </p>
-      </section>
-
-      {bom.hardware.length > 0 && (
-        <section className="card" aria-labelledby="hardware-title">
-          <header className="card-head">
-            <h2 id="hardware-title">Herrajes</h2>
-          </header>
-          <ul className="hardware-list">
-            {bom.hardware.map((line) => (
-              <li key={line.hardwareId}>
-                <span>
-                  {line.qty} × {line.label}
-                </span>
-                <span>{formatMoney(line.totalCents, currency)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="card" aria-labelledby="project-title">
-        <header className="card-head">
-          <h2 id="project-title">Proyecto</h2>
-        </header>
-        <div className="project-actions">
-          <button type="button" className="btn btn--ghost" onClick={handleExport}>
-            Exportar JSON
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => fileRef.current?.click()}>
-            Importar JSON
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json,.json"
-            className="sr-only"
-            aria-label="Importar configuración en JSON"
-            onChange={(event) => void handleFile(event.target.files?.[0])}
+        {materialSummary && (
+          <MaterialSummary
+            summary={materialSummary}
+            units={config.units}
+            detailed={detailedMaterials}
           />
-        </div>
-        {importMessage && (
-          <p className="fineprint" role="status">
-            {importMessage}
-          </p>
         )}
         <p className="fineprint">
-          El JSON exportado usa el esquema versionado v{config.schemaVersion} y no contiene precios.
+          El precio final incluye tableros, cantos, herrajes, armado y acabados.
+        </p>
+        {quoteError && (
+          <p className="issue issue--error" role="alert">
+            <span className="issue__badge">Error</span>
+            <span>{quoteError}</span>
+          </p>
+        )}
+        {quote?.warnings?.map((warning) => (
+          <p className="issue issue--warning" key={warning}>
+            <span className="issue__badge">Aviso</span>
+            <span>{warning}</span>
+          </p>
+        ))}
+        <p className="fineprint">
+          Impuestos, envío y precio definitivo se calculan en Odoo al añadir al carrito y finalizar el
+          pedido.
         </p>
       </section>
+
+      {showProjectTools && (
+        <section className="card" aria-labelledby="project-title">
+          <header className="card-head">
+            <h2 id="project-title">Proyecto</h2>
+          </header>
+          <div className="project-actions">
+            <button type="button" className="btn btn--ghost" onClick={handleExport}>
+              Exportar JSON
+            </button>
+            <button type="button" className="btn btn--ghost" onClick={() => fileRef.current?.click()}>
+              Importar JSON
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="Importar configuración en JSON"
+              onChange={(event) => void handleFile(event.target.files?.[0])}
+            />
+          </div>
+          {importMessage && (
+            <p className="fineprint" role="status">
+              {importMessage}
+            </p>
+          )}
+          <p className="fineprint">
+            El JSON exportado usa el esquema versionado v{config.schemaVersion} y no contiene precios.
+          </p>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 from . import infiniti_edgeband
+from . import infiniti_furniture_type
 from . import infiniti_material_type
 from . import infiniti_material_color
 from . import infiniti_material
@@ -7,3 +8,5 @@ from . import infiniti_board_size
 from . import infiniti_hardware
 from . import infiniti_settings
 from . import infiniti_configuration
+from . import infiniti_pricing
+from . import infiniti_print_template

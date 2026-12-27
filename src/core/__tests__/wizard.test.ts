@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  WIZARD_STEPS,
   applyArchetypeDefaults,
   getStepIssues,
   getStepStatuses,
+  getWizardSteps,
   issueStep,
   normalizeStateForCatalog,
   stepHasBlockingErrors,
@@ -15,14 +15,29 @@ import type { Catalog } from "../schema";
 import { makeState, testCatalog } from "./fixtures";
 
 describe("asistente de parametrización", () => {
-  it("define los seis pasos del asistente con sus títulos", () => {
-    expect(WIZARD_STEPS.map((step) => step.title)).toEqual([
+  it("obtiene del tipo los pasos por defecto con sus títulos", () => {
+    expect(getWizardSteps(makeState()).map((step) => step.title)).toEqual([
       "Arquetipo",
       "Dimensiones",
       "Maletero",
       "Interior",
       "Materiales",
       "Resumen",
+    ]);
+    const bench = makeState({ archetype: "custom_bench", type: "bench" });
+    expect(getWizardSteps(bench).map((step) => step.id)).toEqual([
+      "arquetipo",
+      "dimensiones",
+      "maletero",
+      "interior",
+      "materiales",
+      "resumen",
+    ]);
+    const dimensionKeys = getWizardSteps(bench)[1]!.fields.map((field) => field.key);
+    expect(dimensionKeys).toEqual([
+      "dimensions.widthCm",
+      "dimensions.depthCm",
+      "dimensions.heightLeftCm",
     ]);
   });
 
@@ -40,13 +55,23 @@ describe("asistente de parametrización", () => {
       heightLeftCm: 190,
       heightRightCm: 190,
     });
-    expect(bench.interior).toEqual({ shelvesCount: 3, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 4 });
+    expect(bench.params.interior).toEqual({
+      shelvesCount: 3,
+      verticalDivisionsPerShelf: 0,
+      drawersCount: 2,
+      drawerGapMm: 4,
+    });
     expect(bench.materials.primaryId).toBe("mel-white-18");
     expect(bench.materials.secondaryId).toBe("mel-oak-18");
 
     const back = switchArchetype(bench, testCatalog, "under_stairs_cabinet");
     expect(back.archetype).toBe("under_stairs_cabinet");
-    expect(back.interior).toEqual({ shelvesCount: 3, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 4 });
+    expect(back.params.interior).toEqual({
+      shelvesCount: 3,
+      verticalDivisionsPerShelf: 0,
+      drawersCount: 2,
+      drawerGapMm: 4,
+    });
     expect(back.dimensions.heightLeftCm).toBe(190);
     expect(back.dimensions.heightRightCm).toBe(190);
   });
@@ -95,7 +120,12 @@ describe("asistente de parametrización", () => {
       heightLeftCm: 60,
       heightRightCm: 60,
     });
-    expect(next.interior).toEqual({ shelvesCount: 1, verticalDivisionsPerShelf: 1, drawersCount: 0, drawerGapMm: 6 });
+    expect(next.params.interior).toEqual({
+      shelvesCount: 1,
+      verticalDivisionsPerShelf: 1,
+      drawersCount: 0,
+      drawerGapMm: 6,
+    });
     expect(next.materials.primaryId).toBe("mel-oak-18");
     expect(next.materials.secondaryId).toBe("mel-oak-18");
     expect(validateConfig(next, restricted).valid).toBe(true);
@@ -106,7 +136,7 @@ describe("asistente de parametrización", () => {
       units: "mm",
       viewport: {
         mode: "expert",
-        stepIndex: 3,
+        stepId: "interior",
         showDimensions: false,
         showHumanScale: true,
         humanHeightCm: 180,
@@ -123,7 +153,12 @@ describe("asistente de parametrización", () => {
       heightLeftCm: 45,
       heightRightCm: 45,
     });
-    expect(next.interior).toEqual({ shelvesCount: 1, verticalDivisionsPerShelf: 0, drawersCount: 1, drawerGapMm: 4 });
+    expect(next.params.interior).toEqual({
+      shelvesCount: 1,
+      verticalDivisionsPerShelf: 0,
+      drawersCount: 1,
+      drawerGapMm: 4,
+    });
     expect(next.materials).toEqual({
       primaryId: "mel-oak-18",
       secondaryId: "mel-white-18",
@@ -134,7 +169,7 @@ describe("asistente de parametrización", () => {
     expect(validateConfig(next, testCatalog).valid).toBe(true);
   });
 
-  it("normaliza un estado persistido obsoleto frente al catálogo actual", () => {
+  it("normaliza un estado persistido obsoleto y recoloca el paso actual", () => {
     const legacy = makeState({
       archetype: "arquetipo_eliminado",
       dimensions: { widthCm: 10, depthCm: 5, heightLeftCm: 999, heightRightCm: 1 },
@@ -148,7 +183,7 @@ describe("asistente de parametrización", () => {
         ...makeState().viewport,
         humanHeightCm: 999,
         openFactor: 5,
-        stepIndex: 99,
+        stepId: "paso_eliminado",
       },
     });
 
@@ -160,7 +195,12 @@ describe("asistente de parametrización", () => {
       heightLeftCm: 300,
       heightRightCm: 30,
     });
-    expect(normalized.interior).toEqual({ shelvesCount: 12, verticalDivisionsPerShelf: 6, drawersCount: 8, drawerGapMm: 20 });
+    expect(normalized.params.interior).toEqual({
+      shelvesCount: 12,
+      verticalDivisionsPerShelf: 6,
+      drawersCount: 8,
+      drawerGapMm: 20,
+    });
     expect(normalized.materials).toEqual({
       primaryId: "mel-white-18",
       secondaryId: "mel-oak-18",
@@ -168,7 +208,7 @@ describe("asistente de parametrización", () => {
     });
     expect(normalized.viewport.humanHeightCm).toBe(230);
     expect(normalized.viewport.openFactor).toBe(1);
-    expect(normalized.viewport.stepIndex).toBe(WIZARD_STEPS.length - 1);
+    expect(normalized.viewport.stepId).toBe("dimensiones");
   });
 
   it("normaliza estados válidos sin alterar sus valores", () => {
@@ -177,36 +217,61 @@ describe("asistente de parametrización", () => {
     expect(normalized).toEqual(state);
   });
 
-  it("clasifica incidencias por paso y bloquea solo con errores", () => {
+  it("clasifica incidencias por campo y bloquea solo con errores", () => {
     const badGap = validateConfig(
-      makeState({ interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 1 } }),
+      makeState({
+        interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 1 },
+      }),
       testCatalog
     );
-    expect(getStepIssues(badGap, "interior").some((issue) => issue.code === "OUT_OF_RANGE")).toBe(true);
-    expect(stepHasBlockingErrors(badGap, "interior")).toBe(true);
-    expect(stepHasBlockingErrors(badGap, "dimensiones")).toBe(false);
-    expect(
-      issueStep({ code: "X", message: "x", field: "topCompartment.heightCm", severity: "error" })
-    ).toBe("maletero");
-    expect(issueStep({ code: "UNKNOWN_ARCHETYPE", message: "x", severity: "error" })).toBe(
-      "arquetipo"
+    const steps = getWizardSteps(
+      makeState({
+        interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 1 },
+      })
     );
     expect(
-      issueStep({ code: "X", message: "x", field: "materials.primaryId", severity: "error" })
+      getStepIssues(badGap, "interior", steps).some((issue) => issue.code === "OUT_OF_RANGE")
+    ).toBe(true);
+    expect(stepHasBlockingErrors(badGap, "interior", steps)).toBe(true);
+    expect(stepHasBlockingErrors(badGap, "dimensiones", steps)).toBe(false);
+
+    const defaultSteps = getWizardSteps(makeState());
+    expect(
+      issueStep(
+        {
+          code: "X",
+          message: "x",
+          field: "params.topCompartment.heightCm",
+          severity: "error",
+        },
+        defaultSteps
+      )
+    ).toBe("maletero");
+    expect(
+      issueStep({ code: "UNKNOWN_ARCHETYPE", message: "x", severity: "error" }, defaultSteps)
+    ).toBe("arquetipo");
+    expect(
+      issueStep(
+        { code: "X", message: "x", field: "materials.primaryId", severity: "error" },
+        defaultSteps
+      )
     ).toBe("materiales");
 
-    const warning = validateConfig(
-      makeState({ dimensions: { widthCm: 120, depthCm: 45, heightLeftCm: 120, heightRightCm: 120 } }),
-      testCatalog
-    );
+    const warningState = makeState({
+      dimensions: { widthCm: 120, depthCm: 45, heightLeftCm: 120, heightRightCm: 120 },
+    });
+    const warning = validateConfig(warningState, testCatalog);
+    const warningSteps = getWizardSteps(warningState);
     expect(warning.valid).toBe(true);
-    expect(getStepStatuses(warning).dimensiones).toBe("warning");
-    expect(stepHasBlockingErrors(warning, "dimensiones")).toBe(false);
+    expect(getStepStatuses(warning, warningSteps).dimensiones).toBe("warning");
+    expect(stepHasBlockingErrors(warning, "dimensiones", warningSteps)).toBe(false);
   });
 
   it("marca todos los pasos como correctos en una configuración válida", () => {
-    const statuses = getStepStatuses(validateConfig(makeState(), testCatalog));
-    for (const step of WIZARD_STEPS) {
+    const state = makeState();
+    const steps = getWizardSteps(state);
+    const statuses = getStepStatuses(validateConfig(state, testCatalog), steps);
+    for (const step of steps) {
       expect(statuses[step.id]).toBe("ok");
     }
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeInteriorBounds, solveGeometry } from "../geometry";
-import { getStepIssues } from "../wizard";
+import { getStepIssues, getWizardSteps } from "../wizard";
 import { validateConfig } from "../validation";
 import { makeState, testCatalog } from "./fixtures";
 
@@ -305,7 +305,7 @@ describe("geometría paramétrica", () => {
     const disabled = validateConfig(makeState(), requiredCatalog);
     expect(disabled.valid).toBe(false);
     expect(disabled.errors.some((e) => e.code === "BACK_PANEL_REQUIRED")).toBe(true);
-    expect(getStepIssues(disabled, "materiales").some((e) => e.code === "BACK_PANEL_REQUIRED")).toBe(true);
+    expect(getStepIssues(disabled, "materiales", getWizardSteps(makeState())).some((e) => e.code === "BACK_PANEL_REQUIRED")).toBe(true);
 
     const invalidThickness = validateConfig(
       makeState({
@@ -318,7 +318,7 @@ describe("geometría paramétrica", () => {
       }),
       testCatalog
     );
-    expect(invalidThickness.errors.some((e) => e.field === "backPanel.thicknessMm")).toBe(true);
+    expect(invalidThickness.errors.some((e) => e.field === "params.backPanel.thicknessMm")).toBe(true);
 
     const valid = validateConfig(
       makeState({
@@ -387,7 +387,7 @@ describe("validación", () => {
       testCatalog
     );
     expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.field === "interior.drawerGapMm")).toBe(true);
+    expect(result.errors.some((e) => e.field === "params.interior.drawerGapMm")).toBe(true);
   });
 
   it("bloquea materiales desconocidos", () => {
@@ -427,7 +427,7 @@ describe("validación", () => {
       testCatalog
     );
     expect(outside.valid).toBe(false);
-    expect(outside.errors.some((e) => e.field === "interior.verticalDivisionsPerShelf")).toBe(true);
+    expect(outside.errors.some((e) => e.field === "params.interior.verticalDivisionsPerShelf")).toBe(true);
 
     const narrow = validateConfig(
       makeState({
@@ -467,7 +467,7 @@ describe("validación", () => {
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.field === "dimensions.widthCm")).toBe(false);
     expect(result.errors.some((e) => e.field === "dimensions.heightLeftCm")).toBe(true);
-    expect(result.errors.some((e) => e.field === "interior.shelvesCount")).toBe(true);
+    expect(result.errors.some((e) => e.field === "params.interior.shelvesCount")).toBe(true);
     expect(result.errors.some((e) => e.field === "dimensions.heightRightCm")).toBe(false);
   });
 

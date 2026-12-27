@@ -14,13 +14,14 @@
     <template id="report_despiece_document">
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="o">
-                <t t-call="web.external_layout">
-                    <t t-set="data" t-value="o.report_data()"/>
+                <t t-set="company" t-value="o.company_id"/>
+                <t t-set="data" t-value="o.report_data()"/>
+                <t t-set="layout_document_title" t-value="'Despiece de fabricación'"/>
+                <t t-call="{{ data['layout_key'] or 'web.external_layout_bold' }}">
                     <t t-set="snapshot" t-value="data['snapshot']"/>
                     <t t-set="totals" t-value="data['totals']"/>
                     <t t-set="dimensions" t-value="data['dimensions']"/>
                     <div class="page">
-                        <h2>Despiece de fabricación</h2>
                         <div class="row mb-3">
                             <div class="col-6">
                                 <p><strong>Mueble:</strong> <span t-out="snapshot.get('displayName') or o.name"/></p>
@@ -42,7 +43,7 @@
                             </div>
                         </div>
 
-                        <t t-if="data['reference_image_data_url']">
+                        <t t-if="data['show_reference_image'] and data['reference_image_data_url']">
                             <div class="mb-3">
                                 <h4>Referencia visual del mueble</h4>
                                 <img t-att-src="data['reference_image_data_url']"
@@ -63,13 +64,39 @@
                         </div>
 
                         <t t-set="costs" t-value="data['costs']"/>
-                        <t t-if="costs">
+                        <t t-if="data['show_costs'] and costs">
                             <h4>Costos de fabricación (uso interno)</h4>
                             <table class="table table-sm o_main_table">
                                 <tbody>
                                     <tr>
                                         <th>Tableros (material)</th>
                                         <td class="text-end"><span t-out="costs.get('materialCostCents', 0) / 100.0"/> <span t-out="costs.get('currency') or snapshot.get('currency') or ''"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Tableros nuevos usados</th>
+                                        <td class="text-end"><span t-out="costs.get('boardsCostCents', 0) / 100.0"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>Retazos reutilizados</th>
+                                        <td class="text-end"><span t-out="costs.get('offcutsCostCents', 0) / 100.0"/></td>
+                                    </tr>
+                                    <tr t-if="(costs.get('breakdown') or {}).get('materialCostMode')">
+                                        <th>Modo de costeo de tableros</th>
+                                        <td class="text-end"><span t-out="costs.get('breakdown').get('materialCostMode')"/></td>
+                                    </tr>
+                                    <tr t-foreach="costs.get('drawers') or []" t-as="drawerLine">
+                                        <th>
+                                            <span t-out="drawerLine.get('label') or drawerLine.get('drawerTypeId')"/>
+                                            <small class="text-muted">(x<span t-out="drawerLine.get('quantity')"/> · caja <span t-out="drawerLine.get('boxPieces', 0)"/> pzas · <span t-out="drawerLine.get('assemblyMinutes', 0)"/> min)</small>
+                                        </th>
+                                        <td class="text-end"><span t-out="(drawerLine.get('assemblyCostCents') or 0) / 100.0"/></td>
+                                    </tr>
+                                    <tr t-foreach="costs.get('doors') or []" t-as="doorLine">
+                                        <th>
+                                            <span t-out="doorLine.get('label') or doorLine.get('ruleId')"/>
+                                            <small class="text-muted">(x<span t-out="doorLine.get('quantity')"/> · <span t-out="doorLine.get('style')"/> · <span t-out="doorLine.get('assemblyMinutes', 0)"/> min)</small>
+                                        </th>
+                                        <td class="text-end"><span t-out="(doorLine.get('assemblyCostCents') or 0) / 100.0"/></td>
                                     </tr>
                                     <tr>
                                         <th>Canto</th>
@@ -115,6 +142,57 @@
                                     </tr>
                                 </tbody>
                             </table>
+                            <t t-set="breakdown" t-value="costs.get('breakdown') or {}"/>
+                            <t t-set="boardLines" t-value="costs.get('boards') or breakdown.get('boards') or []"/>
+                            <t t-if="boardLines">
+                                <h5>Tableros nuevos por material</h5>
+                                <table class="table table-sm o_main_table">
+                                    <thead>
+                                        <tr>
+                                            <th>Material</th>
+                                            <th>Espesor (mm)</th>
+                                            <th>Variante / lote</th>
+                                            <th class="text-end">Cantidad</th>
+                                            <th class="text-end">m² usados</th>
+                                            <th class="text-end">Costo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="boardLines" t-as="boardLine">
+                                            <td><span t-out="boardLine.get('materialCode') or boardLine.get('materialId')"/></td>
+                                            <td><span t-out="boardLine.get('thicknessMm')"/></td>
+                                            <td><span t-out="boardLine.get('boardLabel') or '-'"/> <span t-out="boardLine.get('boardLot') or ''"/></td>
+                                            <td class="text-end"><span t-out="boardLine.get('boardCount')"/></td>
+                                            <td class="text-end"><span t-out="boardLine.get('usedAreaM2') if boardLine.get('usedAreaM2') is not None else boardLine.get('areaM2')"/></td>
+                                            <td class="text-end"><span t-out="(boardLine.get('costCents') or 0) / 100.0"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </t>
+                            <t t-set="offcutLines" t-value="costs.get('offcuts') or breakdown.get('offcuts') or []"/>
+                            <t t-if="offcutLines">
+                                <h5>Retazos reutilizados por material</h5>
+                                <table class="table table-sm o_main_table">
+                                    <thead>
+                                        <tr>
+                                            <th>Material</th>
+                                            <th>Espesor (mm)</th>
+                                            <th class="text-end">Cantidad</th>
+                                            <th class="text-end">m² usados</th>
+                                            <th class="text-end">Costo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="offcutLines" t-as="offcutLine">
+                                            <td><span t-out="offcutLine.get('materialCode') or offcutLine.get('materialId')"/></td>
+                                            <td><span t-out="offcutLine.get('thicknessMm')"/></td>
+                                            <td class="text-end"><span t-out="offcutLine.get('offcutCount')"/></td>
+                                            <td class="text-end"><span t-out="offcutLine.get('usedAreaM2') if offcutLine.get('usedAreaM2') is not None else offcutLine.get('areaM2')"/></td>
+                                            <td class="text-end"><span t-out="(offcutLine.get('costCents') or 0) / 100.0"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </t>
                             <p class="small text-muted">Desglose interno para el fabricante; no se muestra al cliente en el configurador.</p>
                         </t>
 
@@ -164,10 +242,11 @@
                             </tbody>
                         </table>
 
-                        <h4>Piezas del despiece</h4>
+                        <h4>Piezas del despiece (agrupadas)</h4>
                         <table class="table table-sm o_main_table">
                             <thead>
                                 <tr>
+                                    <th class="text-end">Cantidad</th>
                                     <th>Etiqueta</th>
                                     <th>Material</th>
                                     <th>Largo × Ancho × Espesor (mm)</th>
@@ -177,7 +256,8 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr t-foreach="data['pieces']" t-as="piece">
+                                <tr t-foreach="data['pieces_grouped'] or data['pieces']" t-as="piece">
+                                    <td class="text-end"><span t-out="piece.get('quantity', 1)"/></td>
                                     <td><span t-out="piece.get('label')"/></td>
                                     <td><span t-out="piece.get('materialCode')"/></td>
                                     <td><span t-out="piece.get('widthMm')"/> × <span t-out="piece.get('heightMm')"/> × <span t-out="piece.get('thicknessMm')"/></td>
@@ -186,6 +266,12 @@
                                     <td><span t-out="piece.get('edgeBandId') or '-'"/></td>
                                 </tr>
                             </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th colspan="2">Total de piezas</th>
+                                    <th colspan="5" class="text-end"><span t-out="totals.get('panelCount')"/></th>
+                                </tr>
+                            </tfoot>
                         </table>
 
                         <h4>Tableros y retazos</h4>

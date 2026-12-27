@@ -1,4 +1,5 @@
 import { requireMaterial } from "./catalog";
+import { solveLayoutGeometry } from "./layoutGeometry";
 import type { Catalog, ConfiguratorState, ValidationIssue } from "./schema";
 import type { GrainAxis } from "./nesting";
 
@@ -17,7 +18,21 @@ export type PanelRole =
   | "back_panel"
   | "door"
   | "drawer_front"
-  | "top_compartment_base";
+  | "top_compartment_base"
+  | "plinth"
+  | "leg"
+  | "worktop"
+  | "modesty_panel"
+  | "mirror"
+  | "corner_post"
+  | "rod"
+  | "shoe_shelf"
+  | "drawer_box"
+  | "desk_support"
+  | "pedestal_side"
+  | "panel_front"
+  | "bay_divider"
+  | "bench_top";
 
 export interface PanelBox {
   id: string;
@@ -33,11 +48,39 @@ export interface PanelBox {
   edgeBanding?: { top?: boolean; bottom?: boolean; left?: boolean; right?: boolean };
 }
 
+export type OpeningType = "drawer" | "door" | "slide";
+
 export interface Opening {
   id: string;
-  type: "drawer";
+  type: OpeningType;
   panelId: string;
   travelMm: number;
+  direction?: "left" | "right" | "up" | "down";
+}
+
+export type HardwareRole =
+  | "drawer_slide"
+  | "door_hinge"
+  | "handle"
+  | "rod"
+  | "rod_support"
+  | "leg"
+  | "slide_rail"
+  | "grommet"
+  | "hanger"
+  | "wall_fixing"
+  | "adjustable_foot"
+  | "other";
+
+export interface HardwarePlacement {
+  id: string;
+  hardwareId: string;
+  role: HardwareRole;
+  quantity: number;
+  unit: "unit" | "m";
+  panelId?: string;
+  lengthMm?: number;
+  positionMm: Vec3Mm;
 }
 
 export interface FurnitureModel {
@@ -51,7 +94,11 @@ export interface FurnitureModel {
   };
   panels: PanelBox[];
   openings: Opening[];
-  doors: ConfiguratorState["doors"];
+  /** Consumos y posiciones de herrajes/accesorios para BOM, costos y fabricación. */
+  hardwarePlacements: HardwarePlacement[];
+  /** Subconjunto de accesorios (barras, patas, pasacables, fijaciones, etc.). */
+  accessories: HardwarePlacement[];
+  doors: ConfiguratorState["params"]["doors"];
   warnings: ValidationIssue[];
 }
 
@@ -100,9 +147,9 @@ export function computeInteriorBounds(state: ConfiguratorState, catalog: Catalog
   const bottomYmm = t;
 
   const topPanelClearance = flat ? ts + 10 : Math.ceil(t / Math.max(0.2, Math.cos(slopeAngleRad))) + 10;
-  const compHeightMm = state.topCompartment.enabled ? toMm(state.topCompartment.heightCm) : 0;
+  const compHeightMm = state.params.topCompartment.enabled ? toMm(state.params.topCompartment.heightCm) : 0;
   const topCompartmentBaseTopYmm =
-    state.topCompartment.enabled ? minH - topPanelClearance - compHeightMm : null;
+    state.params.topCompartment.enabled ? minH - topPanelClearance - compHeightMm : null;
 
   const ceilingYmm =
     topCompartmentBaseTopYmm !== null
@@ -110,10 +157,14 @@ export function computeInteriorBounds(state: ConfiguratorState, catalog: Catalog
       : minH - topPanelClearance;
 
   const availableHeightMm = Math.max(0, ceilingYmm - bottomYmm);
-  const n = state.interior.drawersCount;
-  const columns = Math.max(1, Math.round(state.interior.verticalDivisionsPerShelf) + 1);
-  const gapMm = state.interior.drawerGapMm;
-  const widthMm = Math.max(1, (innerWidthMm - (columns + 1) * gapMm) / columns);
+  const n = state.params.interior.drawersCount;
+  const columns = Math.max(1, Math.round(state.params.interior.verticalDivisionsPerShelf) + 1);
+  const gapMm = state.params.interior.drawerGapMm;
+  const compartmentWidthMm =
+    (innerWidthMm - (Math.max(1, columns) - 1) * t) / Math.max(1, columns);
+  // Los cajones se homologan al vano entre divisiones: descuentan el espesor
+  // de las divisiones verticales y las holguras a ambos lados.
+  const widthMm = Math.max(1, compartmentWidthMm - 2 * gapMm);
 
   if (n <= 0) {
     return {
@@ -188,6 +239,9 @@ export function solveGeometry(
   catalog: Catalog,
   options: { instanceId?: string } = {}
 ): FurnitureModel {
+  if (state.type !== "under_stairs_cabinet" && state.type !== "bench") {
+    return solveLayoutGeometry(state, catalog, options.instanceId ?? "m1");
+  }
   const instanceId = options.instanceId ?? "m1";
   const primary = requireMaterial(catalog, state.materials.primaryId);
   const secondary = requireMaterial(catalog, state.materials.secondaryId);
@@ -200,6 +254,7 @@ export function solveGeometry(
   const bounds = computeInteriorBounds(state, catalog);
   const panels: PanelBox[] = [];
   const openings: Opening[] = [];
+  const hardwarePlacements: HardwarePlacement[] = [];
   const warnings: ValidationIssue[] = [];
 
   panels.push(
@@ -298,16 +353,23 @@ export function solveGeometry(
     });
   }
 
-  const shelfCount = state.interior.shelvesCount;
-  const divisionsPerLevel = state.interior.verticalDivisionsPerShelf;
+  const shelfCount = state.params.interior.shelvesCount;
+  const divisionsPerLevel = state.params.interior.verticalDivisionsPerShelf;
   const shelfDepthMm = Math.max(80, D - 20);
   // Cara inferior real de la cubierta en cada x: la cubierta plana apoya en
   // hL y la inclinada sigue la pendiente entre hL y hR.
   const coverUnderYAt = (x: number) => hL + ((hR - hL) * x) / W;
   const shelfTops: number[] = [];
+  // Si hay cajones, las repisas se distribuyen por encima del bloque de
+  // cajones para no atravesarlos; el bloque de cajones queda homogéneo.
+  const shelfZoneBottomY =
+    bounds.drawer.count > 0
+      ? Math.min(bounds.ceilingYmm - Math.max(1, t), bounds.drawer.lastTopYmm + bounds.drawer.gapMm)
+      : bounds.bottomYmm;
+  const shelfZoneHeight = Math.max(1, bounds.ceilingYmm - shelfZoneBottomY);
   for (let i = 0; i < shelfCount; i++) {
     const fraction = (i + 1) / (shelfCount + 1);
-    const shelfTopY = bounds.bottomYmm + bounds.availableHeightMm * fraction;
+    const shelfTopY = shelfZoneBottomY + shelfZoneHeight * fraction;
     shelfTops.push(shelfTopY);
     panels.push({
       id: `${instanceId}-shelf-${i + 1}`,
@@ -335,7 +397,9 @@ export function solveGeometry(
       topYAt: (x: number) => number
     ) => {
       for (let j = 0; j < divisionsPerLevel; j++) {
-        const dividerX = t + (bounds.innerWidthMm * (j + 1)) / (divisionsPerLevel + 1);
+        const compartmentWidth =
+          (bounds.innerWidthMm - divisionsPerLevel * t) / (divisionsPerLevel + 1);
+        const dividerX = t + compartmentWidth * (j + 1) + t * (j + 0.5);
         const topY = topYAt(dividerX);
         const heightMm = topY - bottomY;
         if (heightMm <= 0) continue;
@@ -404,10 +468,10 @@ export function solveGeometry(
     }
   }
 
-  if (state.backPanel?.enabled) {
-    const backMaterial = requireMaterial(catalog, state.backPanel.materialId);
+  if (state.params.backPanel?.enabled) {
+    const backMaterial = requireMaterial(catalog, state.params.backPanel.materialId);
     const backThicknessMm =
-      state.backPanel.thicknessMode === "same" ? primary.thicknessMm : state.backPanel.thicknessMm;
+      state.params.backPanel.thicknessMode === "same" ? primary.thicknessMm : state.params.backPanel.thicknessMm;
     const safeThicknessMm = Math.min(Math.max(backThicknessMm, 0.5), 50);
     // El respaldo se dibuja y se corta como un tablero propio, con su material,
     // color y espesor; cubre el ancho interior entre laterales.
@@ -437,9 +501,10 @@ export function solveGeometry(
   const drawer = bounds.drawer;
   for (let i = 0; i < drawer.count; i++) {
     const centerY = drawer.startYmm + i * (drawer.heightMm + drawer.gapMm) + drawer.heightMm / 2;
+    const compartmentWidthMm =
+      (bounds.innerWidthMm - (Math.max(1, drawer.columns) - 1) * t) / Math.max(1, drawer.columns);
     for (let j = 0; j < drawer.columns; j++) {
-      const frontX =
-        t + drawer.gapMm + drawer.widthMm / 2 + j * (drawer.widthMm + drawer.gapMm);
+      const frontX = t + j * (compartmentWidthMm + t) + drawer.gapMm + drawer.widthMm / 2;
       const panelId = `${instanceId}-drawer-front-${i + 1}-${j + 1}`;
       panels.push({
         id: panelId,
@@ -460,10 +525,19 @@ export function solveGeometry(
         panelId,
         travelMm: Math.max(150, D - 50),
       });
+      hardwarePlacements.push({
+        id: `${instanceId}-drawer-slide-${i + 1}-${j + 1}`,
+        hardwareId: state.materials.hardwareId,
+        role: "drawer_slide",
+        quantity: 1,
+        unit: "unit",
+        panelId,
+        positionMm: { x: frontX, y: centerY, z: D / 2 },
+      });
     }
   }
 
-  const doorMode = state.doors?.mode ?? "none";
+  const doorMode = state.params.doors?.mode ?? "none";
   if (doorMode !== "none") {
     const doorGap = Math.max(0, drawer.gapMm);
     const doorMaterial = secondary;
@@ -563,9 +637,11 @@ export function solveGeometry(
     },
     panels,
     openings,
+    hardwarePlacements,
+    accessories: hardwarePlacements.filter((placement) => placement.role !== "drawer_slide"),
     doors: {
-      mode: state.doors?.mode ?? "none",
-      opening: state.doors?.opening ?? "left",
+      mode: state.params.doors?.mode ?? "none",
+      opening: state.params.doors?.opening ?? "left",
     },
     warnings,
   };

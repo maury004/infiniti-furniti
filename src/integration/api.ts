@@ -2,9 +2,12 @@ import {
   ArchetypeSaveRequestSchema,
   CartRequestSchema,
   CatalogSchema,
+  PublicQuoteSchema,
+  QuoteRequestSchema,
   ThemeSchema,
   type Catalog,
   type ConfiguratorState,
+  type PublicQuote,
   type ReferenceImagePayload,
   type Theme,
 } from "../core";
@@ -24,22 +27,7 @@ export class ApiError extends Error {
   }
 }
 
-export interface CartTotals {
-  currency: string;
-  materialCostCents: number;
-  edgeBandingCostCents: number;
-  hardwareCostCents: number;
-  marginCents: number;
-  subtotalCents: number;
-  totalCents: number;
-  weightKg: number;
-  fabricationOperationsCents?: number;
-  fabricationFeeFixedCents?: number;
-  fabricationFeeCents?: number;
-  costTotalCents?: number;
-  panelCount: number;
-  totalAreaM2: number;
-}
+export type CartTotals = PublicQuote;
 
 export interface CartResponse {
   cartUrl: string;
@@ -47,7 +35,7 @@ export interface CartResponse {
   orderName?: string;
   lineId?: number;
   configurationId?: number;
-  totals: CartTotals;
+  totals: PublicQuote;
 }
 
 export interface SaveArchetypeResponse {
@@ -110,6 +98,25 @@ export async function fetchCatalog(): Promise<Catalog> {
     throw new ApiError(
       "INVALID_CATALOG",
       "El catálogo recibido de Odoo no tiene el formato esperado.",
+      200,
+      parsed.error.issues
+    );
+  }
+  return parsed.data;
+}
+
+export async function fetchQuote(state: ConfiguratorState): Promise<PublicQuote> {
+  const payload = QuoteRequestSchema.parse({ state });
+  const raw = await requestJson("/v1/quote", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const parsed = PublicQuoteSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(
+      "INVALID_QUOTE",
+      "El presupuesto recibido no tiene el formato público esperado.",
       200,
       parsed.error.issues
     );

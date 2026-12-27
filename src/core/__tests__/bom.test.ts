@@ -119,12 +119,8 @@ describe("BOM, peso y precio", () => {
         assemblyCostPerHourCents: 1500,
         finishingDurationMinutes: 30,
         finishingCostPerHourCents: 1300,
+        fabricationFeeFixedCents: 1000,
       },
-      archetypes: testCatalog.archetypes.map((archetype) =>
-        archetype.code === "custom_bench"
-          ? { ...archetype, fabricationFeeFixedCents: 1000 }
-          : archetype
-      ),
     };
     const bom = buildBom(solveGeometry(state, catalog), catalog, state);
     expect(bom.totals.subtotalCents).toBe(7221);
@@ -180,12 +176,8 @@ describe("BOM, peso y precio", () => {
         assemblyCostPerHourCents: 1500,
         finishingDurationMinutes: 30,
         finishingCostPerHourCents: 1300,
+        fabricationFeeFixedCents: 1000,
       },
-      archetypes: testCatalog.archetypes.map((archetype) =>
-        archetype.code === "custom_bench"
-          ? { ...archetype, fabricationFeeFixedCents: 1000 }
-          : archetype
-      ),
     };
     const bom = buildBom(solveGeometry(state, catalog), catalog, state);
     expect(bom.fabricationOperations.map((op) => op.code)).toEqual([

@@ -2,17 +2,22 @@ import { create } from "zustand";
 import {
   ConfiguratorStateSchema,
   DEFAULT_THEME,
+  createCustomStateForType,
   createDefaultState,
+  listArchetypesForType,
+  listFurnitureTypes,
   normalizeStateForCatalog,
   validateConfig,
   type Catalog,
   type ConfiguratorState,
+  type PublicQuote,
   type Theme,
 } from "../core";
 import {
   addConfigurationToCart,
   ApiError,
   fetchCatalog,
+  fetchQuote,
   fetchTheme,
   saveArchetypeToOdoo,
   type CartResponse,
@@ -25,12 +30,22 @@ const STORAGE_KEY = "infiniti.configurator.state.v2";
 export type CartStatus = "idle" | "submitting" | "success" | "error";
 export type LoadStatus = "idle" | "loading" | "ready" | "error";
 export type SaveStatus = "idle" | "submitting" | "success" | "error";
+export type QuoteStatus = "idle" | "loading" | "ready" | "error";
+
+export type SelectionScreen =
+  | { kind: "type" }
+  | { kind: "model"; typeCode: string }
+  | null;
 
 export interface ConfiguratorStore {
   catalog: Catalog | null;
   theme: Theme | null;
   config: ConfiguratorState | null;
+  quote: PublicQuote | null;
+  quoteStatus: QuoteStatus;
+  quoteError: string | null;
   archetypeMode: boolean;
+  selection: SelectionScreen;
   loadStatus: LoadStatus;
   loadError: string | null;
   cartStatus: CartStatus;
@@ -41,12 +56,18 @@ export interface ConfiguratorStore {
   pendingKey: string | null;
   initialize: () => Promise<void>;
   resetConfiguration: () => void;
+  selectType: (typeCode: string) => void;
+  selectModel: (archetypeId: string) => void;
+  customizeType: (typeCode: string) => void;
+  showTypeSelection: () => void;
+  showModelSelection: (typeCode?: string) => void;
   update: (updater: (draft: ConfiguratorState) => ConfiguratorState) => void;
   setConfig: (next: ConfiguratorState) => boolean;
   addToCart: () => Promise<void>;
   saveArchetype: () => Promise<void>;
   dismissCartFeedback: () => void;
   dismissSaveFeedback: () => void;
+  refreshQuote: () => Promise<void>;
 }
 
 function readPersisted(): ConfiguratorState | null {
@@ -70,27 +91,40 @@ function persist(config: ConfiguratorState): void {
   }
 }
 
-function clearRequestedArchetypeParam(): void {
+function updateUrlQuery(updates: Record<string, string | null>): void {
   if (typeof window === "undefined" || !window.history?.replaceState) return;
   try {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has("arquetipo") && !url.searchParams.has("archetype")) return;
-    url.searchParams.delete("arquetipo");
-    url.searchParams.delete("archetype");
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null) url.searchParams.delete(key);
+      else url.searchParams.set(key, value);
+    }
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   } catch {
-    // URL no disponible: continuar sin limpiar el parámetro.
+    // URL no disponible: continuar sin actualizar el deep link.
+  }
+}
+
+function clearSelectionQuery(): void {
+  updateUrlQuery({ tipo: null, arquetipo: null, archetype: null });
+}
+
+function readRequestedParam(name: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get(name)?.trim() || null;
+  } catch {
+    return null;
   }
 }
 
 function readRequestedArchetype(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("arquetipo")?.trim() || params.get("archetype")?.trim() || null;
-  } catch {
-    return null;
-  }
+  return readRequestedParam("arquetipo") ?? readRequestedParam("archetype");
+}
+
+function readRequestedType(): string | null {
+  return readRequestedParam("tipo");
 }
 
 function readArchetypeEditorMode(): boolean {
@@ -123,11 +157,25 @@ function describeError(error: unknown): string {
   return "Ha ocurrido un error inesperado. Inténtalo de nuevo.";
 }
 
+let quoteTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleQuoteRefresh(get: () => ConfiguratorStore, delay = 250): void {
+  if (quoteTimer !== null) clearTimeout(quoteTimer);
+  quoteTimer = setTimeout(() => {
+    quoteTimer = null;
+    void get().refreshQuote();
+  }, delay);
+}
+
 export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
   catalog: null,
   theme: null,
   config: null,
+  quote: null,
+  quoteStatus: "idle",
+  quoteError: null,
   archetypeMode: false,
+  selection: { kind: "type" },
   loadStatus: "idle",
   loadError: null,
   cartStatus: "idle",
@@ -150,6 +198,7 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       const usablePersisted =
         normalized && validateConfig(normalized, catalog).valid ? normalized : null;
       const requestedCode = readRequestedArchetype();
+      const requestedTypeCode = readRequestedType();
       const archetypeMode = readArchetypeEditorMode();
       const requestedArchetype = requestedCode
         ? catalog.archetypes.find(
@@ -158,16 +207,34 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
               (archetype.code === requestedCode || archetype.id === requestedCode)
           )
         : undefined;
-      const config = requestedArchetype
-        ? createDefaultState(catalog, requestedArchetype.id)
-        : usablePersisted ?? createDefaultState(catalog);
-      if (requestedCode) clearRequestedArchetypeParam();
-      if (requestedArchetype || usablePersisted) persist(config);
+      const requestedType = requestedTypeCode
+        ? listFurnitureTypes(catalog).find((type) => type.code === requestedTypeCode)
+        : undefined;
+
+      let config: ConfiguratorState;
+      let selection: SelectionScreen;
+      if (requestedArchetype) {
+        config = createDefaultState(catalog, requestedArchetype.id);
+        selection = null;
+        updateUrlQuery({ arquetipo: null, archetype: null });
+      } else if (requestedType) {
+        const archetypes = listArchetypesForType(catalog, requestedType.code);
+        config = createDefaultState(catalog, archetypes[0]?.id);
+        selection = { kind: "model", typeCode: requestedType.code };
+      } else {
+        config = usablePersisted ?? createDefaultState(catalog);
+        selection = { kind: "type" };
+        if (requestedCode || requestedTypeCode) clearSelectionQuery();
+      }
       applyTheme(theme);
       set({
         catalog,
         theme,
         config,
+        quote: null,
+        quoteStatus: "loading",
+        quoteError: null,
+        selection,
         archetypeMode,
         loadStatus: "ready",
         loadError: null,
@@ -178,6 +245,7 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
         saveError: null,
         pendingKey: null,
       });
+      scheduleQuoteRefresh(get, 0);
     } catch (error) {
       set({
         loadStatus: "error",
@@ -191,8 +259,65 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
     if (!catalog) return;
     const next = createDefaultState(catalog);
     persist(next);
+    clearSelectionQuery();
     set({
       config: next,
+      selection: { kind: "type" },
+      archetypeMode: false,
+      cartStatus: "idle",
+      cartError: null,
+      cartResult: null,
+      saveStatus: "idle",
+      saveError: null,
+      pendingKey: null,
+      quote: null,
+      quoteStatus: "loading",
+      quoteError: null,
+    });
+    scheduleQuoteRefresh(get, 0);
+  },
+
+  selectType: (typeCode) => {
+    const catalog = get().catalog;
+    if (!catalog) return;
+    const type = listFurnitureTypes(catalog).find((item) => item.code === typeCode);
+    if (!type) return;
+    const archetypes = listArchetypesForType(catalog, typeCode);
+    const config = createDefaultState(catalog, archetypes[0]?.id);
+    updateUrlQuery({ tipo: typeCode, arquetipo: null, archetype: null });
+    set({
+      selection: { kind: "model", typeCode },
+      config,
+      cartStatus: "idle",
+      cartError: null,
+      cartResult: null,
+      pendingKey: null,
+    });
+    scheduleQuoteRefresh(get, 0);
+  },
+
+  selectModel: (archetypeId) => {
+    const catalog = get().catalog;
+    if (!catalog) return;
+    const archetype = catalog.archetypes.find(
+      (item) =>
+        item.active !== false &&
+        (item.id === archetypeId || item.code === archetypeId)
+    );
+    if (!archetype) return;
+    const config = createDefaultState(catalog, archetype.id);
+    persist(config);
+    updateUrlQuery({
+      tipo: archetype.typeCode,
+      arquetipo: archetype.code,
+      archetype: null,
+    });
+    set({
+      config,
+      quote: null,
+      quoteStatus: "loading",
+      quoteError: null,
+      selection: null,
       cartStatus: "idle",
       cartError: null,
       cartResult: null,
@@ -200,6 +325,57 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       saveError: null,
       pendingKey: null,
     });
+    scheduleQuoteRefresh(get, 0);
+  },
+
+  customizeType: (typeCode) => {
+    const catalog = get().catalog;
+    if (!catalog) return;
+    if (!listFurnitureTypes(catalog).some((type) => type.code === typeCode)) return;
+    try {
+      const config = createCustomStateForType(catalog, typeCode);
+      persist(config);
+      updateUrlQuery({ tipo: typeCode, arquetipo: null, archetype: null });
+      set({
+        config,
+        quote: null,
+        quoteStatus: "loading",
+        quoteError: null,
+        selection: null,
+        cartStatus: "idle",
+        cartError: null,
+        cartResult: null,
+        saveStatus: "idle",
+        saveError: null,
+        pendingKey: null,
+      });
+      scheduleQuoteRefresh(get, 0);
+    } catch (error) {
+      set({ cartStatus: "error", cartError: describeError(error) });
+    }
+  },
+
+  showTypeSelection: () => {
+    clearSelectionQuery();
+    set({ selection: { kind: "type" } });
+  },
+
+  showModelSelection: (typeCode) => {
+    const catalog = get().catalog;
+    const config = get().config;
+    if (!catalog) return;
+    const resolvedType = typeCode ?? config?.type;
+    if (!resolvedType) {
+      set({ selection: { kind: "type" } });
+      return;
+    }
+    const type = listFurnitureTypes(catalog).find((item) => item.code === resolvedType);
+    if (!type) {
+      set({ selection: { kind: "type" } });
+      return;
+    }
+    updateUrlQuery({ tipo: type.code, arquetipo: null, archetype: null });
+    set({ selection: { kind: "model", typeCode: type.code } });
   },
 
   update: (updater) => {
@@ -216,7 +392,10 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       cartResult: state.cartStatus === "submitting" ? state.cartResult : null,
       saveStatus: state.saveStatus === "submitting" ? state.saveStatus : "idle",
       saveError: state.saveStatus === "submitting" ? state.saveError : null,
+      quoteStatus: "loading",
+      quoteError: null,
     }));
+    scheduleQuoteRefresh(get);
   },
 
   setConfig: (next) => {
@@ -231,6 +410,9 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
     persist(candidate);
     set({
       config: candidate,
+      quote: null,
+      quoteStatus: "loading",
+      quoteError: null,
       cartStatus: "idle",
       cartError: null,
       cartResult: null,
@@ -238,6 +420,7 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       saveError: null,
       pendingKey: null,
     });
+    scheduleQuoteRefresh(get, 0);
     return true;
   },
 
@@ -316,5 +499,22 @@ export const useConfiguratorStore = create<ConfiguratorStore>((set, get) => ({
       saveStatus: state.saveStatus === "submitting" ? "submitting" : "idle",
       saveError: null,
     }));
+  },
+
+  refreshQuote: async () => {
+    const { config, catalog } = get();
+    if (!config || !catalog) return;
+    const requestConfig = config;
+    if (get().quoteStatus !== "loading") {
+      set({ quoteStatus: "loading", quoteError: null });
+    }
+    try {
+      const quote = await fetchQuote(requestConfig);
+      if (get().config !== requestConfig) return;
+      set({ quote, quoteStatus: "ready", quoteError: null });
+    } catch (error) {
+      if (get().config !== requestConfig) return;
+      set({ quote: null, quoteStatus: "error", quoteError: describeError(error) });
+    }
   },
 }));

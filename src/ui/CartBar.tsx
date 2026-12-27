@@ -1,15 +1,17 @@
-import type { buildBom, ConfiguratorState, validateConfig } from "../core";
+import type { ConfiguratorState, PublicQuote, validateConfig } from "../core";
 import type { CartResponse } from "../integration/api";
 import type { CartStatus, SaveStatus } from "./store";
 import { formatKg, formatMoney } from "./format";
 
-type Bom = ReturnType<typeof buildBom>;
+type QuoteStatus = "idle" | "loading" | "ready" | "error";
 type ValidationResult = ReturnType<typeof validateConfig>;
 
 interface CartBarProps {
   mode?: "client" | "archetype";
   config: ConfiguratorState;
-  bom: Bom;
+  quote: PublicQuote | null;
+  quoteStatus: QuoteStatus;
+  quoteError: string | null;
   validation: ValidationResult;
   cartStatus: CartStatus;
   cartError: string | null;
@@ -25,7 +27,9 @@ interface CartBarProps {
 export function CartBar({
   mode = "client",
   config,
-  bom,
+  quote,
+  quoteStatus,
+  quoteError,
   validation,
   cartStatus,
   cartError,
@@ -38,12 +42,13 @@ export function CartBar({
   onDismissSave,
 }: CartBarProps) {
   const isArchetypeMode = mode === "archetype";
-  const { totals } = bom;
-  const currency = totals.currency;
+  const currency = quote?.currency ?? "EUR";
   const submitting = isArchetypeMode ? saveStatus === "submitting" : cartStatus === "submitting";
   const hasErrors = !validation.valid;
   const firstError = validation.errors[0]?.message;
   const activeError = isArchetypeMode ? saveError : cartError;
+  const priceReady = quoteStatus === "ready" && Boolean(quote);
+  const calculating = !isArchetypeMode && !priceReady && quoteStatus !== "error";
 
   return (
     <footer
@@ -53,19 +58,21 @@ export function CartBar({
       <div className="cart-bar__inner">
         <div className="cart-bar__summary">
           <span className="cart-bar__eyebrow">
-            {isArchetypeMode ? "Definición visual del arquetipo" : "Precio orientativo sin impuestos"}
+            {isArchetypeMode ? "Definición visual del arquetipo" : "Precio final sin impuestos"}
           </span>
           <div className="cart-bar__price-row">
-            <strong className="cart-bar__price">{formatMoney(totals.totalCents, currency)}</strong>
+            <strong className="cart-bar__price">
+              {calculating ? "Calculando…" : quote ? formatMoney(quote.totalCents, currency) : "—"}
+            </strong>
             <span className="cart-bar__meta">
-              {formatKg(totals.weightKg)} · {config.interior.drawersCount}{" "}
-              {config.interior.drawersCount === 1 ? "cajón" : "cajones"}
+              {quote ? formatKg(quote.weightKg) : "—"} · {config.params.interior.drawersCount}{" "}
+              {config.params.interior.drawersCount === 1 ? "cajón" : "cajones"}
             </span>
           </div>
           <span className="cart-bar__fine">
             {isArchetypeMode
               ? "Se guardan las medidas, el interior, los materiales y la referencia visual en el arquetipo de Odoo."
-              : "El servidor recalcula el importe con el catálogo de Odoo; impuestos en el checkout."}
+              : "Incluye materiales, herrajes, armado y acabados. Impuestos y envío se calculan en el checkout."}
           </span>
         </div>
 
@@ -95,9 +102,9 @@ export function CartBar({
             </div>
           ) : (
             <>
-              {(activeError || (hasErrors && firstError)) && (
+              {(activeError || quoteError || (hasErrors && firstError)) && (
                 <p className="cart-bar__error" role="alert">
-                  {activeError ?? firstError}
+                  {activeError ?? quoteError ?? firstError}
                 </p>
               )}
               <div className="cart-bar__buttons">
@@ -112,7 +119,7 @@ export function CartBar({
                 <button
                   type="button"
                   className="btn btn--primary btn--cart"
-                  disabled={submitting || hasErrors}
+                  disabled={submitting || hasErrors || (!isArchetypeMode && !priceReady)}
                   onClick={isArchetypeMode ? onSaveArchetype : onAddToCart}
                 >
                   {isArchetypeMode
@@ -129,7 +136,9 @@ export function CartBar({
                         ? "Reintentar añadir al carrito"
                         : hasErrors
                           ? "Revisa la configuración"
-                          : "Añadir al carrito"}
+                          : calculating
+                            ? "Calculando precio…"
+                            : "Añadir al carrito"}
                 </button>
               </div>
             </>

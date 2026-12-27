@@ -50,7 +50,7 @@ def _home_arch():
             <p class="text-uppercase small fw-semibold text-primary mb-2">Configurador 3D + tienda</p>
             <h3 class="h4">De la idea al taller en un mismo lugar</h3>
             <ul class="list-unstyled mb-0">
-              <li class="mb-2"><i class="fa fa-check-circle text-primary me-2"/>Elige el arquetipo y ajusta medidas, repisas, divisiones verticales y cajones.</li>
+              <li class="mb-2"><i class="fa fa-check-circle text-primary me-2"/>Elige el tipo de mueble y ajusta medidas, repisas, divisiones verticales, cajones y luces LED.</li>
               <li class="mb-2"><i class="fa fa-check-circle text-primary me-2"/>Selecciona tableros, cantos y herrajes del catálogo.</li>
               <li class="mb-2"><i class="fa fa-check-circle text-primary me-2"/>Mira el precio orientativo y añade tu mueble al carrito.</li>
               <li><i class="fa fa-check-circle text-primary me-2"/>Completa tu proyecto con cajas, cestos y ferretería.</li>
@@ -95,16 +95,28 @@ def _home_arch():
       <div class="col-lg-6">
         <span class="text-uppercase small fw-semibold text-primary">Configura tu mueble en 3D</span>
         <h2 class="display-6 fw-bold mt-2 mb-3">Tu mueble, tus medidas, en tiempo real</h2>
-        <p class="lead">Elige un arquetipo, ajusta las medidas, el maletero, las repisas, las divisiones verticales por división horizontal y los cajones, y selecciona los tableros y herrajes. El visor 3D se actualiza al instante con el catálogo real de Odoo.</p>
-        <div class="d-grid gap-2 mb-4">
-          <t t-set="home_archetypes" t-value="env['infiniti.archetype'].sudo().search([('active', '=', True)], order='sequence, id')"/>
-          <t t-foreach="home_archetypes" t-as="archetype">
-            <a class="s_card card o_cc o_cc1 my-0 text-decoration-none" t-attf-href="/configurador/?arquetipo=#{archetype.code}">
-              <div class="card-body d-flex align-items-center justify-content-between gap-3 py-3">
-                <span><span class="fs-4 me-2" t-out="archetype.icon or '▭'"/> <strong t-out="archetype.name"/><br/><small class="text-muted" t-out="archetype.description or ''"/></span>
-                <span class="btn btn-sm btn-outline-primary">Configurar</span>
+        <p class="lead">Elige un tipo de mueble, ajusta las medidas, el maletero, las repisas, las divisiones verticales por división horizontal, los cajones y las luces LED, y selecciona los tableros y herrajes. El visor 3D se actualiza al instante con el catálogo real de Odoo.</p>
+        <t t-set="home_types" t-value="env['infiniti.furniture.type'].sudo().search([('active', '=', True), ('customer_visible', '=', True)], order='sequence, id')"/>
+        <div class="row row-cols-2 row-cols-md-3 g-2 mb-4">
+          <t t-foreach="home_types" t-as="ftype">
+            <div class="col">
+              <a t-if="ftype.has_visible_models" class="s_card card h-100 o_cc o_cc1 my-0 text-decoration-none" t-attf-href="/configurador/?tipo=#{ftype.code}">
+                <div class="card-body p-2 p-md-3 d-flex flex-column h-100">
+                  <span class="fs-4 mb-1" t-out="ftype.icon or '▭'"/>
+                  <strong class="small" t-out="ftype.name"/>
+                  <small class="text-muted" t-out="ftype.description or ''"/>
+                  <span class="small fw-semibold text-primary mt-auto pt-2">Personalizar →</span>
+                </div>
+              </a>
+              <div t-else="" class="s_card card h-100 o_cc o_cc1 my-0">
+                <div class="card-body p-2 p-md-3 d-flex flex-column h-100">
+                  <span class="fs-4 mb-1" t-out="ftype.icon or '▭'"/>
+                  <strong class="small" t-out="ftype.name"/>
+                  <small class="text-muted" t-out="ftype.description or ''"/>
+                  <span class="small fw-semibold text-muted mt-auto pt-2">Consultar disponibilidad</span>
+                </div>
               </div>
-            </a>
+            </div>
           </t>
         </div>
         <a class="btn btn-primary btn-lg" href="/configurador/">Abrir configurador 3D</a>
@@ -282,7 +294,7 @@ def _muebles_medida_arch():
   <div class="container s_allow_columns">
     <span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-3">Muebles a medida</span>
     <h1 class="display-5 fw-bold mb-3">Tu mueble, tus medidas, tu estilo</h1>
-    <p class="lead mb-4">Elige un arquetipo, ajusta las medidas y el interior (repisas, divisiones verticales y cajones), selecciona materiales y herrajes, y revisa el precio orientativo en 3D antes de añadirlo al carrito.</p>
+    <p class="lead mb-4">Elige un tipo de mueble, ajusta las medidas y el interior (repisas, divisiones verticales y cajones), selecciona materiales y herrajes, y revisa el precio orientativo en 3D antes de añadirlo al carrito.</p>
     <a class="btn btn-primary btn-lg" href="/configurador/">Configurar mi mueble</a>
   </div>
 </section>
@@ -291,46 +303,39 @@ def _muebles_medida_arch():
   <div class="container">
     <div class="text-center mb-4">
       <span class="text-uppercase small fw-semibold text-primary">Cómo funciona</span>
-      <h2 class="display-6 fw-bold mt-2">Del arquetipo a tu carrito en cuatro pasos</h2>
+      <h2 class="display-6 fw-bold mt-2">De la idea a tu carrito en cuatro pasos</h2>
     </div>
     <div class="row g-4 mb-5">
-      <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">1</span><h3 class="h5-fs">Elige el arquetipo</h3><p>Parte de un armario bajo escalera, un banco o mueble bajo, o de los nuevos arquetipos publicados por la fábrica.</p></div>
-      <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">2</span><h3 class="h5-fs">Ajusta medidas e interior</h3><p>Configura ancho, fondo, alturas, maletero, repisas, divisiones verticales por división horizontal, cajones y holguras dentro de los límites del arquetipo.</p></div>
+      <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">1</span><h3 class="h5-fs">Elige el tipo de mueble</h3><p>Parte de un closet, velador, cómoda, escritorio, peinadora, esquinero, organizador o mueble bajo escalera.</p></div>
+      <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">2</span><h3 class="h5-fs">Ajusta medidas e interior</h3><p>Configura ancho, fondo, alturas, maletero, repisas, divisiones verticales por división horizontal, cajones y holguras dentro de los límites del tipo y modelo.</p></div>
       <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">3</span><h3 class="h5-fs">Selecciona materiales y herrajes</h3><p>Elige tableros principal y secundario, herrajes y acabados disponibles en el catálogo.</p></div>
       <div class="col-md-6 col-lg-3"><span class="badge rounded-pill bg-o-color-3 text-o-color-1 mb-2">4</span><h3 class="h5-fs">Revisa y añade al carrito</h3><p>Consulta el precio orientativo sin impuestos en 3D y añade la configuración al carrito de Odoo.</p></div>
     </div>
 
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
       <div>
-        <span class="text-uppercase small fw-semibold text-primary">Arquetipos disponibles</span>
-        <h2 class="display-6 fw-bold mb-0">Elige tu punto de partida</h2>
+        <span class="text-uppercase small fw-semibold text-primary">Tipos de mueble</span>
+        <h2 class="display-6 fw-bold mb-0">Elige tu tipo de mueble</h2>
       </div>
-      <span class="small text-muted">Los arquetipos se administran en Odoo y se publican aquí automáticamente.</span>
+      <span class="small text-muted">Solo se muestran los tipos visibles y publicados desde Odoo.</span>
     </div>
-    <t t-set="measure_archetypes" t-value="env['infiniti.archetype'].sudo().search([('active', '=', True)], order='sequence, id')"/>
-    <div class="row g-4">
-      <t t-foreach="measure_archetypes" t-as="arch">
-        <div class="col-md-6 col-xl-4">
+    <t t-set="visible_types" t-value="env['infiniti.furniture.type'].sudo().search([('active', '=', True), ('customer_visible', '=', True)], order='sequence, id')"/>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
+      <t t-foreach="visible_types" t-as="ftype">
+        <div class="col">
           <div class="s_card card h-100 o_cc o_cc1 my-0">
-            <div t-if="arch.reference_image" class="o_card_img_wrapper ratio ratio-16x9">
-              <img class="o_card_img card-img-top object-fit-cover" t-att-src="'/web/image/infiniti.archetype/%s/reference_image' % arch.id" t-att-alt="arch.name"/>
+            <div class="o_card_img_wrapper ratio ratio-16x9 d-flex align-items-center justify-content-center bg-o-color-3">
+              <span class="display-4 text-o-color-1" t-out="ftype.icon or '▭'"/>
             </div>
-            <div t-else="" class="o_card_img_wrapper ratio ratio-16x9 d-flex align-items-center justify-content-center bg-o-color-3">
-              <span class="display-1 text-o-color-1" t-out="arch.icon or '▭'"/>
-            </div>
-            <div class="card-body p-4 d-flex flex-column">
-              <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2" t-out="'Cubierta inclinada' if arch.geometry == 'sloped_cabinet' else 'Altura uniforme'"/>
-              <h3 class="h4" t-out="arch.name"/>
-              <p t-out="arch.description or ''"/>
-              <dl class="row small mb-4">
-                <dt class="col-6 fw-normal">Ancho recomendado</dt><dd class="col-6 text-end" t-out="'%g cm' % arch.default_width_cm"/>
-                <dt class="col-6 fw-normal">Fondo recomendado</dt><dd class="col-6 text-end" t-out="'%g cm' % arch.default_depth_cm"/>
-                <dt class="col-6 fw-normal">Alturas recomendadas</dt><dd class="col-6 text-end" t-out="'%g / %g cm' % (arch.default_height_left_cm, arch.default_height_right_cm)"/>
-                <dt class="col-6 fw-normal">Repisas / div. / cajones</dt><dd class="col-6 text-end" t-out="'%s / %s / %s' % (arch.default_shelves_count, arch.default_vertical_divisions_per_shelf, arch.default_drawers_count)"/>
-              </dl>
+            <div class="card-body p-3 d-flex flex-column">
+              <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2" t-out="ftype.category"/>
+              <h3 class="h5 mb-1" t-out="ftype.name"/>
+              <p class="small text-muted mb-2" t-out="ftype.description or ''"/>
+              <p class="small mb-3" t-out="ftype.long_description or ''"/>
               <div class="mt-auto d-grid gap-2">
-                <a class="btn btn-primary" t-attf-href="/configurador/?arquetipo=#{arch.code}">Configurar este arquetipo</a>
-                <a t-if="arch.website_product_id" class="btn btn-outline-primary btn-sm" t-attf-href="#{arch.website_product_id.website_url or '/shop'}">Ver producto en la tienda</a>
+                <a t-if="ftype.has_visible_models" class="btn btn-primary btn-sm" t-attf-href="/configurador/?tipo=#{ftype.code}">Personalizar este mueble</a>
+                <a t-if="ftype.website_product_id" class="btn btn-outline-primary btn-sm" t-attf-href="#{ftype.website_product_id.website_url or '/shop'}">Ver producto en la tienda</a>
+                <a t-if="not ftype.has_visible_models" class="btn btn-outline-secondary btn-sm" href="/contacto">Consultar disponibilidad</a>
               </div>
             </div>
           </div>
@@ -347,7 +352,7 @@ def _muebles_medida_arch():
         <h2 class="display-6 fw-bold mb-3">Preguntas frecuentes</h2>
         <div class="accordion" id="faqInfiniti">
           <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">¿Cómo tomo las medidas?</button></h3><div id="faq1" class="accordion-collapse collapse" data-bs-parent="#faqInfiniti"><div class="accordion-body">Mide ancho, fondo y alto en el punto más desfavorable del espacio. Si tienes escalera o desnivel, toma la altura a izquierda y derecha; el configurador te avisa si la combinación no cabe.</div></div></div>
-          <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">¿Qué materiales puedo elegir?</button></h3><div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqInfiniti"><div class="accordion-body">Depende del catálogo disponible: melamina, melamina texturizada, MDF lacado, contrachapado o madera maciza. Cada arquetipo puede restringir tipos de material y colores.</div></div></div>
+          <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">¿Qué materiales puedo elegir?</button></h3><div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqInfiniti"><div class="accordion-body">Depende del catálogo disponible: melamina, melamina texturizada, MDF lacado, contrachapado o madera maciza. Cada tipo de mueble puede restringir tipos de material y colores.</div></div></div>
           <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">¿Cuánto tarda la fabricación?</button></h3><div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqInfiniti"><div class="accordion-body">El plazo se confirma al revisar el pedido según materiales y carga del taller. La fabricación es bajo pedido y se coordina la entrega contigo.</div></div></div>
           <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">¿Hacen envíos e instalación?</button></h3><div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqInfiniti"><div class="accordion-body">Sí, coordinamos entrega y montaje según tu ubicación. Escríbenos desde la página de contacto para confirmar condiciones.</div></div></div>
           <div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">¿Puedo pedir repuestos o insumos?</button></h3><div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqInfiniti"><div class="accordion-body">Sí. En la tienda encontrarás tableros, cantos, herrajes, cajas y accesorios. Si necesitas una pieza concreta, contáctanos indicando medidas o SKU.</div></div></div>
@@ -392,7 +397,7 @@ def _guias_arch():
         <article class="s_card card h-100 o_cc o_cc1 my-0"><div class="card-body p-4 d-flex flex-column">
           <span class="badge rounded-pill bg-o-color-3 text-o-color-1 align-self-start mb-2">Medidas</span>
           <h2 class="h4">Cómo medir tu armario bajo escalera antes de configurarlo</h2>
-          <p>Toma ancho, fondo y alturas a izquierda y derecha; revisa desniveles, zócalos y obstáculos antes de elegir el arquetipo.</p>
+          <p>Toma ancho, fondo y alturas a izquierda y derecha; revisa desniveles, zócalos y obstáculos antes de elegir el tipo de mueble.</p>
           <a class="mt-auto fw-semibold text-decoration-none" href="/muebles-a-medida">Ver muebles a medida →</a>
         </div></article>
       </div>
@@ -534,7 +539,7 @@ def _contacto_arch():
             <div class="d-grid gap-2">
               <a class="btn btn-primary" href="/configurador/">Configurar un mueble a medida</a>
               <a class="btn btn-outline-primary" href="/shop">Comprar insumos y accesorios</a>
-              <a class="btn btn-link" href="/muebles-a-medida">Ver arquetipos disponibles</a>
+              <a class="btn btn-link" href="/muebles-a-medida">Ver tipos de mueble disponibles</a>
             </div>
           </div>
         </div>
@@ -614,7 +619,7 @@ PAGE_SEEDS = [
         "key": "infiniti_website.page_muebles_a_medida",
         "arch": _muebles_medida_arch,
         "meta_title": "Muebles a medida: configura tu mueble en 3D · Infiniti Furniti",
-        "meta_description": "Elige un arquetipo, ajusta medidas, materiales y herrajes y revisa el precio orientativo en el configurador 3D.",
+        "meta_description": "Elige un tipo de mueble, ajusta medidas, materiales y herrajes y revisa el precio orientativo en el configurador 3D.",
     },
     {
         "name": "Guías",
@@ -738,7 +743,7 @@ CATEGORY_SEEDS = [
     {
         "name": "Muebles a medida",
         "sequence": 5,
-        "website_description": "<p>Arquetipos de muebles a medida publicados como productos configurables: elige tu punto de partida y personaliza medidas, respaldo, materiales y herrajes en 3D.</p><p><a class=\"btn btn-primary btn-sm\" href=\"/configurador/\">Abrir configurador 3D</a></p>",
+        "website_description": "<p>Tipos de mueble a medida publicados como productos configurables: elige el tipo que necesitas y personaliza medidas, respaldo, materiales, luces y herrajes en 3D.</p><p><a class=\"btn btn-primary btn-sm\" href=\"/configurador/\">Abrir configurador 3D</a></p>",
     },
     {
         "name": "Organización y cajas",
@@ -748,7 +753,7 @@ CATEGORY_SEEDS = [
     {
         "name": "Tableros y cantos",
         "sequence": 20,
-        "website_description": "<p>Tableros de melamina, MDF y contrachapado, además de cantos PVC/ABS para tus proyectos de carpintería.</p><p><a href=\"/muebles-a-medida\">¿Buscas un mueble terminado? Configúralo a medida</a></p>",
+        "website_description": "<p>Tableros de melamina, MDF y contrachapado, además de cantos PVC/ABS para tus proyectos de carpintería.</p><p><a href=\"/muebles-a-medida\">¿Buscas un mueble terminado? Elige el tipo y configúralo a medida</a></p>",
     },
     {
         "name": "Herrajes y mecanismos",
@@ -993,11 +998,11 @@ PRODUCT_BODY_TEMPLATE = """
       <h4 class="h4">¿Buscas un mueble a medida?</h4>
       <p>Configura tu mueble en 3D con tus medidas, materiales y herrajes, y consulta el precio orientativo al instante.</p>
       <p class="mb-2"><a class="btn btn-primary" href="/configurador/">Configurar mi mueble</a>
-         <a class="btn btn-outline-primary" href="/muebles-a-medida">Ver arquetipos</a>
+         <a class="btn btn-outline-primary" href="/muebles-a-medida">Ver tipos de mueble</a>
          <a class="btn btn-outline-primary" href="/shop">Seguir comprando</a></p>
-      <p class="mb-0 small">También puedes abrir directamente un arquetipo:
-        <a href="/configurador/?arquetipo=under_stairs_cabinet">Armario bajo escalera</a> ·
-        <a href="/configurador/?arquetipo=custom_bench">Banco / mueble bajo</a>
+      <p class="mb-0 small">También puedes abrir directamente el configurador:
+        <a href="/configurador/">Configurador 3D</a> o ver
+        <a href="/muebles-a-medida">tipos de mueble a medida</a>.
       </p>
     </div>
   </div>
@@ -1363,7 +1368,7 @@ def _archetype_category(env, website):
             "show_category_description": True,
             "website_meta_title": "Muebles a medida | Infiniti Furniti",
             "website_meta_description": (
-                "Elige un arquetipo de mueble a medida y configúralo a tu gusto en 3D."
+                "Elige el tipo de mueble a medida que necesitas y configúralo a tu gusto en 3D."
             ),
         }
     )
@@ -1398,54 +1403,122 @@ def _archetype_product_html(archetype):
     )
 
 
+def hide_legacy_archetype_product(env, archetype):
+    """Los arquetipos ya no se publican como producto; el producto es el tipo."""
+    product = getattr(archetype, "website_product_id", False)
+    if product and (product.is_published or product.active):
+        product.write({"is_published": False})
+    return True
+
+
 def sync_archetype_product(env, archetype, website=None):
-    """Crea/actualiza el producto de tienda que representa un arquetipo configurable."""
-    if not archetype or "product.template" not in env:
+    """Compatibilidad: oculta el producto de arquetipo y sincroniza su tipo."""
+    hide_legacy_archetype_product(env, archetype)
+    if getattr(archetype, "furniture_type_id", False):
+        sync_furniture_type_product(env, archetype.furniture_type_id, website=website)
+    return None
+
+
+def _visible_archetypes_for_type(furniture_type):
+    return furniture_type.archetype_ids.filtered(
+        lambda arch: arch.active and arch.customer_visible
+    )
+
+
+def _furniture_type_product_html(furniture_type, visible_archetypes):
+    description = (
+        furniture_type.long_description
+        or furniture_type.description
+        or "Mueble configurable a medida: ajusta medidas, materiales, herrajes y acabados."
+    )
+    configurator_cta = ""
+    if visible_archetypes:
+        configurator_cta = (
+            '<p class="mb-2"><a class="btn btn-primary" href="/configurador/?tipo=%s">'
+            "Personalizar este tipo de mueble</a></p>" % furniture_type.code
+        )
+    else:
+        configurator_cta = (
+            '<p class="mb-2"><a class="btn btn-outline-primary" href="/contacto">'
+            "Consultar disponibilidad</a></p>"
+        )
+    return """
+<div class="infiniti-product-description s_text_block">
+  <p class="lead">%s</p>
+  <p>Producto configurable: elige este tipo de mueble y personaliza medidas, interior, materiales, herrajes, luces y respaldo en el configurador 3D antes de añadirlo al carrito.</p>
+  <div class="s_features o_cc o_cc1 o_colored_level p-4 rounded">
+    <h4 class="h5 mb-3">Qué puedes personalizar</h4>
+    <ul class="mb-0">
+      <li>Medidas, alturas, distribución interior, cajones y puertas.</li>
+      <li>Tableros, respaldo, cantos y herrajes del catálogo.</li>
+      <li>Opciones del tipo como espejo, pasacables o luces LED cuando aplique.</li>
+    </ul>
+  </div>
+  <div class="mt-3">%s</div>
+</div>
+""" % (
+        description,
+        configurator_cta,
+    )
+
+
+def sync_furniture_type_product(env, furniture_type, website=None):
+    """Crea/actualiza el producto de tienda que representa un tipo de mueble visible."""
+    if not furniture_type or "product.template" not in env:
         return None
     website = website or env["website"].sudo().search([], order="id", limit=1)
     if not website:
         return None
     Template = env["product.template"].sudo().with_context(active_test=False)
-    sku = "INF-ARCH-%s" % archetype.code.upper()
-    product = archetype.website_product_id if archetype.website_product_id else Template.browse()
+    sku = "INF-TYPE-%s" % furniture_type.code.upper()
+    product = (
+        furniture_type.website_product_id
+        if getattr(furniture_type, "website_product_id", False)
+        else Template.browse()
+    )
     if not product:
         product = Template.search([("default_code", "=", sku)], limit=1)
-    html = _archetype_product_html(archetype)
+    visible_archetypes = _visible_archetypes_for_type(furniture_type)
+    has_configurator = bool(visible_archetypes)
     category = _archetype_category(env, website)
-    is_active = bool(getattr(archetype, "active", True))
-    short_description = archetype.description or (
-        "Mueble configurable a medida: ajusta medidas, respaldo, materiales y herrajes."
+    html = _furniture_type_product_html(furniture_type, visible_archetypes)
+    is_active = bool(furniture_type.active and furniture_type.customer_visible)
+    price = float(getattr(furniture_type, "website_price", 0.0) or 0.0)
+    short_description = (
+        furniture_type.description
+        or "Mueble configurable a medida: elige el tipo y personaliza medidas y acabados."
     )
     base_vals = {
-        "name": "%s a medida" % archetype.name,
+        "name": "%s a medida" % furniture_type.name,
         "default_code": sku,
         "description_sale": short_description,
         "description_ecommerce": short_description,
         "website_description": html,
-        "website_meta_title": "%s a medida | Infiniti Furniti" % archetype.name,
-        "website_meta_description": (
-            archetype.description
-            or "Configura %s a medida en 3D con tus medidas, materiales y respaldo."
-            % archetype.name
-        ),
-        "website_meta_keywords": "mueble a medida, configurador, %s" % archetype.code,
+        "website_meta_title": "%s a medida | Infiniti Furniti" % furniture_type.name,
+        "website_meta_description": short_description,
+        "website_meta_keywords": "mueble a medida, configurador, %s" % furniture_type.code,
         "public_categ_ids": [(6, 0, category.ids)],
         "website_id": website.id,
-        "website_sequence": archetype.sequence,
+        "website_sequence": furniture_type.sequence,
         "is_published": is_active,
     }
     if product:
         update_vals = dict(base_vals)
         if not product.description:
             update_vals["description"] = SEED_INTERNAL_NOTE
-        if archetype.reference_image:
-            update_vals["image_1920"] = archetype.reference_image
+        image = False
+        for archetype in visible_archetypes:
+            if archetype.reference_image:
+                image = archetype.reference_image
+                break
+        if image:
+            update_vals["image_1920"] = image
         elif not product.image_1920:
             update_vals["image_1920"] = _generate_product_image(
-                "board", "#B88A5A", "%s a medida" % archetype.name
+                "board", "#B88A5A", "%s a medida" % furniture_type.name
             )
-        if archetype.website_price and archetype.website_price > 0:
-            update_vals["list_price"] = archetype.website_price
+        if price > 0:
+            update_vals["list_price"] = price
         product.write(update_vals)
     else:
         if not is_active:
@@ -1457,32 +1530,37 @@ def sync_archetype_product(env, archetype, website=None):
                 "type": "service",
                 "sale_ok": True,
                 "purchase_ok": False,
-                "list_price": archetype.website_price or 0.0,
-                "website_sequence": archetype.sequence,
+                "list_price": price,
+                "website_sequence": furniture_type.sequence,
                 "description": SEED_INTERNAL_NOTE,
             }
         )
         if tax:
             vals["taxes_id"] = [(6, 0, tax.ids)]
-        vals["image_1920"] = archetype.reference_image or _generate_product_image(
-            "board", "#B88A5A", "%s a medida" % archetype.name
+        vals["image_1920"] = _generate_product_image(
+            "board", "#B88A5A", "%s a medida" % furniture_type.name
         )
         product = Template.create(vals)
-    if archetype.website_product_id.id != product.id:
-        archetype.with_context(infiniti_skip_archetype_product_sync=True).write(
-            {"website_product_id": product.id}
-        )
+    if getattr(furniture_type, "website_product_id", False) and furniture_type.website_product_id.id == product.id:
+        return product
+    furniture_type.with_context(infiniti_skip_furniture_type_product_sync=True).write(
+        {"website_product_id": product.id}
+    )
     return product
 
 
-def _ensure_archetype_products(env, website):
-    Archetype = env["infiniti.archetype"].sudo().with_context(active_test=False)
-    archetypes = Archetype.search([], order="sequence, id")
+def _ensure_furniture_type_products(env, website):
+    Type = env["infiniti.furniture.type"].sudo().with_context(active_test=False)
     products = []
-    for archetype in archetypes:
-        product = sync_archetype_product(env, archetype, website)
+    for furniture_type in Type.search([], order="sequence, id"):
+        product = sync_furniture_type_product(env, furniture_type, website=website)
         if product:
             products.append(product)
+    # Ocultar productos legados de arquetipo (INF-ARCH-*)
+    Template = env["product.template"].sudo().with_context(active_test=False)
+    legacy = Template.search([("default_code", "=like", "INF-ARCH-%")])
+    if legacy:
+        legacy.write({"is_published": False})
     return len(products)
 
 
@@ -1497,10 +1575,10 @@ def ensure_website_content(env):
     pages_created, _pages = _ensure_website_pages(env, website)
     categories = _ensure_categories(env, website)
     products = _ensure_products(env, website, categories)
-    archetype_products = _ensure_archetype_products(env, website)
+    type_products = _ensure_furniture_type_products(env, website)
     return {
         "pages": pages_created,
         "products": len(products),
-        "archetype_products": archetype_products,
+        "type_products": type_products,
         "website": website.id,
     }

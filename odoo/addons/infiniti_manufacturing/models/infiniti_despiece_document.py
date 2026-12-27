@@ -120,6 +120,25 @@ class InfinitiDespieceDocument(models.Model):
         materials_by_code = {
             material.get("code"): material for material in snapshot.get("materials") or []
         }
+        pieces = snapshot.get("pieces") or []
+        grouped_pieces = self._group_pieces(pieces)
+        print_template = self._get_print_template()
+        layout_key = (
+            print_template.layout_id.view_id.key
+            if print_template and print_template.layout_id and print_template.layout_id.view_id
+            else "web.external_layout_bold"
+        )
+        show_costs = print_template.show_costs if print_template else True
+        show_reference_image = (
+            print_template.show_reference_image if print_template else True
+        )
+        context = self.env.context
+        if context.get("infiniti_preview_layout_key"):
+            layout_key = context["infiniti_preview_layout_key"]
+        if "infiniti_preview_show_costs" in context:
+            show_costs = bool(context["infiniti_preview_show_costs"])
+        if "infiniti_preview_show_reference_image" in context:
+            show_reference_image = bool(context["infiniti_preview_show_reference_image"])
         reference_image_data_url = ""
         if self.reference_image:
             raw = self.reference_image
@@ -134,14 +153,88 @@ class InfinitiDespieceDocument(models.Model):
             "materials": snapshot.get("materials") or [],
             "materials_by_code": materials_by_code,
             "components": snapshot.get("components") or [],
-            "pieces": snapshot.get("pieces") or [],
+            "pieces": pieces,
+            "pieces_grouped": grouped_pieces,
             "sheets": cut_plan.get("sheets") or [],
             "totals": snapshot.get("totals") or {},
             "costs": snapshot.get("costs") or {},
             "created_date": self.create_date,
             "reference_image_data_url": reference_image_data_url,
             "reference_image_source": self.reference_image_source,
+            "print_template": print_template,
+            "layout_key": layout_key,
+            "show_reference_image": show_reference_image,
+            "show_costs": show_costs,
         }
+
+    def _get_print_template(self):
+        self.ensure_one()
+        Template = self.env["infiniti.print.template"].sudo()
+        template = Template.search(
+            [
+                ("code", "=", "despiece_document"),
+                ("company_id", "=", self.company_id.id),
+                ("active", "=", True),
+            ],
+            order="sequence, id",
+            limit=1,
+        )
+        if template:
+            return template
+        return Template.search(
+            [
+                ("code", "=", "despiece_document"),
+                ("active", "=", True),
+            ],
+            order="sequence, id",
+            limit=1,
+        )
+
+    @api.model
+    def _group_pieces(self, pieces):
+        """Agrupa piezas iguales (material, medida, veta y canto) sumando cantidad."""
+        grouped = {}
+        order = []
+        for piece in pieces or []:
+            edges = piece.get("edgeBanding") or {}
+
+            def _int(value):
+                try:
+                    return int(round(float(value or 0)))
+                except (TypeError, ValueError):
+                    return 0
+
+            key = (
+                piece.get("materialCode") or piece.get("materialId") or "",
+                _int(piece.get("thicknessMm")),
+                _int(piece.get("widthMm")),
+                _int(piece.get("heightMm")),
+                piece.get("grain") or "none",
+                bool(edges.get("top")),
+                bool(edges.get("bottom")),
+                bool(edges.get("left")),
+                bool(edges.get("right")),
+                piece.get("edgeBandId") or "",
+                _int(piece.get("edgeLengthMm")),
+            )
+            quantity = max(1, _int(piece.get("quantity") or 1))
+            row = grouped.get(key)
+            if row is None:
+                row = dict(piece)
+                row["quantity"] = quantity
+                row["labels"] = [piece.get("label")] if piece.get("label") else []
+                row["pieceIds"] = [piece.get("id")] if piece.get("id") else []
+                grouped[key] = row
+                order.append(key)
+            else:
+                row["quantity"] += quantity
+                label = piece.get("label")
+                if label and label not in row["labels"]:
+                    row["labels"].append(label)
+                piece_id = piece.get("id")
+                if piece_id and piece_id not in row["pieceIds"]:
+                    row["pieceIds"].append(piece_id)
+        return [grouped[key] for key in order]
 
     def action_download_pdf(self):
         self.ensure_one()

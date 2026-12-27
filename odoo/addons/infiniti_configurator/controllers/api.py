@@ -186,6 +186,77 @@ def _image_data_url(raw):
         return None
 
 
+def _load_json_text(raw, default):
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        return default
+
+
+def _serialize_furniture_field(field):
+    row = {"key": field.field_key, "label": field.label, "kind": field.kind}
+    if field.hint:
+        row["hint"] = field.hint
+    if field.unit:
+        row["unit"] = field.unit
+    if field.required:
+        row["required"] = True
+    for attr, target in (
+        ("visible_condition_json", "visibleWhen"),
+        ("enabled_condition_json", "enabledWhen"),
+        ("required_condition_json", "requiredWhen"),
+    ):
+        raw = getattr(field, attr)
+        if raw:
+            parsed = _load_json_text(raw, None)
+            if parsed is not None:
+                row[target] = parsed
+    options_data = _load_json_text(field.options_json, None)
+    if isinstance(options_data, list):
+        row["options"] = options_data
+    elif isinstance(options_data, dict):
+        if "options" in options_data:
+            row["options"] = options_data.get("options")
+        for key in ("optionsSource", "itemLabel", "defaultItem", "itemFields", "multiple"):
+            if key in options_data:
+                row[key] = options_data[key]
+    if field.item_fields_json:
+        parsed_items = _load_json_text(field.item_fields_json, None)
+        if parsed_items is not None:
+            row["itemFields"] = parsed_items
+    validators = _load_json_text(field.validators_json, None)
+    if isinstance(validators, dict):
+        for key, value in validators.items():
+            if value is not None:
+                row[key] = value
+    return row
+
+
+def _serialize_furniture_step(step):
+    row = {
+        "id": step.code,
+        "code": step.code,
+        "title": step.title,
+        "hint": step.hint or "",
+        "sequence": step.sequence,
+        "optional": bool(step.optional),
+        "visible": bool(step.visible),
+        "presentation": step.presentation or "fields",
+        "fields": [_serialize_furniture_field(field) for field in step.field_ids.sorted("sequence")],
+    }
+    if step.fixed_mode:
+        row["fixedMode"] = step.fixed_mode
+    if step.note:
+        row["note"] = step.note
+    if step.visible_condition_json:
+        condition = _load_json_text(step.visible_condition_json, None)
+        if condition is not None:
+            row["visibleWhen"] = condition
+    return row
+
+
 class InfinitiConfiguratorController(http.Controller):
     @http.route(
         "/infiniti/api/v1/health",
@@ -268,17 +339,30 @@ class InfinitiConfiguratorController(http.Controller):
         archetype = Archetype.search([("code", "=", code)], limit=1)
         if not archetype:
             raise ValidationError("Arquetipo no encontrado en Odoo: %s" % code)
+        expected_type = (
+            archetype.furniture_type_id.code
+            if archetype.furniture_type_id
+            else ("bench" if archetype.geometry == "flat_bench" else "under_stairs_cabinet")
+        )
+        config_type = config.get("type")
+        if config_type and config_type != expected_type:
+            raise ValidationError(
+                "El tipo de mueble de la configuración no corresponde al arquetipo."
+            )
+        params = config.get("params") or {}
+        if not isinstance(params, dict):
+            params = {}
         dimensions = config.get("dimensions") or {}
-        top_compartment = config.get("topCompartment") or {}
-        interior = config.get("interior") or {}
+        top_compartment = params.get("topCompartment") or config.get("topCompartment") or {}
+        interior = params.get("interior") or config.get("interior") or {}
         materials = config.get("materials") or {}
-        back_panel = config.get("backPanel") or {}
+        back_panel = params.get("backPanel") or config.get("backPanel") or {}
         if not all(
             isinstance(item, dict)
             for item in (dimensions, top_compartment, interior, materials, back_panel)
         ):
             raise ValidationError("La configuración del arquetipo está incompleta.")
-        doors = config.get("doors") or {}
+        doors = params.get("doors") or config.get("doors") or {}
         if not isinstance(doors, dict):
             raise ValidationError("La configuración de puertas del arquetipo no es válida.")
         door_mode = doors.get("mode") or "none"
@@ -474,7 +558,16 @@ class InfinitiConfiguratorController(http.Controller):
             [("active", "=", True)], order="sequence, id"
         )
         archetypes = env["infiniti.archetype"].sudo().search(
-            [("active", "=", True)], order="sequence, id"
+            [("active", "=", True), ("customer_visible", "=", True)], order="sequence, id"
+        )
+        archetypes = archetypes.filtered(
+            lambda item: (
+                not item.furniture_type_id
+                or (
+                    item.furniture_type_id.active
+                    and item.furniture_type_id.customer_visible
+                )
+            )
         )
         hardware = env["infiniti.hardware"].sudo().search(
             [("active", "=", True)], order="sequence, id"
@@ -488,6 +581,24 @@ class InfinitiConfiguratorController(http.Controller):
         board_sizes = env["infiniti.board.size"].sudo().search(
             [("active", "=", True)], order="sequence, id"
         )
+        drawer_types = env["infiniti.drawer.type"].sudo().search(
+            [("active", "=", True)], order="sequence, id"
+        )
+        door_rules = env["infiniti.door.hardware.rule"].sudo().search(
+            [("active", "=", True)], order="style, sequence, id"
+        )
+        fabrication_operations = env["infiniti.fabrication.operation"].sudo().search(
+            [("active", "=", True)], order="sequence, id"
+        )
+        furniture_types = env["infiniti.furniture.type"].sudo().search(
+            [("active", "=", True), ("customer_visible", "=", True)], order="sequence, id"
+        )
+        furniture_steps = env["infiniti.furniture.type.step"].sudo().search(
+            [("type_id", "in", furniture_types.ids)], order="type_id, sequence, id"
+        )
+        furniture_fields = env["infiniti.furniture.type.field"].sudo().search(
+            [("step_id", "in", furniture_steps.ids)], order="step_id, sequence, id"
+        )
 
         stamps = [
             r.write_date
@@ -498,6 +609,12 @@ class InfinitiConfiguratorController(http.Controller):
             + list(hardware)
             + list(edgebands)
             + list(board_sizes)
+            + list(drawer_types)
+            + list(door_rules)
+            + list(fabrication_operations)
+            + list(furniture_types)
+            + list(furniture_steps)
+            + list(furniture_fields)
             + [settings]
             + list(offcuts)
             if r.write_date
@@ -593,6 +710,11 @@ class InfinitiConfiguratorController(http.Controller):
                 "description": archetype.description or "",
                 "icon": archetype.icon or "▭",
                 "geometry": archetype.geometry,
+                "typeCode": (
+                    archetype.furniture_type_id.code
+                    if archetype.furniture_type_id
+                    else ("bench" if archetype.geometry == "flat_bench" else "under_stairs_cabinet")
+                ),
                 "defaults": {
                     "widthCm": archetype.default_width_cm,
                     "depthCm": archetype.default_depth_cm,
@@ -637,10 +759,12 @@ class InfinitiConfiguratorController(http.Controller):
                 "allowedMaterialTypeIds": archetype.allowed_material_type_ids.mapped("code"),
                 "allowedColorIds": archetype.allowed_color_ids.mapped("code"),
                 "backPanelRequired": bool(archetype.back_panel_required),
-                "fabricationFeeFixedCents": int(
-                    round((archetype.fabrication_fee_fixed or 0.0) * 100)
-                ),
+                # Fee por arquetipo desactivado (legado); el fee fijo global vive en pricing.fabricationFeeFixedCents.
+                "fabricationFeeFixedCents": 0,
             }
+            row["referencePriceCents"] = int(round((archetype.website_price or 0.0) * 100))
+            if getattr(archetype, "default_drawer_type_id", False):
+                row["defaultDrawerTypeId"] = archetype.default_drawer_type_id.code
             if archetype.default_primary_material_id:
                 row["defaultPrimaryMaterialId"] = archetype.default_primary_material_id.code
             if archetype.default_secondary_material_id:
@@ -655,16 +779,118 @@ class InfinitiConfiguratorController(http.Controller):
                     row["referenceImageDataUrl"] = image_data_url
             archetype_rows.append(row)
 
-        hardware_rows = [
+        drawer_type_rows = [
             {
-                "id": h.code,
-                "label": h.name,
-                "colorHex": h.color_hex,
-                "unitPriceCents": int(round(h.unit_price * 100)),
-                "weightKg": h.weight_kg,
+                "id": d.code,
+                "code": d.code,
+                "label": d.name,
+                "slideQty": d.slide_qty,
+                "handleQty": d.handle_qty,
+                "assemblyDurationMinutes": d.assembly_duration_minutes,
+                "maxWidthCm": d.max_width_cm,
+                "maxLoadKg": d.max_load_kg,
+                "active": bool(d.active),
+                **(
+                    {"slideHardwareId": d.slide_hardware_id.code}
+                    if d.slide_hardware_id
+                    else {}
+                ),
+                **(
+                    {"handleHardwareId": d.handle_hardware_id.code}
+                    if d.handle_hardware_id
+                    else {}
+                ),
+                **(
+                    {"boxMaterialId": d.box_material_id.code}
+                    if d.box_material_id
+                    else {}
+                ),
+                **(
+                    {"boxThicknessMm": d.box_thickness_mm}
+                    if d.box_material_id
+                    else {}
+                ),
+                **(
+                    {"boxHeightMm": d.box_height_mm}
+                    if d.box_material_id
+                    else {}
+                ),
             }
-            for h in hardware
+            for d in drawer_types
         ]
+        door_rule_rows = [
+            {
+                "id": r.code,
+                "code": r.code,
+                "label": r.name,
+                "style": r.style,
+                "minHeightMm": r.min_height_mm,
+                "maxHeightMm": r.max_height_mm,
+                "minWidthMm": r.min_width_mm,
+                "maxWidthMm": r.max_width_mm,
+                "hingeQty": r.hinge_qty,
+                "handleQty": r.handle_qty,
+                "railQty": r.rail_qty,
+                "rollerQty": r.roller_qty,
+                "liftQty": r.lift_qty,
+                "assemblyDurationMinutes": r.assembly_duration_minutes,
+                "active": bool(r.active),
+                **({"hingeHardwareId": r.hinge_hardware_id.code} if r.hinge_hardware_id else {}),
+                **({"handleHardwareId": r.handle_hardware_id.code} if r.handle_hardware_id else {}),
+                **({"railHardwareId": r.rail_hardware_id.code} if r.rail_hardware_id else {}),
+                **({"rollerHardwareId": r.roller_hardware_id.code} if r.roller_hardware_id else {}),
+                **({"liftHardwareId": r.lift_hardware_id.code} if r.lift_hardware_id else {}),
+            }
+            for r in door_rules
+        ]
+        fabrication_operation_rows = [
+            {
+                "id": op.code,
+                "code": op.code,
+                "label": op.name,
+                "appliesTo": op.applies_to,
+                "minutes": op.minutes,
+                "costPerHourCents": int(round(op.cost_per_hour * 100)),
+                "active": bool(op.active),
+                **({"materialType": op.material_type} if op.material_type else {}),
+            }
+            for op in fabrication_operations
+        ]
+
+        accessory_categories = {
+            "rod",
+            "rod_support",
+            "leg",
+            "grommet",
+            "hanger",
+            "wall_fixing",
+            "adjustable_foot",
+            "lighting",
+        }
+        hardware_rows = []
+        for h in hardware:
+            category = getattr(h, "category", "slide") or "slide"
+            inventory_product = getattr(h, "product_id", False)
+            inventory_code = (
+                inventory_product.default_code
+                if inventory_product and inventory_product.default_code
+                else "%s-%s" % (
+                    "INF-ACC" if category in accessory_categories else "INF-HW",
+                    (h.code or "SIN-CODIGO").upper(),
+                )
+            )
+            hardware_rows.append(
+                {
+                    "id": h.code,
+                    "label": h.name,
+                    "colorHex": h.color_hex,
+                    "unitPriceCents": int(round(h.unit_price * 100)),
+                    "weightKg": h.weight_kg,
+                    "category": category,
+                    "uom": getattr(h, "uom", "unit") or "unit",
+                    "inventoryProductCode": inventory_code,
+                }
+            )
 
         edgeband_rows = [
             {
@@ -677,6 +903,34 @@ class InfinitiConfiguratorController(http.Controller):
             }
             for band in edgebands
         ]
+
+        furniture_type_rows = []
+        for furniture_type in furniture_types:
+            capabilities = _load_json_text(furniture_type.capabilities_json, [])
+            if not isinstance(capabilities, list):
+                capabilities = []
+            furniture_type_rows.append(
+                {
+                    "id": furniture_type.code,
+                    "code": furniture_type.code,
+                    "label": furniture_type.name,
+                    "name": furniture_type.name,
+                    "category": furniture_type.category or "Especiales",
+                    "description": furniture_type.description or "",
+                    "longDescription": furniture_type.long_description or "",
+                    "icon": furniture_type.icon or "▦",
+                    "sequence": furniture_type.sequence,
+                    "blueprint": furniture_type.blueprint,
+                    "capabilities": capabilities,
+                    "active": bool(furniture_type.active),
+                    "contractVersion": furniture_type.contract_version or "1.0.0",
+                    "steps": [
+                        _serialize_furniture_step(step)
+                        for step in furniture_steps
+                        if step.type_id.id == furniture_type.id
+                    ],
+                }
+            )
 
         offcut_rows = [
             {
@@ -691,6 +945,25 @@ class InfinitiConfiguratorController(http.Controller):
             if o.material_id
         ]
 
+        pricing_stamp = max(
+            [
+                r.write_date
+                for r in list(drawer_types)
+                + list(door_rules)
+                + list(fabrication_operations)
+                + list(hardware)
+                + list(materials)
+                + list(material_types)
+                + list(archetypes)
+                + [settings]
+                if r.write_date
+            ]
+        )
+        pricing_version = (
+            "pricing-" + pricing_stamp.strftime("%Y%m%d%H%M%S%f")
+            if pricing_stamp
+            else "pricing-0"
+        )
         return {
             "version": version,
             "currency": currency,
@@ -703,6 +976,10 @@ class InfinitiConfiguratorController(http.Controller):
             "materialTypes": material_type_rows,
             "colors": material_color_rows,
             "archetypes": archetype_rows,
+            "furnitureTypes": furniture_type_rows,
+            "drawerTypes": drawer_type_rows,
+            "doorHardwareRules": door_rule_rows,
+            "fabricationOperations": fabrication_operation_rows,
             "hardware": hardware_rows,
             "edgeBands": edgeband_rows,
             "pricing": {
@@ -747,6 +1024,36 @@ class InfinitiConfiguratorController(http.Controller):
                         * 100
                     )
                 ),
+                "materialCostMode": getattr(settings, "material_cost_mode", "used_area")
+                or "used_area",
+                "offcutValuePct": float(getattr(settings, "offcut_value_pct", 100.0) or 100.0),
+                "edgeBandTrimWastePct": float(
+                    getattr(settings, "edge_band_trim_waste_pct", 5.0) or 5.0
+                ),
+                "roundingRule": getattr(settings, "rounding_rule", "cent") or "cent",
+                "fabricationFeeEnabled": bool(
+                    getattr(settings, "fabrication_fee_enabled", False)
+                ),
+                "fabricationFeeFixedCents": int(
+                    round(
+                        float(
+                            getattr(settings, "fabrication_fee_fixed", 0.0)
+                            if getattr(settings, "fabrication_fee_enabled", False)
+                            else 0.0
+                        )
+                        * 100
+                    )
+                ),
+                "laborMonthlySalaryCents": int(
+                    round(float(getattr(settings, "labor_monthly_salary", 620.0) or 620.0) * 100)
+                ),
+                "laborMonthlyHours": float(
+                    getattr(settings, "labor_monthly_hours", 160.0) or 160.0
+                ),
+                "laborHourlyRateCents": int(
+                    round(float(getattr(settings, "labor_hourly_rate", 0.0) or 0.0) * 100)
+                ),
+                "pricingVersion": pricing_version,
             },
             "offcuts": offcut_rows,
         }

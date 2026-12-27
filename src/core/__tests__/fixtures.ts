@@ -91,6 +91,7 @@ export const testCatalog: Catalog = {
       label: "Armario bajo escalera",
       description: "Aprovecha la pendiente con cubierta inclinada y frente escalonado.",
       icon: "◺",
+      typeCode: "under_stairs_cabinet",
       geometry: "sloped_cabinet",
       defaults: {
         widthCm: 120,
@@ -141,6 +142,7 @@ export const testCatalog: Catalog = {
       label: "Banco / mueble bajo",
       description: "Mueble recto de altura uniforme para recibidor, cama o vestidor.",
       icon: "▭",
+      typeCode: "bench",
       geometry: "flat_bench",
       defaults: {
         widthCm: 140,
@@ -186,6 +188,10 @@ export const testCatalog: Catalog = {
       active: true,
     },
   ],
+  furnitureTypes: [],
+  drawerTypes: [],
+  doorHardwareRules: [],
+  fabricationOperations: [],
   hardware: [
     {
       id: "kit-drawer",
@@ -193,6 +199,80 @@ export const testCatalog: Catalog = {
       colorHex: "#2B2B2B",
       unitPriceCents: 2500,
       weightKg: 1.2,
+      category: "slide",
+      uom: "unit",
+    },
+    {
+      id: "hinge-standard",
+      label: "Bisagra oculta estándar",
+      colorHex: "#8E8E8F",
+      unitPriceCents: 240,
+      weightKg: 0.08,
+      category: "hinge",
+      uom: "unit",
+    },
+    {
+      id: "handle-bar-128",
+      label: "Tirador barra 128 mm",
+      colorHex: "#3A3D42",
+      unitPriceCents: 480,
+      weightKg: 0.09,
+      category: "handle",
+      uom: "unit",
+    },
+    {
+      id: "rod-chrome",
+      label: "Barra de colgar cromada",
+      colorHex: "#BFC3C8",
+      unitPriceCents: 850,
+      weightKg: 0.6,
+      category: "rod",
+      uom: "m",
+    },
+    {
+      id: "rod-support",
+      label: "Soporte de barra de colgar",
+      colorHex: "#8E8E8F",
+      unitPriceCents: 320,
+      weightKg: 0.11,
+      category: "rod_support",
+      uom: "unit",
+    },
+    {
+      id: "leg-15",
+      label: "Pata cónica 15 cm",
+      colorHex: "#6C5B4B",
+      unitPriceCents: 390,
+      weightKg: 0.18,
+      category: "leg",
+      uom: "unit",
+    },
+    {
+      id: "grommet-60",
+      label: "Pasacables 60 mm",
+      colorHex: "#3A3D42",
+      unitPriceCents: 180,
+      weightKg: 0.03,
+      category: "grommet",
+      uom: "unit",
+    },
+    {
+      id: "slide-door-kit",
+      label: "Kit corredera puerta",
+      colorHex: "#8E8E8F",
+      unitPriceCents: 1800,
+      weightKg: 0.75,
+      category: "slide",
+      uom: "unit",
+    },
+    {
+      id: "wall-fixing-kit",
+      label: "Fijación de pared antigiro",
+      colorHex: "#8E8E8F",
+      unitPriceCents: 220,
+      weightKg: 0.07,
+      category: "wall_fixing",
+      uom: "unit",
     },
   ],
   edgeBands: [
@@ -221,6 +301,12 @@ export const testCatalog: Catalog = {
     kerfMm: 4,
     minRemnantWidthMm: 150,
     minRemnantHeightMm: 150,
+    materialCostMode: "net_area",
+    offcutValuePct: 100,
+    edgeBandTrimWastePct: 0,
+    roundingRule: "cent",
+    fabricationFeeFixedCents: 0,
+    pricingVersion: "test-pricing-1",
   },
   offcuts: [],
 };
@@ -249,35 +335,71 @@ export const testTheme: Theme = {
   },
 };
 
-export function makeState(overrides: Partial<ConfiguratorState> = {}): ConfiguratorState {
+type LegacyCabinetOverrides = {
+  topCompartment?: Partial<ConfiguratorState["params"]["topCompartment"]>;
+  interior?: Partial<ConfiguratorState["params"]["interior"]>;
+  backPanel?: Partial<ConfiguratorState["params"]["backPanel"]>;
+  doors?: Partial<ConfiguratorState["params"]["doors"]>;
+};
+
+export type TestStateOverrides = Partial<Omit<ConfiguratorState, "params">> &
+  LegacyCabinetOverrides & {
+    params?: Partial<ConfiguratorState["params"]>;
+  };
+
+export function makeState(overrides: TestStateOverrides = {}): ConfiguratorState {
+  const {
+    topCompartment,
+    interior,
+    backPanel,
+    doors,
+    params,
+    archetype: requestedArchetype,
+    type: requestedType,
+    ...rest
+  } = overrides;
+  const archetype = requestedArchetype ?? "under_stairs_cabinet";
+  const type =
+    requestedType ??
+    (archetype.toLowerCase().includes("bench") ? "bench" : "under_stairs_cabinet");
   return {
-    schemaVersion: "2.0.0",
-    archetype: "under_stairs_cabinet",
+    schemaVersion: "3.0.0",
+    type,
+    archetype,
     units: "cm",
     dimensions: { widthCm: 120, depthCm: 45, heightLeftCm: 180, heightRightCm: 100 },
-    topCompartment: { enabled: false, heightCm: 35 },
-    interior: { shelvesCount: 2, verticalDivisionsPerShelf: 0, drawersCount: 2, drawerGapMm: 4 },
+    params: {
+      topCompartment: { enabled: false, heightCm: 35, ...(params?.topCompartment ?? topCompartment) },
+      interior: {
+        shelvesCount: 2,
+        verticalDivisionsPerShelf: 0,
+        drawersCount: 2,
+        drawerGapMm: 4,
+        ...(params?.interior ?? interior),
+      },
+      backPanel: {
+        enabled: false,
+        materialId: "mel-white-18",
+        thicknessMode: "custom",
+        thicknessMm: 3,
+        ...(params?.backPanel ?? backPanel),
+      },
+      doors: { mode: "none", opening: "left", ...(params?.doors ?? doors) },
+    },
     materials: {
       primaryId: "mel-white-18",
       secondaryId: "mel-oak-18",
       hardwareId: "kit-drawer",
     },
-    backPanel: {
-      enabled: false,
-      materialId: "mel-white-18",
-      thicknessMode: "custom",
-      thicknessMm: 3,
-    },
-    doors: { mode: "none", opening: "left" },
     viewport: {
       mode: "wizard",
-      stepIndex: 0,
+      stepId: "arquetipo",
       showDimensions: true,
       showHumanScale: false,
       humanHeightCm: 175,
       openFactor: 0,
       openDoorsFactor: 0,
     },
-    ...overrides,
-  };
+    ...rest,
+  } as ConfiguratorState;
 }

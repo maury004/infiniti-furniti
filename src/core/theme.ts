@@ -138,6 +138,8 @@ export interface ThemeTokens {
   bgDeep: string;
   surface: string;
   surface2: string;
+  menu: string;
+  menuInk: string;
   ink: string;
   inkSoft: string;
   muted: string;
@@ -208,7 +210,9 @@ export function buildThemeTokens(theme: Theme): ThemeTokens {
   const bg = light;
   const bgDeep = mixHex(light, bodyColor, 0.08);
   const surface2 = mixHex(surface, light, 0.55);
-  const surfaces = [surface, bg, surface2, bgDeep];
+  const menu = hexOr(theme.colors.menu, fallback.menu);
+  const menuInk = ensureOn(bodyColor, [menu], 4.5);
+  const surfaces = [surface, bg, surface2, bgDeep, menu];
 
   const ink = ensureOn(bodyColor, surfaces, 7);
   const inkSoft = ensureOn(mixHex(bodyColor, bg, 0.28), surfaces, 4.5);
@@ -260,6 +264,8 @@ export function buildThemeTokens(theme: Theme): ThemeTokens {
     bgDeep,
     surface,
     surface2,
+    menu,
+    menuInk,
     ink,
     inkSoft,
     muted,

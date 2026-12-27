@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prototipo · Tipos de mueble y menú dinámico</title>
+    <link rel="stylesheet" href="./prototipo.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand__badge">IF</div>
+        <div>
+          <div class="brand__name">Infiniti Furniti</div>
+          <div class="brand__sub">CONFIGURADOR DE MUEBLES A MEDIDA</div>
+        </div>
+      </div>
+
+      <nav class="topnav" aria-label="Navegación principal">
+        <span>Inicio</span>
+        <span class="topnav__active">Tipos de muebles</span>
+        <span>Tienda</span>
+      </nav>
+
+      <div class="topbar__right">
+        <span class="proto-pill">Prototipo visual</span>
+        <div class="proto-tabs" role="tablist" aria-label="Vistas del prototipo">
+          <button id="tabConfig" class="proto-tab is-active" data-view="config" type="button">
+            Configurador
+          </button>
+          <button id="tabAdmin" class="proto-tab" data-view="admin" type="button">
+            Admin Odoo
+          </button>
+        </div>
+        <span class="catalog-pill">Catálogo demo · USD</span>
+      </div>
+    </header>
+
+    <section id="viewConfig" class="view view--active">
+      <div class="workspace">
+        <aside id="leftPanel" class="panel controls" aria-live="polite"></aside>
+        <section class="stage">
+          <div id="stageCard" class="stage-card"></div>
+          <div id="stagePreview" class="stage-preview"></div>
+          <div class="stage-help">Arrastra para orbitar · rueda o pinza para ampliar</div>
+        </section>
+        <aside id="rightPanel" class="panel inspector"></aside>
+      </div>
+      <footer id="cartBar" class="cartbar"></footer>
+    </section>
+
+    <section id="viewAdmin" class="view">
+      <div id="adminRoot" class="admin-root"></div>
+    </section>
+
+    <script src="./prototipo.js"></script>
+  </body>
+</html>

@@ -1,7 +1,9 @@
 import { lazy, Suspense, useMemo } from "react";
 import {
-  buildBom,
+  findFurnitureTypeSeed,
+  listFurnitureTypes,
   solveGeometry,
+  summarizeMaterials,
   validateConfig,
   type ConfiguratorState,
 } from "../core";
@@ -9,6 +11,7 @@ import { archetypeLabel, formatLengthCm } from "./format";
 import { CartBar } from "./CartBar";
 import { Controls } from "./Controls";
 import { Inspector } from "./Inspector";
+import { TypeModelSelector } from "./TypeModelSelector";
 import { useConfiguratorStore } from "./store";
 
 const FurnitureScene = lazy(() =>
@@ -31,26 +34,59 @@ export function ConfiguratorWorkspace() {
   const cartResult = useConfiguratorStore((state) => state.cartResult);
   const saveStatus = useConfiguratorStore((state) => state.saveStatus);
   const saveError = useConfiguratorStore((state) => state.saveError);
+  const selection = useConfiguratorStore((state) => state.selection);
+  const showModelSelection = useConfiguratorStore((state) => state.showModelSelection);
+  const showTypeSelection = useConfiguratorStore((state) => state.showTypeSelection);
+  const quote = useConfiguratorStore((state) => state.quote);
+  const quoteStatus = useConfiguratorStore((state) => state.quoteStatus);
+  const quoteError = useConfiguratorStore((state) => state.quoteError);
 
   const derived = useMemo(() => {
     if (!catalog || !config) return null;
     const validation = validateConfig(config, catalog);
     const model = solveGeometry(config, catalog);
-    const bom = buildBom(model, catalog, config);
-    return { validation, model, bom };
+    return { validation, model };
   }, [catalog, config]);
+  const materialSummary = useMemo(() => {
+    if (!catalog || !config || !derived) return null;
+    return summarizeMaterials(derived.model, catalog, config);
+  }, [catalog, config, derived]);
 
-  if (!catalog || !config || !derived) return null;
+  if (!catalog) return null;
+  if (selection) return <TypeModelSelector />;
+  if (!config || !derived) return null;
 
-  const { validation, model, bom } = derived;
+  const { validation, model } = derived;
+  const typeInfo =
+    listFurnitureTypes(catalog).find((type) => type.code === config.type) ??
+    findFurnitureTypeSeed(config.type);
   const units = config.units;
   const { dimensions } = config;
 
   return (
     <>
       <main className="workspace">
+        <nav className="config-breadcrumb" aria-label="Tipo y modelo del mueble">
+          <button type="button" onClick={showTypeSelection}>
+            {typeInfo?.icon} {typeInfo?.label ?? config.type}
+          </button>
+          <span aria-hidden="true">?</span>
+          <button type="button" onClick={() => showModelSelection(config.type)}>
+            {archetypeLabel(catalog, config.archetype)}
+          </button>
+          <span className="config-breadcrumb__hint">Cambiar tipo o modelo</span>
+        </nav>
         <aside className="card controls-panel" aria-label="Parámetros del mueble">
-          <Controls catalog={catalog} config={config} validation={validation} onChange={update} />
+          <Controls
+            catalog={catalog}
+            config={config}
+            validation={validation}
+            materialSummary={materialSummary}
+            detailedMaterials={archetypeMode}
+            onChange={update}
+            onChangeType={showTypeSelection}
+            onChangeModel={() => showModelSelection(config.type)}
+          />
         </aside>
 
         <section className="card stage-panel" aria-label="Vista 3D del mueble">
@@ -98,7 +134,12 @@ export function ConfiguratorWorkspace() {
           <Inspector
             catalog={catalog}
             config={config}
-            bom={bom}
+            quote={quote}
+            quoteStatus={quoteStatus}
+            quoteError={quoteError}
+            materialSummary={materialSummary}
+            detailedMaterials={archetypeMode}
+            showProjectTools={archetypeMode}
             onImport={(raw) => {
               if (!raw || typeof raw !== "object") return false;
               return setConfig(raw as ConfiguratorState);
@@ -111,7 +152,9 @@ export function ConfiguratorWorkspace() {
       <CartBar
         mode={archetypeMode ? "archetype" : "client"}
         config={config}
-        bom={bom}
+        quote={quote}
+        quoteStatus={quoteStatus}
+        quoteError={quoteError}
         validation={validation}
         cartStatus={cartStatus}
         cartError={cartError}

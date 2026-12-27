@@ -4,11 +4,14 @@ import {
   type Catalog,
   type ConfiguratorState,
   type HardwareSpec,
+  type BayConfig,
+  type LayoutInteriorConfig,
   type MaterialColorSpec,
   type MaterialSpec,
   type MaterialTypeSpec,
   type PricingConfig,
 } from "./schema";
+import { getFurnitureTypeDefinition } from "./furnitureTypes";
 
 export class CatalogError extends Error {
   constructor(message: string) {
@@ -55,6 +58,7 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
     label: "Armario bajo escalera",
     description: "Aprovecha la pendiente con cubierta inclinada y frente escalonado.",
     icon: "◺",
+    typeCode: "under_stairs_cabinet",
     geometry: "sloped_cabinet",
     defaults: {
       widthCm: 120,
@@ -88,6 +92,7 @@ export const BUILT_IN_ARCHETYPES: ArchetypeSpec[] = [
     label: "Banco / mueble bajo",
     description: "Mueble recto de altura uniforme para recibidor, cama o vestidor.",
     icon: "▭",
+    typeCode: "bench",
     geometry: "flat_bench",
     defaults: {
       widthCm: 140,
@@ -273,6 +278,125 @@ export function requireHardware(catalog: Catalog, id: string): HardwareSpec {
   return hardware;
 }
 
+function buildLayoutInterior(
+  typeCode: string,
+  archetype: ArchetypeSpec,
+  base: {
+    shelvesCount: number;
+    verticalDivisionsPerShelf: number;
+    drawersCount: number;
+    drawerGapMm: number;
+  }
+): LayoutInteriorConfig {
+  const code = archetype.code.toLowerCase();
+  const isPedestal =
+    code.includes("pedestal") || code.includes("cajonera") || code.includes("dresser");
+  const isOrganizerShelf = typeCode === "organizer" && code.includes("shelf");
+  const isOrganizer4x2 = typeCode === "organizer" && (code.includes("4x2") || code.includes("4x4"));
+  const columnsCount =
+    typeCode === "dresser"
+      ? archetype.defaults.widthCm >= 110
+        ? 2
+        : 1
+      : typeCode === "organizer"
+        ? isOrganizer4x2
+          ? 4
+          : isOrganizerShelf
+            ? 1
+            : 3
+        : typeCode === "shoe_rack"
+          ? 2
+          : 1;
+  const rowsCount =
+    typeCode === "organizer"
+      ? isOrganizer4x2
+        ? 2
+        : isOrganizerShelf
+          ? 1
+          : 3
+      : 2;
+  const cubbiesCount = typeCode === "organizer" ? columnsCount * rowsCount : 0;
+  const drawersPerColumn =
+    typeCode === "dresser"
+      ? Math.max(1, Math.min(8, Math.ceil(base.drawersCount / columnsCount)))
+      : Math.max(1, Math.min(8, base.drawersCount || 3));
+  return {
+    ...base,
+    columnsCount,
+    rowsCount,
+    cubbiesCount,
+    drawersPerColumn,
+    openShelvesCount: 0,
+    nicheEnabled:
+      typeCode === "nightstand"
+        ? code.includes("nicho") || code.includes("2")
+        : typeCode === "vanity"
+          ? code.includes("nicho")
+          : false,
+    nicheHeightCm: 18,
+    shoeLevels: 4,
+    shoeTilted: code.includes("inclin") || code.includes("tilt"),
+    benchEnabled: code.includes("bench") || code.includes("banco"),
+    benchHeightCm: 45,
+    towerEnabled: code.includes("tower") || code.includes("torre"),
+    cornerModuleEnabled: true,
+    cornerPostEnabled: true,
+    mirrorEnabled: code.includes("mirror") || code.includes("espejo"),
+    lightEnabled: typeCode === "vanity" && (code.includes("mirror") || code.includes("espejo")),
+    pedestalEnabled: isPedestal,
+    pedestalSide: code.includes("left") || code.includes("izq") ? "left" : "right",
+    pedestalDrawers: 3,
+    modestyPanelEnabled: typeCode === "desk" || typeCode === "vanity",
+    cableGrommetEnabled: typeCode === "desk" || typeCode === "vanity" || code.includes("float") || code.includes("colgado"),
+    kneeSpaceWidthCm: Math.max(35, Math.min(120, archetype.defaults.widthCm - 50)),
+    kneeSpaceHeightCm: 65,
+    supportType:
+      typeCode === "desk" || typeCode === "vanity"
+        ? isPedestal
+          ? "pedestal"
+          : "sides"
+        : typeCode === "nightstand" && (code.includes("float") || code.includes("colgado"))
+          ? "sides"
+          : typeCode === "dresser"
+            ? "legs"
+            : "sides",
+    legHeightCm: typeCode === "dresser" || code.includes("leg") || code.includes("pata") ? 15 : 0,
+    plinthHeightCm: 8,
+    wallMounted: code.includes("float") || code.includes("colgado") || code.includes("pared"),
+    hangingRodEnabled: typeCode === "closet",
+    slideDoorsEnabled: code.includes("slide") || code.includes("corred"),
+    hingedDoorsEnabled: !(code.includes("slide") || code.includes("corred")),
+  };
+}
+
+function buildClosetBays(widthCm: number, archetype: ArchetypeSpec): BayConfig[] {
+  const code = archetype.code.toLowerCase();
+  const count = code.includes("3") || code.includes("open") || code.includes("abierto") ? 3 : 2;
+  const bayWidth = Math.max(30, Math.floor((widthCm / count) * 10) / 10);
+  const moduleSets: BayConfig["modules"][] =
+    count === 2
+      ? [
+          ["shelf", "hang", "drawers"],
+          ["shelf", "hang"],
+        ]
+      : code.includes("open") || code.includes("abierto")
+        ? [
+            ["shelf", "hang", "hang"],
+            ["shelf", "hang", "drawers"],
+            ["shelf", "shoe", "drawers"],
+          ]
+        : [
+            ["shelf", "hang", "drawers"],
+            ["shelf", "hang", "shoe"],
+            ["shelf", "hang"],
+          ];
+  return Array.from({ length: count }, (_, index) => ({
+    id: `bay-${index + 1}`,
+    widthCm: bayWidth,
+    modules: [...(moduleSets[index] ?? moduleSets[0]!)],
+  }));
+}
+
 export function createDefaultState(
   catalog: Catalog,
   archetypeId?: string
@@ -302,10 +426,19 @@ export function createDefaultState(
   if (!hardware) throw new CatalogError("El catálogo no contiene herrajes");
   const selectedHardware =
     catalog.hardware.find((item) => item.id === archetype.defaultHardwareId) ?? hardware;
+  const activeDrawerTypes = (catalog.drawerTypes ?? []).filter((item) => item.active !== false);
+  const selectedDrawerType =
+    activeDrawerTypes.find((item) => item.slideHardwareId === selectedHardware.id) ??
+    activeDrawerTypes.find((item) => item.id === archetype.defaultDrawerTypeId) ??
+    activeDrawerTypes[0];
   const backPanelMaterial =
     pool.find((material) => material.id === archetype.defaultBackPanelMaterialId) ?? primary;
 
   const { defaults, limits } = archetype;
+  const typeDefinition = getFurnitureTypeDefinition(archetype.typeCode);
+  if (!typeDefinition) {
+    throw new CatalogError(`Tipo de mueble no implementado en el core: ${archetype.typeCode}`);
+  }
   const heightLeftCm = clampNumber(
     defaults.heightLeftCm,
     limits.minHeightCm,
@@ -316,25 +449,17 @@ export function createDefaultState(
       ? heightLeftCm
       : clampNumber(defaults.heightRightCm, limits.minHeightCm, limits.maxHeightCm);
 
-  return {
-    schemaVersion: "2.0.0",
-    archetype: archetype.id,
-    units: "cm",
-    dimensions: {
-      widthCm: clampNumber(defaults.widthCm, limits.minWidthCm, limits.maxWidthCm),
-      depthCm: clampNumber(defaults.depthCm, limits.minDepthCm, limits.maxDepthCm),
-      heightLeftCm,
-      heightRightCm,
-    },
-    topCompartment: {
-      enabled: defaults.topCompartmentEnabled,
-      heightCm: clampNumber(
-        defaults.topCompartmentHeightCm,
-        limits.minTopCompartmentHeightCm,
-        limits.maxTopCompartmentHeightCm
-      ),
-    },
-    interior: {
+  const widthCm = clampNumber(defaults.widthCm, limits.minWidthCm, limits.maxWidthCm);
+  const depthCm = clampNumber(defaults.depthCm, limits.minDepthCm, limits.maxDepthCm);
+
+  if (typeDefinition.code !== "under_stairs_cabinet" && typeDefinition.code !== "bench") {
+    const layoutHeight = clampNumber(
+      defaults.heightLeftCm,
+      limits.minHeightCm,
+      limits.maxHeightCm
+    );
+    const interior = {
+      ...buildLayoutInterior(typeDefinition.code, archetype, {
       shelvesCount: Math.round(
         clampNumber(defaults.shelvesCount, limits.minShelves, limits.maxShelves)
       ),
@@ -353,25 +478,137 @@ export function createDefaultState(
         limits.minDrawerGapMm,
         limits.maxDrawerGapMm
       ),
+      }),
+      ...(selectedDrawerType ? { drawerTypeId: selectedDrawerType.id } : {}),
+    };
+    const isCorner = typeDefinition.code === "corner_cabinet";
+    const doorStyle = archetype.code.toLowerCase().includes("slide") ||
+      archetype.code.toLowerCase().includes("corred")
+      ? ("sliding" as const)
+      : ("hinged" as const);
+    const layoutState = {
+      schemaVersion: "3.0.0" as const,
+      type: typeDefinition.code,
+      archetype: archetype.id,
+      units: "cm" as const,
+      dimensions: {
+        widthCm,
+        depthCm,
+        heightLeftCm: layoutHeight,
+        heightRightCm: layoutHeight,
+        heightCm: layoutHeight,
+        ...(isCorner
+          ? {
+              runACm: widthCm,
+              runBCm: widthCm,
+              depthACm: depthCm,
+              depthBCm: depthCm,
+              angleDeg: archetype.code.toLowerCase().includes("diag") ? 45 : 90,
+            }
+          : {}),
+      },
+      params: {
+        topCompartment: {
+          enabled: defaults.topCompartmentEnabled,
+          heightCm: clampNumber(
+            defaults.topCompartmentHeightCm,
+            limits.minTopCompartmentHeightCm,
+            limits.maxTopCompartmentHeightCm
+          ),
+        },
+        interior,
+        backPanel: {
+          enabled: archetype.backPanelRequired,
+          materialId: backPanelMaterial.id,
+          thicknessMode: defaults.backPanelThicknessMode,
+          thicknessMm: clampNumber(defaults.backPanelThicknessMm, 0.5, 50),
+        },
+        doors: {
+          mode: defaults.defaultDoorMode,
+          opening: defaults.defaultDoorOpening,
+          style: doorStyle,
+        },
+        bays:
+          typeDefinition.code === "closet" ? buildClosetBays(widthCm, archetype) : [],
+      },
+      materials: {
+        primaryId: primary.id,
+        secondaryId: secondary.id,
+        hardwareId: selectedHardware.id,
+      },
+      viewport: {
+        mode: "wizard" as const,
+        stepId: "arquetipo",
+        showDimensions: true,
+        showHumanScale: false,
+        humanHeightCm: 175,
+        openFactor: 0,
+        openDoorsFactor: 0,
+      },
+    };
+    return layoutState as ConfiguratorState;
+  }
+
+  return {
+    schemaVersion: "3.0.0",
+    type: typeDefinition.code,
+    archetype: archetype.id,
+    units: "cm",
+    dimensions: {
+      widthCm: clampNumber(defaults.widthCm, limits.minWidthCm, limits.maxWidthCm),
+      depthCm: clampNumber(defaults.depthCm, limits.minDepthCm, limits.maxDepthCm),
+      heightLeftCm,
+      heightRightCm,
+    },
+    params: {
+      topCompartment: {
+        enabled: defaults.topCompartmentEnabled,
+        heightCm: clampNumber(
+          defaults.topCompartmentHeightCm,
+          limits.minTopCompartmentHeightCm,
+          limits.maxTopCompartmentHeightCm
+        ),
+      },
+      interior: {
+        shelvesCount: Math.round(
+          clampNumber(defaults.shelvesCount, limits.minShelves, limits.maxShelves)
+        ),
+        verticalDivisionsPerShelf: Math.round(
+          clampNumber(
+            defaults.verticalDivisionsPerShelf,
+            limits.minVerticalDivisionsPerShelf,
+            limits.maxVerticalDivisionsPerShelf
+          )
+        ),
+        drawersCount: Math.round(
+          clampNumber(defaults.drawersCount, limits.minDrawers, limits.maxDrawers)
+        ),
+        drawerGapMm: clampNumber(
+          defaults.drawerGapMm,
+          limits.minDrawerGapMm,
+          limits.maxDrawerGapMm
+        ),
+        ...(selectedDrawerType ? { drawerTypeId: selectedDrawerType.id } : {}),
+      },
+      backPanel: {
+        enabled: archetype.backPanelRequired,
+        materialId: backPanelMaterial.id,
+        thicknessMode: defaults.backPanelThicknessMode,
+        thicknessMm: clampNumber(defaults.backPanelThicknessMm, 0.5, 50),
+      },
+      doors: {
+        mode: defaults.defaultDoorMode,
+        opening: defaults.defaultDoorOpening,
+      },
     },
     materials: {
       primaryId: primary.id,
       secondaryId: secondary.id,
       hardwareId: selectedHardware.id,
     },
-    backPanel: {
-      enabled: archetype.backPanelRequired,
-      materialId: backPanelMaterial.id,
-      thicknessMode: defaults.backPanelThicknessMode,
-      thicknessMm: clampNumber(defaults.backPanelThicknessMm, 0.5, 50),
-    },
-    doors: {
-      mode: defaults.defaultDoorMode,
-      opening: defaults.defaultDoorOpening,
-    },
     viewport: {
       mode: "wizard",
-      stepIndex: 0,
+      stepId: "arquetipo",
       showDimensions: true,
       showHumanScale: false,
       humanHeightCm: 175,
@@ -379,4 +616,21 @@ export function createDefaultState(
       openDoorsFactor: 0,
     },
   };
+}
+
+/**
+ * Estado inicial para «Personalizar desde cero»: usa el primer arquetipo
+ * activo del tipo como contrato comercial y parte de una configuración válida.
+ */
+export function createCustomStateForType(
+  catalog: Catalog,
+  typeCode: string
+): ConfiguratorState {
+  const archetype = listArchetypes(catalog).find(
+    (candidate) => candidate.typeCode === typeCode
+  );
+  if (!archetype) {
+    throw new CatalogError(`El tipo de mueble no tiene arquetipos activos: ${typeCode}`);
+  }
+  return createDefaultState(catalog, archetype.id);
 }

@@ -109,14 +109,26 @@ class InfinitiManufacturingService(models.AbstractModel):
         return True
 
     def ensure_hardware_products(self, hardwares):
-        uom = self._uom("uom.product_uom_unit")
+        accessory_categories = {
+            "rod",
+            "rod_support",
+            "leg",
+            "grommet",
+            "hanger",
+            "wall_fixing",
+            "adjustable_foot",
+            "lighting",
+        }
         for hardware in hardwares:
+            is_accessory = getattr(hardware, "category", "slide") in accessory_categories
+            is_meter = getattr(hardware, "uom", "unit") == "m"
+            uom = self._uom("uom.product_uom_meter" if is_meter else "uom.product_uom_unit")
             self._ensure_inventory_product(
                 record=hardware,
-                reference_prefix="INF-HW",
+                reference_prefix="INF-ACC" if is_accessory else "INF-HW",
                 uom=uom,
                 cost_field="unit_price",
-                default_name="Herraje",
+                default_name="Accesorio" if is_accessory else "Herraje",
             )
         return True
 

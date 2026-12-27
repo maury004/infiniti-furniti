@@ -1,5 +1,14 @@
 # 03 — Arquitectura del sistema
 
+
+> **Actualización vigente — 2026-12-27 (infiniti_configurator 1.21.1 / infiniti_manufacturing 1.6.2):**
+> - **Fee de fabricación:** el fee fijo por arquetipo quedó **desactivado** (0 en todos los arquetipos). Ahora es un ajuste global en **Configurador → Ajustes → Mano de obra y fee**: `fabrication_fee_enabled` (por defecto **No**) y `fabrication_fee_fixed` (por defecto **0,00**). Solo si se activa se suma una vez por mueble antes del margen; el precio de referencia del catálogo viaja en `pricing.fabricationFeeFixedCents`.
+> - **Configurador UI:** el bloque **Proyecto** (Exportar/Importar JSON) solo se muestra en **modo definición de arquetipo**; en cliente y petición queda oculto. El **Listado de materiales** muestra solo el resumen por material en cliente/petición; en modo arquetipo despliega además piezas agrupadas, cantos y herrajes/accesorios. La barra superior usa el mismo theme/encabezado del Website de Odoo (logo, menú y tipografía).
+> - **Luces LED:** opción `params.interior.lightEnabled` (“Luces LED”) en Organizador, Closet, Velador, Cómoda y Peinadora; se contabiliza como insumo adicional al mismo nivel que los herrajes con el herraje de catálogo `led-light-kit` (producto de inventario `INF-ACC-LED-LIGHT-KIT`), precio, peso y costo en BOM/snapshot/PDF.
+> - **Sitio web y tienda Odoo:** la home y `/muebles-a-medida` muestran una cuadrícula de **tipos de mueble visibles** (`active` + `customer_visible`), no de arquetipos. Cada tipo visible se publica como producto de tienda `INF-TYPE-<CODE>` en la categoría **Muebles a medida**, con enlace al configurador `/configurador/?tipo=<code>` cuando tiene arquetipos visibles. Los antiguos productos `INF-ARCH-*` quedan despublicados.
+> - **Documentos/impresión:** plantilla de impresión administrable en **Configurador → Plantillas de impresión** (`infiniti.print.template`) con Document Layout **Bold** por defecto, vista previa HTML embebida y reporte de despiece con piezas agrupadas y columna Cantidad; en Docker local `report.url=http://odoo:8069` permite a wkhtmltopdf cargar los estilos del PDF.
+> - **Pruebas y versiones:** `npm run typecheck`, `npm run build`, `npm run server:build` y `npm test` (**154/154** en 15 archivos) en verde; Odoo actualizado a `1.21.1` / `1.6.2` con migraciones `19.0.1.21.0`, `19.0.1.21.1` y `19.0.1.6.2`.
+
 > Decisión de despliegue e integración comercial: ver [`06-decision-arquitectura-odoo.md`](./06-decision-arquitectura-odoo.md). Resumen: **configurador independiente + BFF + Odoo como backend de ecommerce**.
 
 ## Stack
@@ -50,13 +59,16 @@ Reglas duras:
 
 | Módulo | Responsabilidad |
 | --- | --- |
-| `schema.ts` | Tipos + esquemas Zod (estado, materiales, tipos de material, colores, arquetipos con defaults/límites/restricciones, tableros, opciones de precio, tema), `schemaVersion` y migraciones. Validación de rangos y coherencia de arquetipos. |
+| `schema.ts` | Tipos + esquemas Zod (estado v3 con unión discriminada por `type` y migración v2?v3, materiales, tipos de material, colores, arquetipos con `typeCode`/defaults/límites/restricciones, tableros, opciones de precio, tema) y validación de coherencia. |
+| `furnitureTypes/` | Registro de tipos/blueprints (10 tipos implementados), contrato de campos, menús semilla (incluye `layoutMenus.ts`), condiciones, validación de menús y metadatos comerciales; el catálogo Odoo `furnitureTypes[]` puede sobrescribir pasos/campos/orden. |
 | `theme.ts` | Utilidades deterministas de color/contraste WCAG y `buildThemeTokens(theme)`: deriva los tokens visuales (superficies, tinta, acento, estados, despiece y escena) desde el tema de Odoo. |
 | `catalog.ts` | Catálogo versionado: materiales (código, tipo, color, espesor, densidad, precio/m², PBR), tipos y colores de material, arquetipos de mueble con fallbacks integrados (`BUILT_IN_MATERIAL_TYPES`, `BUILT_IN_ARCHETYPES`), filtrado de materiales permitidos por arquetipo, tamaños/lotes de tablero por material (`boardSizes` con `listBoardSizes` y respaldo `boardWidthMm`/`boardHeightMm` o `2400 × 3050 mm` global), cantos, herrajes, margen y moneda. |
-| `geometry.ts` | Solver paramétrico: alturas izquierda/derecha, pendiente superior, columnas, repisas, divisiones verticales por cada división horizontal (nivel inferior/cajones, vanos entre repisas, último vano y maletero; FIX-023), cajones, maletero, holguras. Devuelve un `FurnitureModel` (paneles con tamaño, posición, rotación y veta; huecos; advertencias). |
+| `geometry.ts` | Solver de Bajo escalera y Banco (cubierta inclinada/recta, maletero, divisiones, cajones, puertas, respaldo) y despacho a `layoutGeometry.ts` para los tipos modulares; expone `hardwarePlacements[]`, `accessories[]`, `Opening` drawer/door/slide y roles de panel ampliados. |
+| `layoutGeometry.ts` | Solver determinista de Organizador, Velador, Cómoda, Zapatera, Escritorio, Peinadora, Closet por bahías y Esquinero: paneles, cajones, puertas, barras, patas, fijaciones, pasacables, topes y consumos de herrajes. |
 | `validation.ts` | Reglas de dominio: rangos dinámicos del arquetipo, holgura mínima entre frentes `>= 3 mm`, gálibo bajo inclinación, colisiones, arquetipo desconocido y materiales no permitidos por tipo/color. Errores bloqueantes vs advertencias. |
-| `wizard.ts` | Asistente de 6 pasos: definición de pasos, cambio de arquetipo conservando medidas/interior ajustados a límites, carga de valores recomendados, normalización de estados frente al catálogo y clasificación de incidencias/estados por paso. |
-| `bom.ts` | Costes y peso + despiece: área/volumen/peso (`volumen × densidad + herrajes`), costo por material, cantos, herrajes, margen en centavos con redondeo único; piezas de corte (`CutPiece`) con material, espesor, dimensiones, veta y cantos. |
+| `wizard.ts` | Motor del asistente sobre el menú del tipo (Odoo o semilla), cambio de arquetipo, normalización con `viewport.stepId`, mapeo de incidencias por `field_key` y clamp de estados de todos los tipos. |
+| `pricing.ts` | Motor de pricing versionado: `CostBreakdown` interno y `PublicQuote`; costeo `used_area` (m² usados por tablero, por defecto), `sheet_usage`/`net_area` legados, retazos, merma de canto, tipos de cajón, reglas de puertas, operaciones internas, fee fijo, margen, redondeo y `sanitizePublicCatalog`. |
+| `bom.ts` | Fachada de BOM/pricing y peso + despiece: piezas de corte (`CutPiece`), hardware, totales, `breakdown` interno, operaciones y compatibilidad; consume `computePricing` de `pricing.ts`. |
 | `nesting.ts` | Optimizador guillotina 2D: agrupación estricta por `(materialId, thicknessMm)`, `kerfMm`, veta, varias variantes/lotes de tablero por material (modo fijo + dinámico), coste por tablero explícito o derivado de `pricePerM2Cents`, reutilización de retazos y registro de remanentes; cartera determinista de 112 estrategias (orden × heurística × regla de corte) + búsqueda local determinista sobre el orden; objetivo por coste/desperdicio y desempate por `id`. |
 | `index.ts` | API pública del core. |
 
@@ -189,7 +201,7 @@ Addon Odoo 19 Community v1.2.0 dependiente de `infiniti_configurator`, `sale_man
 
 ## Estado actual del repositorio
 
-- `src/core/`: esquemas Zod (arquetipos, tipos/colores de material, divisiones verticales, respaldo y variantes de tablero), catálogo dinámico con fallbacks, geometría, validación por límites/restricciones del arquetipo, asistente (`wizard.ts`), BOM/costes con cantos por tipo y fee de fabricación (`bom.ts`), nesting guillotina con cartera de 112 estrategias + búsqueda local determinista y selección por coste/desperdicio entre variantes/lotes de tablero, snapshot de fabricación (`manufacturing.ts`) con desglose de costos y tests (96 core + 21 BFF = 117).
+- `src/core/`: esquemas Zod (arquetipos, tipos/colores de material, divisiones verticales, respaldo y variantes de tablero), catálogo dinámico con fallbacks, geometría, validación por límites/restricciones del arquetipo, asistente (`wizard.ts`), BOM/costes con cantos por tipo y fee de fabricación (`bom.ts`), nesting guillotina con cartera de 112 estrategias + búsqueda local determinista y selección por coste/desperdicio entre variantes/lotes de tablero, snapshot de fabricación (`manufacturing.ts`) con desglose de costos y tests (126 core + 21 BFF = 150).
 - `src/scene/FurnitureScene.tsx`: render R3F con paneles PBR, cotas, silueta humana realista (`humanSilhouette.ts`, sprite con pies en el piso y sombra de contacto) y liberación de recursos.
 - `src/ui/`: store Zustand con normalización frente al catálogo y modo arquetipo, App, workspace, controles wizard/experto mejorados con imagen de referencia de arquetipo y divisiones verticales por división horizontal, inspector (sin despiece visible al cliente), barra de carrito/guardado de arquetipo y `theme.ts` (variables CSS del tema Odoo).
 - `src/integration/api.ts`: cliente HTTP tipado del BFF con validación Zod y errores uniformes (catálogo, tema y carrito).

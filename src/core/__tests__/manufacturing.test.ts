@@ -104,12 +104,8 @@ describe("snapshot de fabricación", () => {
         assemblyCostPerHourCents: 1500,
         finishingDurationMinutes: 30,
         finishingCostPerHourCents: 1300,
+        fabricationFeeFixedCents: 1000,
       },
-      archetypes: testCatalog.archetypes.map((archetype) =>
-        archetype.code === "under_stairs_cabinet"
-          ? { ...archetype, fabricationFeeFixedCents: 1000 }
-          : archetype
-      ),
     };
     const first = buildManufacturingSnapshot(makeState(), catalog);
     const second = buildManufacturingSnapshot(makeState(), catalog);

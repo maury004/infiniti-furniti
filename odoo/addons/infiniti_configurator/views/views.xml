@@ -193,6 +193,8 @@
                 <field name="sequence" widget="handle"/>
                 <field name="code"/>
                 <field name="name"/>
+                <field name="category"/>
+                <field name="uom"/>
                 <field name="color_hex"/>
                 <field name="unit_price"/>
                 <field name="weight_kg"/>
@@ -211,6 +213,8 @@
                         <group>
                             <field name="name"/>
                             <field name="code"/>
+                            <field name="category"/>
+                            <field name="uom"/>
                             <field name="active"/>
                         </group>
                         <group>
@@ -245,6 +249,26 @@
                             <field name="edge_banding_price_per_m"/>
                         </group>
                     </group>
+                    <group string="Pricing / costeo">
+                        <group>
+                            <field name="material_cost_mode"/>
+                            <field name="offcut_value_pct"/>
+                            <field name="edge_band_trim_waste_pct"/>
+                            <field name="rounding_rule"/>
+                        </group>
+                    </group>
+                    <group string="Mano de obra y fee">
+                        <group>
+                            <field name="labor_monthly_salary"/>
+                            <field name="labor_monthly_hours"/>
+                        </group>
+                        <group>
+                            <field name="labor_hourly_rate"/>
+                            <field name="fabrication_fee_enabled"/>
+                            <field name="fabrication_fee_fixed"
+                                   invisible="not fabrication_fee_enabled"/>
+                        </group>
+                    </group>
                     <group string="Despiece">
                         <group>
                             <field name="default_board_width_mm"/>
@@ -269,6 +293,9 @@
                 <field name="currency_id"/>
                 <field name="config_product_id"/>
                 <field name="margin_pct"/>
+                <field name="labor_monthly_salary"/>
+                <field name="labor_hourly_rate"/>
+                <field name="fabrication_fee_enabled"/>
                 <field name="kerf_mm"/>
             </list>
         </field>
@@ -477,13 +504,14 @@
                         title="Abrir en configurador visual"/>
                 <field name="code"/>
                 <field name="name"/>
+                <field name="furniture_type_id"/>
                 <field name="geometry"/>
                 <field name="icon"/>
                 <field name="default_width_cm"/>
                 <field name="default_height_left_cm"/>
                 <field name="default_height_right_cm"/>
                 <field name="reference_image" optional="hide"/>
-                <field name="fabrication_fee_fixed" optional="hide"/>
+                <field name="customer_visible"/>
                 <field name="active"/>
             </list>
         </field>
@@ -505,8 +533,10 @@
                         <group>
                             <field name="name"/>
                             <field name="code"/>
+                            <field name="furniture_type_id" required="1"/>
                             <field name="icon"/>
                             <field name="geometry"/>
+                            <field name="customer_visible"/>
                             <field name="active"/>
                         </group>
                         <group>
@@ -521,7 +551,6 @@
                         <field name="reference_image" widget="image" options="{'size': [360, 260]}"/>
                     </group>
                     <group string="Fabricación">
-                        <field name="fabrication_fee_fixed"/>
                         <field name="website_price"/>
                         <field name="website_product_id" readonly="1"/>
                     </group>
@@ -580,8 +609,51 @@
                         <field name="allowed_material_type_ids" widget="many2many_tags"/>
                         <field name="allowed_color_ids" widget="many2many_tags"/>
                     </group>
+                    <notebook>
+                        <page string="Menú del tipo (heredado)" name="type_menu">
+                            <group>
+                                <group>
+                                    <field name="furniture_type_id" readonly="1"/>
+                                    <field name="defaults_json" readonly="1"/>
+                                    <field name="limits_json" readonly="1"/>
+                                </group>
+                                <group>
+                                    <button name="action_open_furniture_type" type="object"
+                                            string="Editar menú del tipo" class="btn-secondary"
+                                            colspan="1" invisible="not furniture_type_id"/>
+                                </group>
+                            </group>
+                            <field name="furniture_type_step_ids" readonly="1">
+                                <list>
+                                    <field name="sequence"/>
+                                    <field name="code"/>
+                                    <field name="title"/>
+                                    <field name="fixed_mode"/>
+                                    <field name="optional"/>
+                                    <field name="visible"/>
+                                </list>
+                            </field>
+                            <p class="text-muted">Los pasos y campos del menú pertenecen siempre al tipo de mueble; el arquetipo solo hereda su configuración.</p>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
+        </field>
+    </record>
+
+    <record id="view_infiniti_archetype_search" model="ir.ui.view">
+        <field name="name">infiniti.archetype.search</field>
+        <field name="model">infiniti.archetype</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="furniture_type_id"/>
+                <field name="customer_visible"/>
+                <filter name="active" string="Activos" domain="[('active','=',True)]"/>
+                <filter name="hidden_customers" string="Ocultos para clientes" domain="[('customer_visible','=',False)]"/>
+                <filter name="inactive" string="Archivados" domain="[('active','=',False)]"/>
+            </search>
         </field>
     </record>
 
@@ -589,6 +661,7 @@
         <field name="name">Arquetipos</field>
         <field name="res_model">infiniti.archetype</field>
         <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_infiniti_archetype_search"/>
     </record>
 
     <menuitem id="menu_infiniti_root" name="Configurador" sequence="90" groups="base.group_system"/>
@@ -603,4 +676,395 @@
     <menuitem id="menu_infiniti_settings" name="Ajustes" parent="menu_infiniti_root" action="action_infiniti_settings" sequence="20" groups="base.group_system"/>
     <menuitem id="menu_infiniti_configurations" name="Configuraciones" parent="menu_infiniti_root" action="action_infiniti_configuration" sequence="30" groups="base.group_system"/>
     <menuitem id="menu_infiniti_offcuts" name="Retazos" parent="menu_infiniti_root" action="action_infiniti_offcut" sequence="40" groups="base.group_system"/>
+
+    <record id="view_infiniti_furniture_type_list" model="ir.ui.view">
+        <field name="name">infiniti.furniture.type.list</field>
+        <field name="model">infiniti.furniture.type</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="category"/>
+                <field name="blueprint"/>
+                <field name="icon"/>
+                <field name="customer_visible"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_infiniti_furniture_type_form" model="ir.ui.view">
+        <field name="name">infiniti.furniture.type.form</field>
+        <field name="model">infiniti.furniture.type</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_open_archetypes" type="object"
+                            string="Ver arquetipos del tipo" class="btn-secondary"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="Nombre del tipo"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="category"/>
+                            <field name="sequence"/>
+                            <field name="icon"/>
+                        </group>
+                        <group>
+                            <field name="blueprint"/>
+                            <field name="contract_version"/>
+                            <field name="customer_visible"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="has_visible_models" readonly="1"/>
+                            <field name="website_price" readonly="1"/>
+                            <field name="website_product_id" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="description"/>
+                        <field name="long_description"/>
+                    </group>
+                    <notebook>
+                        <page string="Pasos del menú" name="steps">
+                            <field name="step_ids">
+                                <list>
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="code"/>
+                                    <field name="title"/>
+                                    <field name="fixed_mode"/>
+                                    <field name="optional"/>
+                                    <field name="visible"/>
+                                    <field name="presentation"/>
+                                    <field name="field_ids" widget="many2many_tags"/>
+                                </list>
+                            </field>
+                            <p class="text-muted">El orden de los pasos es el orden del asistente. Abre un paso para editar o reordenar sus campos. Los pasos fijos no pueden ocultarse ni eliminarse.</p>
+                        </page>
+                        <page string="Capacidades y roles" name="capabilities">
+                            <group>
+                                <field name="capabilities_json"/>
+                                <field name="material_roles_json"/>
+                                <field name="hardware_roles_json"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_infiniti_furniture_type_step_list" model="ir.ui.view">
+        <field name="name">infiniti.furniture.type.step.list</field>
+        <field name="model">infiniti.furniture.type.step</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="type_id"/>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="title"/>
+                <field name="fixed_mode"/>
+                <field name="optional"/>
+                <field name="visible"/>
+                <field name="presentation"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_infiniti_furniture_type_step_form" model="ir.ui.view">
+        <field name="name">infiniti.furniture.type.step.form</field>
+        <field name="model">infiniti.furniture.type.step</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="type_id"/>
+                            <field name="code" readonly="fixed_mode"/>
+                            <field name="title"/>
+                            <field name="sequence"/>
+                        </group>
+                        <group>
+                            <field name="fixed_mode" readonly="fixed_mode"/>
+                            <field name="presentation" readonly="fixed_mode"/>
+                            <field name="optional" readonly="fixed_mode"/>
+                            <field name="visible" readonly="fixed_mode"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="hint"/>
+                        <field name="note"/>
+                        <field name="visible_condition_json" readonly="fixed_mode"/>
+                    </group>
+                    <group string="Campos y opciones">
+                        <field name="field_ids">
+                            <list editable="bottom">
+                                <field name="sequence" widget="handle"/>
+                                <field name="field_key"/>
+                                <field name="label"/>
+                                <field name="kind"/>
+                                <field name="unit"/>
+                                <field name="required"/>
+                                <field name="visible_condition_json"/>
+                                <field name="enabled_condition_json"/>
+                                <field name="required_condition_json"/>
+                                <field name="options_json"/>
+                                <field name="item_fields_json" optional="hide"/>
+                                <field name="validators_json" optional="hide"/>
+                            </list>
+                        </field>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_infiniti_furniture_type" model="ir.actions.act_window">
+        <field name="name">Tipos de mueble</field>
+        <field name="res_model">infiniti.furniture.type</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_infiniti_furniture_type_step" model="ir.actions.act_window">
+        <field name="name">Pasos del menú</field>
+        <field name="res_model">infiniti.furniture.type.step</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_infiniti_furniture_types" name="Tipos de mueble" parent="menu_infiniti_root"
+              action="action_infiniti_furniture_type" sequence="4" groups="base.group_system"/>
+
+    <record id="view_infiniti_drawer_type_list" model="ir.ui.view">
+        <field name="name">infiniti.drawer.type.list</field>
+        <field name="model">infiniti.drawer.type</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="slide_hardware_id"/>
+                <field name="handle_hardware_id"/>
+                <field name="assembly_duration_minutes"/>
+                <field name="max_width_cm"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_infiniti_drawer_type_form" model="ir.ui.view">
+        <field name="name">infiniti.drawer.type.form</field>
+        <field name="model">infiniti.drawer.type</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="slide_hardware_id"/>
+                            <field name="slide_qty"/>
+                            <field name="handle_hardware_id"/>
+                            <field name="handle_qty"/>
+                        </group>
+                    </group>
+                    <group string="Caja y armado">
+                        <group>
+                            <field name="box_material_id"/>
+                            <field name="box_thickness_mm"/>
+                            <field name="box_height_mm"/>
+                        </group>
+                        <group>
+                            <field name="assembly_duration_minutes"/>
+                            <field name="max_width_cm"/>
+                            <field name="max_load_kg"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_infiniti_drawer_type" model="ir.actions.act_window">
+        <field name="name">Tipos de cajón</field>
+        <field name="res_model">infiniti.drawer.type</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="view_infiniti_door_hardware_rule_list" model="ir.ui.view">
+        <field name="name">infiniti.door.hardware.rule.list</field>
+        <field name="model">infiniti.door.hardware.rule</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="style"/>
+                <field name="min_height_mm"/>
+                <field name="max_height_mm"/>
+                <field name="hinge_qty"/>
+                <field name="handle_qty"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_infiniti_door_hardware_rule_form" model="ir.ui.view">
+        <field name="name">infiniti.door.hardware.rule.form</field>
+        <field name="model">infiniti.door.hardware.rule</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="style"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="min_height_mm"/>
+                            <field name="max_height_mm"/>
+                            <field name="min_width_mm"/>
+                            <field name="max_width_mm"/>
+                            <field name="assembly_duration_minutes"/>
+                        </group>
+                    </group>
+                    <group string="Herrajes y mecanismos">
+                        <group>
+                            <field name="hinge_hardware_id"/>
+                            <field name="hinge_qty"/>
+                            <field name="handle_hardware_id"/>
+                            <field name="handle_qty"/>
+                        </group>
+                        <group>
+                            <field name="rail_hardware_id"/>
+                            <field name="rail_qty"/>
+                            <field name="roller_hardware_id"/>
+                            <field name="roller_qty"/>
+                            <field name="lift_hardware_id"/>
+                            <field name="lift_qty"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_infiniti_door_hardware_rule" model="ir.actions.act_window">
+        <field name="name">Reglas de puertas</field>
+        <field name="res_model">infiniti.door.hardware.rule</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="view_infiniti_fabrication_operation_list" model="ir.ui.view">
+        <field name="name">infiniti.fabrication.operation.list</field>
+        <field name="model">infiniti.fabrication.operation</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="applies_to"/>
+                <field name="minutes"/>
+                <field name="cost_per_hour"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_infiniti_fabrication_operation_form" model="ir.ui.view">
+        <field name="name">infiniti.fabrication.operation.form</field>
+        <field name="model">infiniti.fabrication.operation</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="applies_to"/>
+                            <field name="material_type"/>
+                        </group>
+                        <group>
+                            <field name="minutes"/>
+                            <field name="cost_per_hour"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_infiniti_fabrication_operation" model="ir.actions.act_window">
+        <field name="name">Operaciones internas</field>
+        <field name="res_model">infiniti.fabrication.operation</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_infiniti_pricing" name="Pricing" parent="menu_infiniti_root" sequence="6" groups="base.group_system"/>
+    <menuitem id="menu_infiniti_drawer_types" name="Tipos de cajón" parent="menu_infiniti_pricing" action="action_infiniti_drawer_type" sequence="10" groups="base.group_system"/>
+    <menuitem id="menu_infiniti_door_rules" name="Reglas de puertas" parent="menu_infiniti_pricing" action="action_infiniti_door_hardware_rule" sequence="20" groups="base.group_system"/>
+    <menuitem id="menu_infiniti_fabrication_operations" name="Operaciones internas" parent="menu_infiniti_pricing" action="action_infiniti_fabrication_operation" sequence="30" groups="base.group_system"/>
+
+    <record id="view_infiniti_print_template_list" model="ir.ui.view">
+        <field name="name">infiniti.print.template.list</field>
+        <field name="model">infiniti.print.template</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="company_id"/>
+                <field name="layout_id"/>
+                <field name="layout_key" optional="hide"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_infiniti_print_template_form" model="ir.ui.view">
+        <field name="name">infiniti.print.template.form</field>
+        <field name="model">infiniti.print.template</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="company_id"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="layout_id"/>
+                            <field name="layout_key"/>
+                            <field name="sequence"/>
+                        </group>
+                    </group>
+                    <group string="Contenido">
+                        <field name="show_reference_image"/>
+                        <field name="show_costs"/>
+                        <field name="notes"/>
+                    </group>
+                    <p class="text-muted">
+                        El layout seleccionado es un Document Layout de Odoo (por defecto <strong>Bold</strong>)
+                        y hereda logo, colores, tipografía, cabecera y pie con la configuración de la empresa.
+                        El cambio aplica a los PDF de despiece generados después de guardar.
+                    </p>
+                    <group string="Vista previa">
+                        <field name="preview" widget="iframe_wrapper" nolabel="1" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_infiniti_print_template" model="ir.actions.act_window">
+        <field name="name">Plantillas de impresión</field>
+        <field name="res_model">infiniti.print.template</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_infiniti_print_templates" name="Plantillas de impresión" parent="menu_infiniti_root" action="action_infiniti_print_template" sequence="45" groups="base.group_system"/>
 </odoo>

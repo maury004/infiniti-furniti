@@ -1,6 +1,6 @@
 {
   "name": "Infiniti Furniti Configurator",
-  "version": "1.12.0",
+  "version": "1.21.1",
   "author": "Infiniti Furniti",
   "summary": "Catálogo centralizado y carrito para el configurador paramétrico",
   "category": "Website/eCommerce",

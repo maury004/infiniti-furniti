@@ -9,3 +9,10 @@ access_infiniti_hardware_system,infiniti.hardware.system,model_infiniti_hardware
 access_infiniti_settings_system,infiniti.settings.system,model_infiniti_settings,base.group_system,1,1,1,1
 access_infiniti_configuration_system,infiniti.configuration.system,model_infiniti_configuration,base.group_system,1,1,1,1
 access_infiniti_offcut_system,infiniti.offcut.system,model_infiniti_offcut,base.group_system,1,1,1,1
+access_infiniti_furniture_type_system,infiniti.furniture.type.system,model_infiniti_furniture_type,base.group_system,1,1,1,1
+access_infiniti_furniture_type_step_system,infiniti.furniture.type.step.system,model_infiniti_furniture_type_step,base.group_system,1,1,1,1
+access_infiniti_furniture_type_field_system,infiniti.furniture.type.field.system,model_infiniti_furniture_type_field,base.group_system,1,1,1,1
+access_infiniti_drawer_type_system,infiniti.drawer.type.system,model_infiniti_drawer_type,base.group_system,1,1,1,1
+access_infiniti_door_hardware_rule_system,infiniti.door.hardware.rule.system,model_infiniti_door_hardware_rule,base.group_system,1,1,1,1
+access_infiniti_fabrication_operation_system,infiniti.fabrication.operation.system,model_infiniti_fabrication_operation,base.group_system,1,1,1,1
+access_infiniti_print_template_system,infiniti.print.template.system,model_infiniti_print_template,base.group_system,1,1,1,1
