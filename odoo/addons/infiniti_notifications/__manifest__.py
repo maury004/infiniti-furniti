@@ -1,8 +1,8 @@
 {
   "name": "Infiniti Furniti Notifications",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "Infiniti Furniti",
-  "summary": "Notificaciones por WhatsApp mediante Evolution API para pedidos y fabricación",
+  "summary": "Notificaciones WhatsApp/correo, resumen diario, ubicación y agenda de entregas",
   "category": "Website/eCommerce",
   "depends": [
     "infiniti_manufacturing",

@@ -1,3 +1,4 @@
+import html
 import json
 import logging
 import os
@@ -5,8 +6,12 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, time, timedelta
+
+import pytz
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 from .infiniti_notification_template import EVENT_SELECTION
 
@@ -18,7 +23,7 @@ MAX_ATTEMPTS = 3
 
 class InfinitiNotification(models.Model):
     _name = "infiniti.notification"
-    _description = "Notificación WhatsApp"
+    _description = "Notificación WhatsApp / correo"
     _order = "id desc"
 
     event = fields.Selection(
@@ -26,6 +31,16 @@ class InfinitiNotification(models.Model):
         string="Evento",
         required=True,
         default="custom",
+        index=True,
+    )
+    channel = fields.Selection(
+        [
+            ("whatsapp", "WhatsApp"),
+            ("email", "Correo electrónico"),
+        ],
+        string="Canal",
+        default="whatsapp",
+        required=True,
         index=True,
     )
     recipient_type = fields.Selection(
@@ -40,6 +55,8 @@ class InfinitiNotification(models.Model):
     )
     partner_id = fields.Many2one("res.partner", string="Cliente", ondelete="set null")
     phone = fields.Char("WhatsApp destino", index=True)
+    email_to = fields.Char("Correo destino")
+    subject = fields.Char("Asunto")
     template_id = fields.Many2one(
         "infiniti.notification.template",
         string="Plantilla",
@@ -62,7 +79,7 @@ class InfinitiNotification(models.Model):
     attempts = fields.Integer("Intentos", default=0, readonly=True)
     last_error = fields.Text("Último error", readonly=True)
     response_message_id = fields.Char("ID de mensaje", readonly=True)
-    response_status = fields.Char("Estado Evolution API", readonly=True)
+    response_status = fields.Char("Estado externo", readonly=True)
     sent_at = fields.Datetime("Enviada el", readonly=True)
     sale_order_id = fields.Many2one("sale.order", string="Pedido", ondelete="set null", index=True)
     configuration_id = fields.Many2one(
@@ -202,14 +219,8 @@ class InfinitiNotification(models.Model):
             "production_name": production.name if production else "",
         }
 
-    def _post_evolution_send_text(self, config, phone, text):
-        instance = urllib.parse.quote(config["instance"], safe="")
-        url = f"{config['url']}/message/sendText/{instance}"
-        payload = {
-            "number": phone,
-            "text": text,
-            "linkPreview": False,
-        }
+    def _post_evolution_json(self, config, path, payload, timeout=None):
+        url = f"{config['url']}{path}"
         request = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
@@ -221,7 +232,7 @@ class InfinitiNotification(models.Model):
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=config.get("timeout", 15)) as response:
+            with urllib.request.urlopen(request, timeout=timeout or config.get("timeout", 15)) as response:
                 raw_body = response.read().decode("utf-8", errors="replace")
                 status = response.status
         except urllib.error.HTTPError as exc:
@@ -236,8 +247,21 @@ class InfinitiNotification(models.Model):
         except ValueError:
             return {"raw": raw_body[:500]}
 
+    def _post_evolution_send_text(self, config, phone, text):
+        instance = urllib.parse.quote(config["instance"], safe="")
+        payload = {
+            "number": phone,
+            "text": text,
+            "linkPreview": False,
+        }
+        return self._post_evolution_json(
+            config,
+            f"/message/sendText/{instance}",
+            payload,
+        )
+
     # ------------------------------------------------------------------
-    # Encolado y envío
+    # Encolado y envío WhatsApp
     # ------------------------------------------------------------------
     @api.model
     def _queue_event(
@@ -290,6 +314,7 @@ class InfinitiNotification(models.Model):
         if event != "custom":
             duplicate_domain = [
                 ("event", "=", event),
+                ("channel", "=", "whatsapp"),
                 ("state", "!=", "skipped"),
             ]
             if sale_order:
@@ -336,6 +361,7 @@ class InfinitiNotification(models.Model):
         )
         values = {
             "event": event,
+            "channel": "whatsapp",
             "recipient_type": recipient_type if recipient_type in ("customer", "admin") else "test",
             "partner_id": partner.id if partner else False,
             "template_id": template.id,
@@ -382,15 +408,19 @@ class InfinitiNotification(models.Model):
         sale_order=None,
         production=None,
         configuration=None,
+        recipient_type="test",
     ):
         settings = self.env["infiniti.settings"].sudo().get_settings()
         normalized = self._normalize_phone(phone, settings.notification_country_code)
         if event not in EVENT_CODES:
             event = "custom"
+        if recipient_type not in ("customer", "admin", "test"):
+            recipient_type = "test"
         log = self.sudo().create(
             {
                 "event": event,
-                "recipient_type": "test",
+                "channel": "whatsapp",
+                "recipient_type": recipient_type,
                 "partner_id": partner.id if partner else False,
                 "template_id": template.id if template else False,
                 "phone": normalized or (phone or ""),
@@ -400,7 +430,11 @@ class InfinitiNotification(models.Model):
                 "sale_order_id": sale_order.id if sale_order else False,
                 "configuration_id": configuration.id if configuration else False,
                 "production_id": production.id if production else False,
-                "company_id": self.env.company.id,
+                "company_id": (
+                    sale_order.company_id.id
+                    if sale_order
+                    else (production.company_id.id if production else self.env.company.id)
+                ),
             }
         )
         if not normalized:
@@ -426,6 +460,8 @@ class InfinitiNotification(models.Model):
 
     def _attempt_send(self):
         self.ensure_one()
+        if self.channel == "email":
+            return self._attempt_send_email()
         if self.state == "sent":
             return True
         self.write({"state": "sending", "attempts": (self.attempts or 0) + 1})
@@ -479,10 +515,80 @@ class InfinitiNotification(models.Model):
         )
         return True
 
+    def _attempt_send_email(self):
+        self.ensure_one()
+        if self.state == "sent":
+            return True
+        self.write({"state": "sending", "attempts": (self.attempts or 0) + 1})
+        if not self.email_to:
+            self.write(
+                {
+                    "state": "skipped",
+                    "last_error": "Sin correo de destino configurado.",
+                }
+            )
+            return False
+        mail_server = self.env["ir.mail_server"].sudo().search([("active", "=", True)], limit=1)
+        if not mail_server:
+            self.write(
+                {
+                    "state": "error",
+                    "last_error": (
+                        "No hay servidor SMTP configurado en Odoo (Ajustes → Técnico → "
+                        "Correo saliente) para enviar el resumen por correo."
+                    ),
+                }
+            )
+            return False
+        company = self.company_id or self.env.company
+        email_from = (
+            company.email
+            or self.env.user.email
+            or self.env["ir.config_parameter"].sudo().get_param("mail.default.from")
+            or mail_server.smtp_user
+            or "noreply@localhost"
+        )
+        body_html = (
+            "<div style='font-family:Arial,sans-serif;font-size:14px;line-height:1.5'>"
+            + html.escape(self.body or "").replace("\n", "<br/>")
+            + "</div>"
+        )
+        try:
+            mail = self.env["mail.mail"].sudo().create(
+                {
+                    "subject": self.subject or "Notificación",
+                    "body_html": body_html,
+                    "email_to": self.email_to,
+                    "email_from": email_from,
+                    "auto_delete": True,
+                    "model": "infiniti.notification",
+                    "res_id": self.id,
+                }
+            )
+            mail.send(auto_commit=False, raise_exception=False)
+            if mail.state == "exception" or mail.failure_reason:
+                raise RuntimeError(mail.failure_reason or "Error SMTP al enviar el correo.")
+        except Exception as exc:
+            self.write({"state": "error", "last_error": str(exc)[:2000]})
+            _logger.warning("Fallo enviando correo %s: %s", self.event, exc)
+            return False
+        self.write(
+            {
+                "state": "sent",
+                "last_error": False,
+                "response_status": mail.state or "sent",
+                "sent_at": fields.Datetime.now(),
+            }
+        )
+        return True
+
     def action_send_now(self):
         settings = self.env["infiniti.settings"].sudo().get_settings()
         for record in self.sudo():
             if record.state == "sent":
+                continue
+            if record.channel == "email":
+                record._attempt_send_email()
                 continue
             normalized = self._normalize_phone(record.phone, settings.notification_country_code)
             if not normalized:
@@ -505,6 +611,7 @@ class InfinitiNotification(models.Model):
             return 0
         logs = self.sudo().search(
             [
+                ("channel", "=", "whatsapp"),
                 ("state", "in", ["queued", "error"]),
                 ("attempts", "<", MAX_ATTEMPTS),
             ],
@@ -513,8 +620,493 @@ class InfinitiNotification(models.Model):
         )
         processed = 0
         for log in logs:
-            if log._attempt_send():
-                processed += 1
-            else:
-                processed += 1
+            log._attempt_send()
+            processed += 1
         return processed
+
+    # ------------------------------------------------------------------
+    # Ubicación de entrega y webhook de Evolution API
+    # ------------------------------------------------------------------
+    @api.model
+    def send_delivery_location_request(self, order):
+        order.ensure_one()
+        template = (
+            self.env["infiniti.notification.template"]
+            .sudo()
+            .search([("code", "=", "delivery_location_request"), ("active", "=", True)], limit=1)
+        )
+        if not template:
+            return self.browse()
+        settings = self.env["infiniti.settings"].sudo().get_settings()
+        partner = order.partner_id
+        raw_phone = self._partner_phone(partner)
+        phone = self._normalize_phone(raw_phone, settings.notification_country_code)
+        if not phone:
+            return self.sudo().create(
+                {
+                    "event": "delivery_location_request",
+                    "channel": "whatsapp",
+                    "recipient_type": "customer",
+                    "partner_id": partner.id if partner else False,
+                    "template_id": template.id,
+                    "phone": raw_phone or "",
+                    "body": template.render(
+                        self._build_context(partner=partner, sale_order=order)
+                    ),
+                    "state": "skipped",
+                    "attempts": MAX_ATTEMPTS,
+                    "last_error": "El cliente no tiene un teléfono/WhatsApp válido.",
+                    "sale_order_id": order.id,
+                    "company_id": order.company_id.id,
+                }
+            )
+        body = template.render(self._build_context(partner=partner, sale_order=order))
+        log = self.send_custom(
+            phone,
+            body,
+            event="delivery_location_request",
+            partner=partner,
+            template=template,
+            sale_order=order,
+            recipient_type="customer",
+        )
+        if log.state == "sent":
+            order.write({"infiniti_delivery_location_requested_at": fields.Datetime.now()})
+        return log
+
+    @api.model
+    def _phone_matches_order(self, order, phone):
+        settings = self.env["infiniti.settings"].sudo().get_settings()
+        order_phone = self._normalize_phone(
+            self._partner_phone(order.partner_id),
+            settings.notification_country_code,
+        )
+        return bool(order_phone and order_phone == phone)
+
+    @api.model
+    def _find_delivery_order_for_phone(self, phone, text="", allow_open_fallback=True):
+        Order = self.env["sale.order"].sudo()
+        if text:
+            match = re.search(r"\b(S\d{4,})\b", text.upper())
+            if match:
+                order = Order.search(
+                    [("name", "=", match.group(1)), ("state", "in", ("sale", "done"))],
+                    limit=1,
+                )
+                if order and self._phone_matches_order(order, phone):
+                    return order
+        candidates = Order.search(
+            [("state", "in", ("sale", "done"))],
+            order="id desc",
+            limit=150,
+        )
+        matched = [order for order in candidates if self._phone_matches_order(order, phone)]
+        if not matched:
+            return Order.browse()
+        pending = [
+            order
+            for order in matched
+            if order.infiniti_delivery_location_requested_at
+            and not order.infiniti_delivery_location_received_at
+        ]
+        if pending:
+            return pending[0]
+        if not allow_open_fallback:
+            requested = [
+                order for order in matched if order.infiniti_delivery_location_requested_at
+            ]
+            return requested[0] if requested else Order.browse()
+        for order in matched:
+            if not order.infiniti_delivery_location_received_at:
+                return order
+        return matched[0]
+
+    @api.model
+    def _record_delivery_location(
+        self,
+        phone,
+        *,
+        lat=None,
+        lng=None,
+        address="",
+        source="whatsapp_location",
+        message_id="",
+        allow_open_fallback=True,
+    ):
+        order = self._find_delivery_order_for_phone(
+            phone,
+            text=address if source == "whatsapp_text" else "",
+            allow_open_fallback=allow_open_fallback,
+        )
+        if not order:
+            return order
+        values = {
+            "infiniti_delivery_location_received_at": fields.Datetime.now(),
+            "infiniti_delivery_location_source": source,
+        }
+        if address:
+            values["infiniti_delivery_location_address"] = address[:500]
+        if lat is not None and lng is not None:
+            values["infiniti_delivery_location_lat"] = lat
+            values["infiniti_delivery_location_lng"] = lng
+        if message_id:
+            values["infiniti_delivery_location_message_id"] = str(message_id)
+        order.write(values)
+
+        notes = ["Ubicación de entrega recibida por WhatsApp."]
+        if address:
+            notes.append(f"Dirección / referencia: {address}")
+        if lat is not None and lng is not None:
+            notes.append(f"Coordenadas: {lat}, {lng}")
+            notes.append(f"Mapa: https://www.google.com/maps?q={lat},{lng}")
+        order.message_post(body="\n".join(notes))
+        return order
+
+    def _extract_message_content(self, message):
+        if not isinstance(message, dict):
+            return None, None
+        for wrapper in (
+            "ephemeralMessage",
+            "viewOnceMessage",
+            "viewOnceMessageV2",
+            "documentWithCaptionMessage",
+        ):
+            inner = message.get(wrapper)
+            if isinstance(inner, dict) and isinstance(inner.get("message"), dict):
+                return self._extract_message_content(inner["message"])
+        location = message.get("locationMessage") or message.get("liveLocationMessage")
+        if isinstance(location, dict):
+            return "location", location
+        text = message.get("conversation")
+        if isinstance(text, str) and text.strip():
+            return "text", text.strip()
+        extended = message.get("extendedTextMessage")
+        if isinstance(extended, dict):
+            text = extended.get("text")
+            if isinstance(text, str) and text.strip():
+                return "text", text.strip()
+        return None, None
+
+    @api.model
+    def _handle_evolution_webhook(self, payload):
+        event = str(payload.get("event") or "").replace("_", ".").lower()
+        if event != "messages.upsert":
+            return []
+        settings = self.env["infiniti.settings"].sudo().get_settings()
+        country_code = settings.notification_country_code or "593"
+        data = payload.get("data")
+        items = data if isinstance(data, list) else [data]
+        handled = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            key = item.get("key") or {}
+            if key.get("fromMe"):
+                continue
+            remote_jid = str(key.get("remoteJid") or item.get("sender") or "")
+            if not remote_jid or remote_jid.endswith("@g.us"):
+                continue
+            sender = remote_jid.split("@")[0].split(":")[0]
+            phone = self._normalize_phone(sender, country_code)
+            if not phone:
+                continue
+            kind, content = self._extract_message_content(item.get("message") or {})
+            if kind == "location":
+                try:
+                    lat = float(content.get("degreesLatitude", content.get("latitude")))
+                    lng = float(content.get("degreesLongitude", content.get("longitude")))
+                except (TypeError, ValueError):
+                    continue
+                address = " ".join(
+                    part for part in (content.get("name"), content.get("address")) if part
+                ).strip() or "Ubicación compartida por WhatsApp"
+                order = self._record_delivery_location(
+                    phone,
+                    lat=lat,
+                    lng=lng,
+                    address=address,
+                    source="whatsapp_location",
+                    message_id=key.get("id"),
+                    allow_open_fallback=True,
+                )
+                if order:
+                    handled.append((order.id, "location"))
+            elif kind == "text":
+                order = self._record_delivery_location(
+                    phone,
+                    address=content,
+                    source="whatsapp_text",
+                    message_id=key.get("id"),
+                    allow_open_fallback=False,
+                )
+                if order:
+                    handled.append((order.id, "text"))
+        return handled
+
+    @api.model
+    def configure_evolution_webhook(self):
+        settings = self.env["infiniti.settings"].sudo().get_settings()
+        config = self._evolution_config()
+        if not config:
+            raise UserError(
+                "Evolution API no está configurada. Revisa URL, instancia y API key."
+            )
+        token = (
+            os.environ.get("EVOLUTION_WEBHOOK_TOKEN")
+            or self.env["ir.config_parameter"].sudo().get_param("infiniti_notifications.webhook_token")
+            or ""
+        ).strip()
+        if not token:
+            raise UserError("Falta el token del webhook; actualiza el módulo para generarlo.")
+        base_url = (
+            settings.evolution_webhook_base_url
+            or os.environ.get("EVOLUTION_WEBHOOK_BASE_URL")
+            or ""
+        ).strip().rstrip("/")
+        if not base_url:
+            raise UserError("Configura la URL pública de Odoo para webhooks.")
+        webhook_url = f"{base_url}/evolution/webhook/{token}"
+        instance = urllib.parse.quote(config["instance"], safe="")
+        payload = {
+            "webhook": {
+                "enabled": True,
+                "url": webhook_url,
+                "events": ["MESSAGES_UPSERT"],
+                "webhookByEvents": False,
+                "webhookBase64": False,
+            }
+        }
+        response = self._post_evolution_json(
+            config,
+            f"/webhook/set/{instance}",
+            payload,
+            timeout=20,
+        )
+        return {"url": webhook_url, "response": response}
+
+    # ------------------------------------------------------------------
+    # Resumen diario de pedidos
+    # ------------------------------------------------------------------
+    @api.model
+    def _build_daily_summary_values(self, day, company):
+        tz_name = (
+            self.env.context.get("tz")
+            or self.env.user.tz
+            or company.partner_id.tz
+            or "UTC"
+        )
+        try:
+            tz = pytz.timezone(tz_name)
+        except Exception:
+            tz = pytz.utc
+        local_start = tz.localize(datetime.combine(day, time.min))
+        local_end = local_start + timedelta(days=1)
+        start_utc = local_start.astimezone(pytz.utc).replace(tzinfo=None)
+        end_utc = local_end.astimezone(pytz.utc).replace(tzinfo=None)
+
+        Order = self.env["sale.order"].sudo()
+        orders = Order.search(
+            [
+                ("company_id", "=", company.id),
+                ("state", "in", ("sale", "done")),
+                ("create_date", ">=", start_utc),
+                ("create_date", "<", end_utc),
+            ],
+            order="create_date asc, id asc",
+        )
+        status_labels = dict(
+            Order._fields["infiniti_delivery_status"].selection
+            if "infiniti_delivery_status" in Order._fields
+            else []
+        )
+        order_lines = []
+        orders_total = 0.0
+        for order in orders:
+            orders_total += order.amount_total
+            status_label = status_labels.get(
+                order.infiniti_delivery_status, order.infiniti_delivery_status or ""
+            )
+            order_lines.append(
+                f"• {order.name} — {order.partner_id.name or 'Cliente'} — "
+                f"{order.currency_id.format(order.amount_total)} — {status_label}"
+            )
+
+        Production = self.env["mrp.production"].sudo()
+        productions = Production.search(
+            [
+                ("company_id", "=", company.id),
+                ("state", "not in", ("done", "cancel")),
+            ],
+            order="id desc",
+            limit=20,
+        )
+        production_lines = []
+        business_labels = (
+            dict(Production._fields["infiniti_business_state"].selection)
+            if "infiniti_business_state" in Production._fields
+            else {}
+        )
+        for production in productions:
+            sale_name = ""
+            if (
+                "infiniti_configuration_id" in production._fields
+                and production.infiniti_configuration_id
+                and production.infiniti_configuration_id.sale_order_id
+            ):
+                sale_name = production.infiniti_configuration_id.sale_order_id.name
+            state_label = business_labels.get(
+                getattr(production, "infiniti_business_state", False),
+                production.state,
+            )
+            suffix = f" — {sale_name}" if sale_name else ""
+            production_lines.append(f"• {production.name}{suffix} — {state_label}")
+
+        scheduled_orders = Order.search(
+            [
+                ("company_id", "=", company.id),
+                ("state", "in", ("sale", "done")),
+                ("infiniti_delivery_scheduled_date", "!=", False),
+                ("infiniti_delivery_scheduled_date", ">=", start_utc),
+            ],
+            order="infiniti_delivery_scheduled_date asc",
+            limit=20,
+        )
+        scheduled_lines = []
+        for order in scheduled_orders:
+            scheduled_local = fields.Datetime.context_timestamp(
+                self, order.infiniti_delivery_scheduled_date
+            )
+            address = order.infiniti_delivery_location_address or "Sin dirección"
+            scheduled_lines.append(
+                f"• {order.name} — {order.partner_id.name or 'Cliente'} — "
+                f"{scheduled_local.strftime('%d/%m/%Y %H:%M')} — {address}"
+            )
+
+        pending_orders = Order.search(
+            [
+                ("company_id", "=", company.id),
+                ("state", "in", ("sale", "done")),
+                ("infiniti_delivery_status", "in", ["not_requested", "pending_location", "location_received"]),
+            ],
+            order="id desc",
+            limit=20,
+        )
+        pending_lines = []
+        for order in pending_orders:
+            status_label = status_labels.get(
+                order.infiniti_delivery_status, order.infiniti_delivery_status or ""
+            )
+            pending_lines.append(
+                f"• {order.name} — {order.partner_id.name or 'Cliente'} — {status_label}"
+            )
+
+        return {
+            "summary_date": day.strftime("%d/%m/%Y"),
+            "company_name": company.name or "Infiniti Furniti",
+            "orders_count": len(orders),
+            "orders_total": company.currency_id.format(orders_total),
+            "orders_list": "\n".join(order_lines) or "Sin pedidos registrados hoy.",
+            "production_pending": "\n".join(production_lines) or "Sin órdenes en producción.",
+            "deliveries_scheduled": "\n".join(scheduled_lines) or "Sin entregas agendadas.",
+            "deliveries_pending_location": "\n".join(pending_lines)
+            or "Sin entregas pendientes de ubicación.",
+        }
+
+    @api.model
+    def _create_daily_summary_email_log(self, template, values, company, email_to):
+        subject = template.render_subject(values)
+        body = template.render(values)
+        log = self.sudo().create(
+            {
+                "event": "daily_orders_summary_email",
+                "channel": "email",
+                "recipient_type": "admin",
+                "template_id": template.id,
+                "subject": subject,
+                "body": body,
+                "email_to": email_to or False,
+                "state": "queued",
+                "attempts": 0,
+                "company_id": company.id,
+            }
+        )
+        if not email_to:
+            log.write(
+                {
+                    "state": "skipped",
+                    "attempts": MAX_ATTEMPTS,
+                    "last_error": "Sin correo destinatario configurado para el resumen diario.",
+                }
+            )
+            return log
+        log._attempt_send_email()
+        return log
+
+    @api.model
+    def send_daily_summary(self, day=None, force=False, company=None):
+        settings = self.env["infiniti.settings"].sudo().get_settings()
+        if not force and not settings.daily_summary_enabled:
+            return self.browse()
+        company = company or self.env.company
+        day = fields.Date.to_date(day) if day else fields.Date.context_today(self)
+        values = self._build_daily_summary_values(day, company)
+        logs = self.browse()
+        Template = self.env["infiniti.notification.template"].sudo()
+
+        wa_template = Template.search(
+            [("code", "=", "daily_orders_summary_whatsapp"), ("active", "=", True)],
+            limit=1,
+        )
+        if wa_template:
+            phone = (
+                settings.daily_summary_whatsapp_to
+                or settings.admin_notification_phone
+                or os.environ.get("EVOLUTION_ADMIN_PHONE")
+                or ""
+            ).strip()
+            body = wa_template.render(values)
+            if phone:
+                wa_log = self.send_custom(
+                    phone,
+                    body,
+                    event="daily_orders_summary_whatsapp",
+                    template=wa_template,
+                    recipient_type="admin",
+                )
+            else:
+                wa_log = self.sudo().create(
+                    {
+                        "event": "daily_orders_summary_whatsapp",
+                        "channel": "whatsapp",
+                        "recipient_type": "admin",
+                        "template_id": wa_template.id,
+                        "body": body,
+                        "state": "skipped",
+                        "attempts": MAX_ATTEMPTS,
+                        "last_error": "Sin WhatsApp configurado para el resumen diario.",
+                        "company_id": company.id,
+                    }
+                )
+            logs |= wa_log
+
+        email_template = Template.search(
+            [("code", "=", "daily_orders_summary_email"), ("active", "=", True)],
+            limit=1,
+        )
+        if email_template:
+            admin_user = self.env.ref("base.user_admin", raise_if_not_found=False) or self.env.user
+            email_to = (
+                settings.daily_summary_email_to
+                or company.email
+                or admin_user.email
+                or ""
+            ).strip()
+            logs |= self._create_daily_summary_email_log(
+                email_template, values, company, email_to
+            )
+        return logs
+
+    @api.model
+    def _cron_send_daily_summary(self):
+        self.send_daily_summary(force=False)
+        return True

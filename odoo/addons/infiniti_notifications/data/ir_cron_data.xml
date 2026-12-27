@@ -11,5 +11,15 @@
             <field name="user_id" ref="base.user_root"/>
             <field name="priority">5</field>
         </record>
+        <record id="ir_cron_infiniti_daily_summary" model="ir.cron">
+            <field name="name">Infiniti: resumen diario de pedidos</field>
+            <field name="model_id" ref="model_infiniti_notification"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_send_daily_summary()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="priority">6</field>
+        </record>
     </data>
 </odoo>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Ajustes: sección de notificaciones WhatsApp -->
+    <!-- Ajustes: notificaciones WhatsApp, webhook y resumen diario -->
     <record id="view_infiniti_settings_form_notifications" model="ir.ui.view">
         <field name="name">infiniti.settings.form.notifications</field>
         <field name="model">infiniti.settings</field>
@@ -13,16 +13,36 @@
                         <field name="evolution_api_url" placeholder="https://evapi.adtr3s.tech"/>
                         <field name="evolution_instance" placeholder="Infiniti"/>
                         <field name="evolution_api_key" password="True" placeholder="Usar EVOLUTION_API_KEY si está vacío"/>
+                        <field name="evolution_webhook_base_url" placeholder="https://taller.adtr3s.tech"/>
+                        <field name="evolution_webhook_url" readonly="1"/>
+                        <field name="evolution_forward_webhook_url" placeholder="https://n8ni.adtr3s.tech/webhook/..."/>
                         <field name="notification_country_code" placeholder="593"/>
                         <field name="admin_notification_phone" placeholder="5939XXXXXXXX"/>
                     </group>
                     <group>
                         <p class="text-muted">
                             Las plantillas y el historial de envíos están en Configurador → Notificaciones.
-                            Los avisos automáticos se procesan en cola con reintentos cada minuto.
+                            Los avisos automáticos de WhatsApp se procesan en cola con reintentos cada minuto.
                         </p>
                         <button name="action_open_notification_test_wizard" type="object"
                                 string="Enviar notificación de prueba" class="btn-primary"/>
+                        <button name="action_configure_evolution_webhook" type="object"
+                                string="Configurar webhook en Evolution API" class="btn-secondary"/>
+                    </group>
+                </group>
+                <group string="Resumen diario de pedidos">
+                    <group>
+                        <field name="daily_summary_enabled"/>
+                        <field name="daily_summary_whatsapp_to" placeholder="Vacío = WhatsApp de avisos internos"/>
+                        <field name="daily_summary_email_to" placeholder="Vacío = correo de la empresa / administrador"/>
+                    </group>
+                    <group>
+                        <p class="text-muted">
+                            El cron diario envía el resumen por WhatsApp y correo. El correo requiere
+                            servidor SMTP y destinatario configurados; el resultado queda en el historial.
+                        </p>
+                        <button name="action_send_daily_summary_now" type="object"
+                                string="Enviar resumen diario ahora" class="btn-primary"/>
                     </group>
                 </group>
             </xpath>
@@ -38,6 +58,8 @@
                 <field name="sequence" widget="handle"/>
                 <field name="code"/>
                 <field name="name"/>
+                <field name="channel"/>
+                <field name="subject"/>
                 <field name="active"/>
             </list>
         </field>
@@ -53,13 +75,19 @@
                         <group>
                             <field name="code"/>
                             <field name="name"/>
+                            <field name="channel"/>
                             <field name="sequence"/>
                             <field name="active"/>
                         </group>
                         <group>
+                            <field name="subject" invisible="channel != 'email'"
+                                   placeholder="Asunto del correo (admite marcadores)"/>
                             <p class="text-muted">
                                 Marcadores disponibles: {customer_name}, {order_name}, {product_name},
-                                {order_total}, {phone}, {company_name}. Admite *negritas* y _cursivas_ de WhatsApp.
+                                {order_total}, {phone}, {company_name}, {production_name}, {summary_date},
+                                {orders_count}, {orders_total}, {orders_list}, {production_pending},
+                                {deliveries_scheduled}, {deliveries_pending_location}.
+                                WhatsApp admite *negritas* y _cursivas_.
                             </p>
                         </group>
                     </group>
@@ -85,10 +113,13 @@
             <list decoration-danger="state == 'error'" decoration-success="state == 'sent'"
                   decoration-muted="state in ('skipped', 'queued')">
                 <field name="create_date" string="Creada"/>
+                <field name="channel"/>
                 <field name="event"/>
                 <field name="recipient_type"/>
                 <field name="partner_id" optional="show"/>
-                <field name="phone"/>
+                <field name="phone" optional="show"/>
+                <field name="email_to" optional="hide"/>
+                <field name="subject" optional="hide"/>
                 <field name="sale_order_id" optional="show"/>
                 <field name="production_id" optional="hide"/>
                 <field name="state"/>
@@ -103,7 +134,7 @@
         <field name="name">infiniti.notification.form</field>
         <field name="model">infiniti.notification</field>
         <field name="arch" type="xml">
-            <form string="Notificación WhatsApp">
+            <form string="Notificación">
                 <header>
                     <button name="action_send_now" type="object" string="Enviar ahora"
                             class="btn-primary" invisible="state == 'sent'"/>
@@ -114,18 +145,21 @@
                     </div>
                     <group>
                         <group>
+                            <field name="channel" readonly="1"/>
                             <field name="state" readonly="1"/>
                             <field name="recipient_type" readonly="1"/>
-                            <field name="phone" readonly="1"/>
                             <field name="partner_id" readonly="1"/>
                             <field name="company_id" readonly="1"/>
                         </group>
                         <group>
+                            <field name="phone" readonly="1" invisible="channel != 'whatsapp'"/>
+                            <field name="email_to" readonly="1" invisible="channel != 'email'"/>
+                            <field name="subject" readonly="1" invisible="channel != 'email'"/>
                             <field name="template_id" readonly="1"/>
                             <field name="attempts" readonly="1"/>
                             <field name="sent_at" readonly="1"/>
                             <field name="response_status" readonly="1"/>
-                            <field name="response_message_id" readonly="1"/>
+                            <field name="response_message_id" readonly="1" invisible="channel != 'whatsapp'"/>
                         </group>
                     </group>
                     <group>
@@ -150,18 +184,24 @@
         <field name="arch" type="xml">
             <search>
                 <field name="phone"/>
+                <field name="email_to"/>
+                <field name="subject"/>
                 <field name="partner_id"/>
                 <field name="sale_order_id"/>
                 <field name="production_id"/>
                 <field name="response_message_id"/>
+                <separator/>
                 <filter name="queued" string="En cola" domain="[('state', '=', 'queued')]"/>
                 <filter name="sent" string="Enviadas" domain="[('state', '=', 'sent')]"/>
                 <filter name="error" string="Con error" domain="[('state', '=', 'error')]"/>
                 <separator/>
+                <filter name="whatsapp" string="WhatsApp" domain="[('channel', '=', 'whatsapp')]"/>
+                <filter name="email" string="Correo" domain="[('channel', '=', 'email')]"/>
                 <filter name="customer" string="Clientes" domain="[('recipient_type', '=', 'customer')]"/>
                 <filter name="admin" string="Avisos internos" domain="[('recipient_type', '=', 'admin')]"/>
                 <filter name="test" string="Pruebas" domain="[('recipient_type', '=', 'test')]"/>
                 <group name="group_by">
+                    <filter name="group_channel" string="Canal" context="{'group_by': 'channel'}"/>
                     <filter name="group_event" string="Evento" context="{'group_by': 'event'}"/>
                     <filter name="group_state" string="Estado" context="{'group_by': 'state'}"/>
                     <filter name="group_recipient" string="Destinatario" context="{'group_by': 'recipient_type'}"/>
@@ -199,6 +239,119 @@
         </field>
     </record>
 
+    <!-- Pedido de venta: ubicación y agenda de entrega -->
+    <record id="view_order_form_infiniti_delivery" model="ir.ui.view">
+        <field name="name">sale.order.form.infiniti.delivery</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="before">
+                <group string="Entrega y ubicación" name="infiniti_delivery"
+                       invisible="state not in ('sale', 'done')">
+                    <group>
+                        <field name="infiniti_delivery_status" readonly="1"/>
+                        <field name="infiniti_delivery_location_requested_at" readonly="1"/>
+                        <field name="infiniti_delivery_location_received_at" readonly="1"/>
+                        <field name="infiniti_delivery_location_source" readonly="1"
+                               invisible="not infiniti_delivery_location_received_at"/>
+                        <field name="infiniti_delivery_location_address" readonly="1"
+                               invisible="not infiniti_delivery_location_received_at"/>
+                        <field name="infiniti_delivery_location_lat" readonly="1"
+                               invisible="not infiniti_delivery_location_received_at"/>
+                        <field name="infiniti_delivery_location_lng" readonly="1"
+                               invisible="not infiniti_delivery_location_received_at"/>
+                        <field name="infiniti_delivery_map_url" widget="url" readonly="1"
+                               invisible="not infiniti_delivery_location_received_at"/>
+                    </group>
+                    <group>
+                        <field name="infiniti_delivery_scheduled_date"/>
+                        <field name="infiniti_delivery_scheduled_notes"/>
+                        <button name="action_request_delivery_location" type="object"
+                                string="Solicitar ubicación por WhatsApp" class="btn-primary"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_order_infiniti_delivery_list" model="ir.ui.view">
+        <field name="name">sale.order.infiniti.delivery.list</field>
+        <field name="model">sale.order</field>
+        <field name="arch" type="xml">
+            <list string="Entregas" create="0">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="amount_total" optional="show"/>
+                <field name="infiniti_delivery_status"/>
+                <field name="infiniti_delivery_location_requested_at" optional="hide"/>
+                <field name="infiniti_delivery_location_received_at" optional="show"/>
+                <field name="infiniti_delivery_location_address" optional="show"/>
+                <field name="infiniti_delivery_scheduled_date" optional="show"/>
+                <field name="state" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_order_infiniti_delivery_calendar" model="ir.ui.view">
+        <field name="name">sale.order.infiniti.delivery.calendar</field>
+        <field name="model">sale.order</field>
+        <field name="arch" type="xml">
+            <calendar string="Calendario de entregas" date_start="infiniti_delivery_scheduled_date"
+                      color="infiniti_delivery_status" mode="month" event_limit="10" quick_create="false">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="infiniti_delivery_status"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="view_order_infiniti_delivery_search" model="ir.ui.view">
+        <field name="name">sale.order.infiniti.delivery.search</field>
+        <field name="model">sale.order</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="infiniti_delivery_location_address"/>
+                <separator/>
+                <filter name="not_requested" string="Sin solicitar"
+                        domain="[('infiniti_delivery_status', '=', 'not_requested')]"/>
+                <filter name="pending_location" string="Esperando ubicación"
+                        domain="[('infiniti_delivery_status', '=', 'pending_location')]"/>
+                <filter name="location_received" string="Ubicación recibida"
+                        domain="[('infiniti_delivery_status', '=', 'location_received')]"/>
+                <filter name="scheduled" string="Agendadas"
+                        domain="[('infiniti_delivery_status', '=', 'scheduled')]"/>
+                <group name="group_by">
+                    <filter name="group_delivery_status" string="Estado de entrega"
+                            context="{'group_by': 'infiniti_delivery_status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_infiniti_deliveries" model="ir.actions.act_window">
+        <field name="name">Entregas</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">list,calendar,form</field>
+        <field name="domain">[('state', 'in', ['sale', 'done'])]</field>
+        <field name="search_view_id" ref="view_order_infiniti_delivery_search"/>
+    </record>
+
+    <record id="action_infiniti_deliveries_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_order_infiniti_delivery_list"/>
+        <field name="act_window_id" ref="action_infiniti_deliveries"/>
+    </record>
+
+    <record id="action_infiniti_deliveries_calendar" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">calendar</field>
+        <field name="view_id" ref="view_order_infiniti_delivery_calendar"/>
+        <field name="act_window_id" ref="action_infiniti_deliveries"/>
+    </record>
+
     <!-- Menús -->
     <menuitem id="menu_infiniti_notifications" name="Notificaciones"
               parent="infiniti_configurator.menu_infiniti_root" sequence="50"
@@ -209,4 +362,7 @@
     <menuitem id="menu_infiniti_notification_templates" name="Plantillas"
               parent="menu_infiniti_notifications" action="action_infiniti_notification_template"
               sequence="20" groups="base.group_system"/>
+    <menuitem id="menu_infiniti_deliveries" name="Entregas"
+              parent="infiniti_configurator.menu_infiniti_root" action="action_infiniti_deliveries"
+              sequence="55" groups="base.group_system"/>
 </odoo>

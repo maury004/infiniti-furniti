@@ -1,6 +1,6 @@
 # 13 — Notificaciones WhatsApp con Evolution API
 
-> **Estado vigente — 2026-12-27:** addon `infiniti_notifications` v1.0.1 (`19.0.1.0.1`). Integración con Evolution API v2.3.7 en el VPS (`https://evapi.adtr3s.tech`, instancia `Infiniti`, estado `open`).
+> **Estado vigente — 2026-12-27:** addon `infiniti_notifications` v1.1.0 (`19.0.1.1.0`). Integración con Evolution API v2.3.7 en el VPS (`https://evapi.adtr3s.tech`, instancia `Infiniti`, estado `open`).
 
 ## 1. Objetivo
 
@@ -118,7 +118,7 @@ Body: {"number": "<telefono_normalizado>", "text": "<mensaje>", "linkPreview": f
 
 ## 5. Verificación local y de producción
 
-- Instalación local con `docker compose run --rm --no-deps odoo -d odoo -i infiniti_notifications --stop-after-init` → `19.0.1.0.1`, vistas cargadas, cron activo y 5 plantillas sembradas.
+- Instalación local con `docker compose run --rm --no-deps odoo -d odoo -i infiniti_notifications --stop-after-init` → `19.0.1.1.0`, vistas cargadas, cron activo y 5 plantillas sembradas.
 - Pruebas con `unittest.mock` en `odoo shell` (sin envíos reales): `send_custom`, asistente de prueba, normalización de teléfono, encolado y cron; pedido `S00035` de prueba confirmado en local → eventos `order_confirmed` y `admin_new_order` encolados y procesados como `sent` (rollback al terminar, sin dejar datos de prueba).
 - En producción, tras desplegar: historial y plantillas visibles en **Configurador → Notificaciones**, cron activo y un envío de prueba real al WhatsApp del propietario desde Odoo con estado `sent` y `response_message_id`.
 - El despliegue (`scripts/deploy-vps.sh`) detecta si `infiniti_notifications` está instalado; si no, ejecuta `-i infiniti_notifications -u infiniti_configurator,infiniti_manufacturing`; en actualizaciones posteriores usa `-u` para los tres addons.
@@ -130,3 +130,42 @@ Body: {"number": "<telefono_normalizado>", "text": "<mensaje>", "linkPreview": f
 - **Evolution devuelve `401 Unauthorized`:** la API key ya no coincide con `AUTHENTICATION_API_KEY` del contenedor `evolution-api-oeo1-api-1`.
 - **Instancia desconectada:** validar `GET https://evapi.adtr3s.tech/instance/connectionState/Infiniti`; si `state != open`, reconectar escaneando el QR en el manager (`https://evapi.adtr3s.tech/manager`) o revisar el contenedor.
 - **Reintentos agotados:** abrir el registro en el historial y pulsar **Enviar ahora** después de corregir la causa (o editar el teléfono si aplica).
+
+## 7. Resumen diario, ubicación del cliente y agenda de entregas (v1.1.0)
+
+### 7.1 Plantillas nuevas
+
+Además de las plantillas existentes se siembran tres nuevas (editables en **Configurador → Notificaciones → Plantillas**, ahora con campo **Canal**: WhatsApp o Correo):
+
+| Código | Canal | Uso |
+| --- | --- | --- |
+| `delivery_location_request` | WhatsApp | Pide al cliente responder con su ubicación o dirección para coordinar la entrega |
+| `daily_orders_summary_whatsapp` | WhatsApp | Resumen diario de pedidos, producción y entregas |
+| `daily_orders_summary_email` | Correo | Resumen diario con asunto y cuerpo para correo |
+
+Marcadores adicionales del resumen: `{summary_date}`, `{orders_count}`, `{orders_total}`, `{orders_list}`, `{production_pending}`, `{deliveries_scheduled}`, `{deliveries_pending_location}`. Las plantillas de correo tienen campo `subject` (asunto) y el cuerpo se envía como HTML con saltos de línea.
+
+- **Ajustes → Resumen diario de pedidos:** `daily_summary_enabled`, `daily_summary_whatsapp_to` (vacío = WhatsApp de avisos internos), `daily_summary_email_to` (vacío = correo de empresa / administrador) y botón **Enviar resumen diario ahora**.
+- Cron diario **Infiniti: resumen diario de pedidos** (`model._cron_send_daily_summary()`); además crea registros en **Historial** con `channel = whatsapp/email` y su estado.
+- **Correo:** requiere servidor SMTP activo en Odoo (**Ajustes → Técnico → Correo saliente**) y un destinatario válido. Si falta SMTP o destinatario, el registro queda con estado `error`/`skipped` y el motivo en `last_error` (no bloquea el envío por WhatsApp).
+
+### 7.2 Solicitud de ubicación y respuesta del cliente
+
+1. En un pedido confirmado (**Ventas → Pedidos**), el bloque **Entrega y ubicación** muestra el estado de entrega y el botón **Solicitar ubicación por WhatsApp**.
+2. El botón envía la plantilla `delivery_location_request` (registrada en **Configurador → Notificaciones → Historial**) y marca `infiniti_delivery_location_requested_at`.
+3. El cliente responde por WhatsApp:
+   - **Ubicación de WhatsApp:** Evolution API envía el evento `MESSAGES_UPSERT` al webhook público de Odoo `POST https://taller.adtr3s.tech/evolution/webhook/<token>`; Odoo extrae `degreesLatitude`, `degreesLongitude`, nombre/dirección, los guarda en el pedido (`infiniti_delivery_location_lat/lng/address/source/received_at`), cambia el estado a **Ubicación recibida** y publica una nota en el chatter con el enlace de Google Maps.
+   - **Texto con dirección:** si el pedido tiene una solicitud de ubicación pendiente, el texto recibido se guarda como dirección/referencia (`whatsapp_text`); también acepta el nombre del pedido (`S000123`) en el mensaje para desambiguar.
+4. El webhook valida un token secreto generado por Odoo (`infiniti_notifications.webhook_token`, configurable por `EVOLUTION_WEBHOOK_TOKEN`) y **reenvía el payload original a `evolution_forward_webhook_url`** (configurado a la URL existente de n8n) para conservar la automatización previa.
+5. En Ajustes, **Configurar webhook en Evolution API** registra la URL pública `https://taller.adtr3s.tech/evolution/webhook/<token>` con evento `MESSAGES_UPSERT` en la instancia `Infiniti`.
+
+### 7.3 Agenda de entregas
+
+- Campos nuevos en `sale.order`: `infiniti_delivery_status` (`not_requested` / `pending_location` / `location_received` / `scheduled`), `infiniti_delivery_scheduled_date`, `infiniti_delivery_scheduled_notes`.
+- Menú **Configurador → Entregas**: vista de lista con estado, dirección, fecha de solicitud/recepción y fecha agendada; **vista de calendario** por `infiniti_delivery_scheduled_date` y filtros por estado. La fecha agendada convierte el estado en **Entrega agendada** y aparece en el resumen diario.
+- La URL de Google Maps se muestra en el formulario del pedido (`infiniti_delivery_map_url`) cuando hay coordenadas.
+
+### 7.4 Verificación
+
+- Local: 8 plantillas sembradas (5 previas + 3 nuevas), vistas y vista calendario cargadas sin errores, solicitud de ubicación `sent`, webhook de ubicación y texto actualizando lat/lng/dirección/estado, agenda `scheduled` con URL de mapa y resumen diario generando log WhatsApp `sent` y log correo controlado (sin SMTP local: `error` explicando falta de servidor).
+- Producción: migración `19.0.1.1.0`, webhook configurado en Evolution API y verificado, resumen diario de prueba enviado por WhatsApp al número interno, y prueba de procesamiento de webhook (ubicación + agenda) con rollback de datos de prueba.
