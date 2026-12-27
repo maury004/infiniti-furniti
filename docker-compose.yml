@@ -24,18 +24,23 @@ services:
       USER: ${POSTGRES_USER:-odoo}
       PASSWORD: ${POSTGRES_PASSWORD:-odoo}
       INFINITI_API_TOKEN: ${INFINITI_API_TOKEN:-dev-token}
+      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-Infiniti}
+      EVOLUTION_NOTIFICATIONS_ENABLED: ${EVOLUTION_NOTIFICATIONS_ENABLED:-1}
     command:
       - odoo
       - -d
       - ${ODOO_DB:-odoo}
       - -i
-      - website_sale,infiniti_configurator,infiniti_manufacturing
+      - website_sale,infiniti_configurator,infiniti_manufacturing,infiniti_notifications
       - --without-demo
       - --proxy-mode
     volumes:
       - odoo-data:/var/lib/odoo
       - ./odoo/addons/infiniti_configurator:/mnt/extra-addons/infiniti_configurator:ro
       - ./odoo/addons/infiniti_manufacturing:/mnt/extra-addons/infiniti_manufacturing:ro
+      - ./odoo/addons/infiniti_notifications:/mnt/extra-addons/infiniti_notifications:ro
     restart: unless-stopped
 
   server:

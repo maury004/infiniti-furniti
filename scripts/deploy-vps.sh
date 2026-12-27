@@ -74,9 +74,23 @@ docker compose config --quiet
 
 if [[ "$ADDONS_CHANGED" -eq 1 ]]; then
   log "Cambios en addons de Odoo detectados; actualizando módulos..."
+  ODOO_MODULE_ARGS=(-u infiniti_configurator,infiniti_manufacturing)
+  if [[ -d odoo/addons/infiniti_notifications ]]; then
+    MODULE_STATE="$(
+      docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA' <<'SQL' 2>/dev/null | tr -d '[:space:]'
+SELECT state FROM ir_module_module WHERE name = 'infiniti_notifications';
+SQL
+    )"
+    if [[ "$MODULE_STATE" == "installed" ]]; then
+      ODOO_MODULE_ARGS=(-u infiniti_configurator,infiniti_manufacturing,infiniti_notifications)
+    else
+      log "El addon infiniti_notifications no está instalado; se instalará en este despliegue."
+      ODOO_MODULE_ARGS=(-i infiniti_notifications -u infiniti_configurator,infiniti_manufacturing)
+    fi
+  fi
   docker compose stop odoo
   if ! docker compose run --rm --no-deps odoo -d odoo \
-    -u infiniti_configurator,infiniti_manufacturing --stop-after-init; then
+    "${ODOO_MODULE_ARGS[@]}" --stop-after-init; then
     log "ERROR: falló la actualización de módulos de Odoo; reiniciando Odoo con el código actual."
     docker compose up -d odoo || true
     exit 1

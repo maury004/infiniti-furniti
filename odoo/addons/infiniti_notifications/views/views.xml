@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Ajustes: sección de notificaciones WhatsApp -->
+    <record id="view_infiniti_settings_form_notifications" model="ir.ui.view">
+        <field name="name">infiniti.settings.form.notifications</field>
+        <field name="model">infiniti.settings</field>
+        <field name="inherit_id" ref="infiniti_configurator.view_infiniti_settings_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Notificaciones WhatsApp (Evolution API)">
+                    <group>
+                        <field name="notifications_enabled"/>
+                        <field name="evolution_api_url" placeholder="https://evapi.adtr3s.tech"/>
+                        <field name="evolution_instance" placeholder="Infiniti"/>
+                        <field name="evolution_api_key" password="True" placeholder="Usar EVOLUTION_API_KEY si está vacío"/>
+                        <field name="notification_country_code" placeholder="593"/>
+                        <field name="admin_notification_phone" placeholder="5939XXXXXXXX"/>
+                    </group>
+                    <group>
+                        <p class="text-muted">
+                            Las plantillas y el historial de envíos están en Configurador → Notificaciones.
+                            Los avisos automáticos se procesan en cola con reintentos cada minuto.
+                        </p>
+                        <button name="action_open_notification_test_wizard" type="object"
+                                string="Enviar notificación de prueba" class="btn-primary"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Plantillas -->
+    <record id="view_infiniti_notification_template_list" model="ir.ui.view">
+        <field name="name">infiniti.notification.template.list</field>
+        <field name="model">infiniti.notification.template</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_infiniti_notification_template_form" model="ir.ui.view">
+        <field name="name">infiniti.notification.template.form</field>
+        <field name="model">infiniti.notification.template</field>
+        <field name="arch" type="xml">
+            <form string="Plantilla de notificación">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <p class="text-muted">
+                                Marcadores disponibles: {customer_name}, {order_name}, {product_name},
+                                {order_total}, {phone}, {company_name}. Admite *negritas* y _cursivas_ de WhatsApp.
+                            </p>
+                        </group>
+                    </group>
+                    <group string="Mensaje">
+                        <field name="body" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_infiniti_notification_template" model="ir.actions.act_window">
+        <field name="name">Plantillas de notificación</field>
+        <field name="res_model">infiniti.notification.template</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Historial / cola de notificaciones -->
+    <record id="view_infiniti_notification_list" model="ir.ui.view">
+        <field name="name">infiniti.notification.list</field>
+        <field name="model">infiniti.notification</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="state == 'error'" decoration-success="state == 'sent'"
+                  decoration-muted="state in ('skipped', 'queued')">
+                <field name="create_date" string="Creada"/>
+                <field name="event"/>
+                <field name="recipient_type"/>
+                <field name="partner_id" optional="show"/>
+                <field name="phone"/>
+                <field name="sale_order_id" optional="show"/>
+                <field name="production_id" optional="hide"/>
+                <field name="state"/>
+                <field name="attempts" optional="hide"/>
+                <field name="sent_at" optional="show"/>
+                <field name="last_error" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_infiniti_notification_form" model="ir.ui.view">
+        <field name="name">infiniti.notification.form</field>
+        <field name="model">infiniti.notification</field>
+        <field name="arch" type="xml">
+            <form string="Notificación WhatsApp">
+                <header>
+                    <button name="action_send_now" type="object" string="Enviar ahora"
+                            class="btn-primary" invisible="state == 'sent'"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="event" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="state" readonly="1"/>
+                            <field name="recipient_type" readonly="1"/>
+                            <field name="phone" readonly="1"/>
+                            <field name="partner_id" readonly="1"/>
+                            <field name="company_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="template_id" readonly="1"/>
+                            <field name="attempts" readonly="1"/>
+                            <field name="sent_at" readonly="1"/>
+                            <field name="response_status" readonly="1"/>
+                            <field name="response_message_id" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="sale_order_id" readonly="1"/>
+                        <field name="production_id" readonly="1"/>
+                        <field name="configuration_id" readonly="1"/>
+                    </group>
+                    <group string="Mensaje">
+                        <field name="body" readonly="1" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Diagnóstico" invisible="not last_error">
+                        <field name="last_error" readonly="1" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_infiniti_notification_search" model="ir.ui.view">
+        <field name="name">infiniti.notification.search</field>
+        <field name="model">infiniti.notification</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="phone"/>
+                <field name="partner_id"/>
+                <field name="sale_order_id"/>
+                <field name="production_id"/>
+                <field name="response_message_id"/>
+                <filter name="queued" string="En cola" domain="[('state', '=', 'queued')]"/>
+                <filter name="sent" string="Enviadas" domain="[('state', '=', 'sent')]"/>
+                <filter name="error" string="Con error" domain="[('state', '=', 'error')]"/>
+                <separator/>
+                <filter name="customer" string="Clientes" domain="[('recipient_type', '=', 'customer')]"/>
+                <filter name="admin" string="Avisos internos" domain="[('recipient_type', '=', 'admin')]"/>
+                <filter name="test" string="Pruebas" domain="[('recipient_type', '=', 'test')]"/>
+                <group name="group_by">
+                    <filter name="group_event" string="Evento" context="{'group_by': 'event'}"/>
+                    <filter name="group_state" string="Estado" context="{'group_by': 'state'}"/>
+                    <filter name="group_recipient" string="Destinatario" context="{'group_by': 'recipient_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_infiniti_notification" model="ir.actions.act_window">
+        <field name="name">Historial de notificaciones</field>
+        <field name="res_model">infiniti.notification</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{}</field>
+        <field name="search_view_id" ref="view_infiniti_notification_search"/>
+    </record>
+
+    <!-- Asistente de prueba -->
+    <record id="view_infiniti_notification_test_wizard_form" model="ir.ui.view">
+        <field name="name">infiniti.notification.test.wizard.form</field>
+        <field name="model">infiniti.notification.test.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Enviar notificación de prueba">
+                <group>
+                    <field name="phone" placeholder="5939XXXXXXXX"/>
+                    <field name="template_id"/>
+                </group>
+                <group string="Mensaje">
+                    <field name="body" nolabel="1" colspan="2"/>
+                </group>
+                <footer>
+                    <button name="action_send_test" type="object" string="Enviar prueba" class="btn-primary"/>
+                    <button string="Cancelar" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Menús -->
+    <menuitem id="menu_infiniti_notifications" name="Notificaciones"
+              parent="infiniti_configurator.menu_infiniti_root" sequence="50"
+              groups="base.group_system"/>
+    <menuitem id="menu_infiniti_notification_logs" name="Historial"
+              parent="menu_infiniti_notifications" action="action_infiniti_notification"
+              sequence="10" groups="base.group_system"/>
+    <menuitem id="menu_infiniti_notification_templates" name="Plantillas"
+              parent="menu_infiniti_notifications" action="action_infiniti_notification_template"
+              sequence="20" groups="base.group_system"/>
+</odoo>

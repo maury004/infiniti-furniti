@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_infiniti_notification_template_system,infiniti.notification.template.system,model_infiniti_notification_template,base.group_system,1,1,1,1
+access_infiniti_notification_system,infiniti.notification.system,model_infiniti_notification,base.group_system,1,1,1,1
+access_infiniti_notification_test_wizard_system,infiniti.notification.test.wizard.system,model_infiniti_notification_test_wizard,base.group_system,1,1,1,1

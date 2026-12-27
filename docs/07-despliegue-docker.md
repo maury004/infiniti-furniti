@@ -26,7 +26,8 @@ Navegador :8080
                                    ├─ website_sale (carrito, checkout, impuestos)
                                    ├─ stock + mrp + hr + sale_management (fabricación)
                                    ├─ addon infiniti_configurator (catálogo y carrito)
-                                   └─ addon infiniti_manufacturing (variantes/BOM, despiece, centros, workorders)
+                                   ├─ addon infiniti_manufacturing (variantes/BOM, despiece, centros, workorders)
+                                   └─ addon infiniti_notifications (WhatsApp vía Evolution API; cron y cola)
  server (Dockerfile.server) ──► http://odoo:8069/infiniti/api/v1/* con X-Configurator-Token
                                    └─ db (PostgreSQL 16)
 ```
@@ -54,7 +55,7 @@ docker compose up -d --build
 La primera vez Odoo tarda en inicializar; el arranque ejecuta:
 
 ```bash
-odoo -d odoo -i website_sale,infiniti_configurator,infiniti_manufacturing --without-demo --proxy-mode
+odoo -d odoo -i website_sale,infiniti_configurator,infiniti_manufacturing,infiniti_notifications --without-demo --proxy-mode
 ```
 
 El hook de instalación siembra:
@@ -74,6 +75,7 @@ El hook de instalación siembra:
 - Token de API del addon
 - **Fabricación (`infiniti_manufacturing`):** productos de inventario `INF-MAT-*` (m²), `INF-EDGE-*` (m) e `INF-HW-*` (ud) vinculados a los materiales/cantos/herrajes; 6 centros de trabajo (`WC-MELAMINA`, `WC-MDF`, `WC-MADERA`, `WC-METAL`, `WC-ENSAMBLAJE`, `WC-ACABADOS`) con **tarifas/hora semilla** (12, 14, 16, 18, 15 y 13 USD/h) y duraciones por tipo (30/30/40/35/45 min) + ensamblaje 45 min y acabados 30 min; mapeo inicial tipo de material → centro/operación; ruta MTO activada; plantilla **Mueble configurado (fabricación)** + atributo **Configuración**; grupos **Responsable de producción** y **Operario de taller**.
 - **Sitio web (`infiniti_configurator` v1.12.0):** páginas Inicio, Fábrica, Muebles a medida, Guías, Contacto y legales; menú **Inicio · Fábrica · Muebles a medida · Tienda · Guías · Contacto · Configurar mi mueble**; 5 categorías y 8 productos de ejemplo publicados (`ORG-CAJA-PLEG-30-GRIS`, `ORG-CAJA-PLEG-30-20-BEIGE`, `ORG-CAJA-PLEG-TAPA-40`, `ORG-CESTO-PLEG-40`, `ORG-SET-3-CAJAS-30`, `ORG-CAJON-MOD-5`, `HER-CORR-TEL-45`, `INS-TAB-MEL-18`) con imagen, ficha, SEO, precio de ejemplo y 25 ud iniciales en stock; páginas, ficha de producto y pie construidos con componentes/snippets del theme Odoo Website (`s_title`, `s_text_block`, `s_features`, `s_call_to_action`, `s_card`, `o_cc`, `bg-o-color-*`, `s_website_form`) y plantillas de enlaces en `views/website_templates.xml`. Además se publica un producto configurable por arquetipo activo (`INF-ARCH-<CODE>`, categoría **Muebles a medida**, p. ej. `INF-ARCH-UNDER_STAIRS_CABINET` 464,49 USD y `INF-ARCH-CUSTOM_BENCH` 264,88 USD), con ficha que muestra **Configurar este arquetipo** y oculta el carrito directo.
+- **Notificaciones WhatsApp (`infiniti_notifications` v1.0.0):** 5 plantillas semilla (`order_confirmed`, `production_started`, `production_done`, `admin_new_order`, `custom`), cron cada minuto para la cola `infiniti.notification`, menú **Configurador → Notificaciones** (Historial y Plantillas) y **Enviar notificación de prueba** en **Configurador → Ajustes**. Lee `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE` y `EVOLUTION_NOTIFICATIONS_ENABLED` del entorno de Odoo o de los campos de Ajustes. Ver [`docs/13-notificaciones-whatsapp.md`](./13-notificaciones-whatsapp.md).
 
 > **Moneda e impuestos:** los importes de la semilla se interpretan en la moneda de la empresa (`res.company.currency_id`). Una base de datos nueva de Odoo 19 usa **USD** y el impuesto de venta por defecto (**15 %**). Para facturar en otra moneda (p. ej. EUR) o con otro tipo de IVA, cámbialo antes de vender en **Ajustes → Empresa / Contabilidad → Monedas** e **Impuestos**, y sincroniza `infiniti.settings.currency_id` y el impuesto del producto configurable en **Configurador → Ajustes**. El navegador no fija la moneda: siempre muestra la que devuelve `/api/v1/catalog` desde Odoo.
 
@@ -110,18 +112,27 @@ La imagen de Odoo se ha verificado contra `odoo:19.0` real. Notas de compatibili
 
 ```bash
 docker compose stop odoo
-docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator,infiniti_manufacturing --stop-after-init
+docker compose run --rm --no-deps odoo -d odoo -u infiniti_configurator,infiniti_manufacturing,infiniti_notifications --stop-after-init
 docker compose up -d odoo
 docker compose up -d --build server web
 ```
 
 - En una base existente que aún no tenga `infiniti_manufacturing`, instálalo con `-i infiniti_manufacturing` (y `-u infiniti_configurator` si cambió el controlador de carrito); después reinicia Odoo.
+- Si la base aún no tiene `infiniti_notifications`, instálalo con `docker compose run --rm --no-deps odoo -d odoo -i infiniti_notifications -u infiniti_configurator,infiniti_manufacturing --stop-after-init` (el script de despliegue del VPS lo detecta y hace la instalación automáticamente). El `post_init_hook` siembra las 5 plantillas sin pisar ediciones existentes.
 - El `post_init_hook` de `infiniti_manufacturing` crea de forma idempotente los productos de inventario, centros de trabajo, mapeo inicial de tipos de material, rutas y plantilla de fabricación sin pisar ediciones existentes.
 - `docker compose up -d --build server web` es necesario para que el BFF envíe `manufacturingSnapshot` en `POST /api/v1/cart`.
 
 El `-i` de `docker-compose.yml` solo actúa al crear la base de datos; con la base ya creada hay que ejecutar `-u` para aplicar cambios del addon. Las migraciones versionadas (p. ej. `migrations/19.0.1.1.0/post-migrate.py` para los materiales nuevos, `migrations/19.0.1.2.0/post-migrate.py` para cantos y tamaños de tablero de la semilla, `migrations/19.0.1.4.0/post-migrate.py` para las variantes `infiniti.board.size`, `migrations/19.0.1.5.0/post-migrate.py` para tipos, colores y arquetipos, `migrations/19.0.1.7.0/post-migrate.py` para fee fijo y contenido web, `migrations/19.0.1.8.0/post-migrate.py` para divisiones verticales por división horizontal y `migrations/19.0.1.9.0/post-migrate.py` para regenerar el contenido web con los componentes del theme `migrations/19.0.1.10.0/post-migrate.py` para respaldo de arquetipos y productos de tienda `migrations/19.0.1.11.0/post-migrate.py` para puertas y actualización de precios de referencia y `migrations/19.0.1.12.0/post-migrate.py` para sentido de apertura de puertas) se ejecutan automáticamente al subir la versión del manifiesto y no pisan ediciones existentes; en `infiniti_manufacturing`, `migrations/19.0.1.1.0/post-migrate.py` completa las tarifas/hora de centros semilla. En bases existentes, el cambio de `infiniti.material.material_type` de `Selection` a `Char` (código heredado sincronizado con `material_type_id`) se aplica con el `-u` del addon.
 
 Cada material define en Odoo su tipo (`material_type_id` y código heredado `material_type`), color (`color_id` y `color_hex` PBR validado como `#RRGGBB`), rugosidad/metalizado, `texture_url` opcional, sus tamaños/lotes de tablero (`boardSizes[]`) con respaldo en `board_width_mm`/`board_height_mm` y canto por defecto (`default_edge_band_id`). El catálogo expone `typeLabel`, `colorId`/`colorLabel`, `hasTexture`, `boardSizes[]`, `boardWidthMm`/`boardHeightMm` efectivos y `defaultEdgeBandId`, además de `materialTypes[]`, `colors[]` y `archetypes[]`; cambiar estos valores en Odoo se refleja en el configurador al recargar (o al expirar la caché de 5 s del BFF), sin recompilar la SPA.
+
+### Notificaciones WhatsApp en Odoo (Evolution API)
+
+- **Configuración:** en `.env` del VPS/local se definen `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE` y `EVOLUTION_NOTIFICATIONS_ENABLED` (también se pueden cargar URL/instancia/API key en **Configurador → Ajustes → Notificaciones WhatsApp**; la API key del entorno es la recomendada en producción).
+- **Flujo:** al confirmar un pedido se encolan `order_confirmed` (cliente) y `admin_new_order` (si hay `admin_notification_phone`); al crear la orden de fabricación vinculada a una configuración se encola `production_started`; al finalizarla (`button_mark_done`) se encola `production_done`. El cron **Infiniti: procesar notificaciones WhatsApp** corre cada minuto y envía los pendientes/reintentos (máximo 3 intentos) contra `POST /message/sendText/{instance}` de Evolution API.
+- **Administración:** **Configurador → Notificaciones → Historial** (estado, teléfono, pedido/MO, error, botón **Enviar ahora**) y **Plantillas** (cuerpo editable con marcadores `{customer_name}`, `{order_name}`, `{product_name}`, `{order_total}`, `{phone}`, `{company_name}`, `{production_name}`). Botón **Enviar notificación de prueba** en Ajustes.
+- **Seguridad:** modelos y menús solo para `base.group_system`; la API key no se expone al catálogo público ni a la SPA.
+- **Guía completa y validación del VPS:** [`docs/13-notificaciones-whatsapp.md`](./13-notificaciones-whatsapp.md).
 
 ### Fabricación bajo demanda en Odoo (FIX-008 a FIX-016)
 
@@ -276,6 +287,7 @@ El repositorio incluye `.github/workflows/ci.yml` (PR), `.github/workflows/deplo
 - [ ] Revisar `infiniti.settings` (moneda, producto, web del carrito, precios) y los arquetipos/tipos/colores del catálogo tras instalar; el menú **Configurador** solo debe ser accesible a administradores (`base.group_system`).
 - [ ] Revisar el fee fijo por arquetipo (`fabrication_fee_fixed`) y las tarifas/hora de centros en **Fabricación → Configuración → Centros de trabajo**; el configurador lee `?arquetipo=<code>` y enlaza a Inicio/Muebles a medida/Tienda.
 - [ ] Revisar páginas, productos, precios, stock y textos legales de ejemplo en Odoo Website/eCommerce antes de publicar en producción (ver `docs/11-contenido-sitio-web-odoo.md`); las fichas de producto enlazan a `/configurador/` y a cada configurador por arquetipo.
+- [ ] Configurar `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE` y `EVOLUTION_NOTIFICATIONS_ENABLED` en `/opt/infiniti-furniti/.env`; probar **Enviar notificación de prueba** y revisar **Configurador → Notificaciones → Historial** (ver `docs/13-notificaciones-whatsapp.md`).
 - [ ] Añadir rate limiting al proxy para `/api/v1/cart`.
 
 ## 3. Estado de verificación en este entorno

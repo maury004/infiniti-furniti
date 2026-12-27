@@ -77,7 +77,7 @@ Esto limita la clave de GitHub Actions a ejecutar únicamente el script de despl
 1. Toma un lock con `flock` para impedir despliegues simultáneos.
 2. Verifica el formato `deploy <sha>` y que el commit esté en `origin/main`.
 3. Hace `git reset --hard` al commit aprobado (respetando `.env`, `docker-compose.override.yml` y otros archivos ignorados/no versionados).
-4. Si cambiaron archivos bajo `odoo/addons/`, actualiza `infiniti_configurator` e `infiniti_manufacturing` con `docker compose run --rm --no-deps odoo -u ...`.
+4. Si cambiaron archivos bajo `odoo/addons/`, actualiza `infiniti_configurator`, `infiniti_manufacturing` e `infiniti_notifications` con `docker compose run --rm --no-deps odoo -u ...`. Si `infiniti_notifications` aún no está instalado, consulta `ir_module_module` en PostgreSQL y ejecuta `-i infiniti_notifications -u infiniti_configurator,infiniti_manufacturing` en ese despliegue; los siguientes ya usan `-u` para los tres addons.
 5. Ejecuta `docker compose up -d --build --remove-orphans`.
 6. Espera hasta que respondan el health del BFF, la SPA y el catálogo de Odoo, y devuelve el estado de los contenedores.
 7. Registra el despliegue en `/var/log/infiniti-furniti-deploy.log` y guarda el último SHA en `/root/.infiniti-furniti-last-deploy`.
