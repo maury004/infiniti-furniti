@@ -1,6 +1,6 @@
 # 13 — Notificaciones WhatsApp con Evolution API
 
-> **Estado vigente — 2026-12-27:** addon `infiniti_notifications` v1.0.0 (`19.0.1.0.0`). Integración con Evolution API v2.3.7 en el VPS (`https://evapi.adtr3s.tech`, instancia `Infiniti`, estado `open`).
+> **Estado vigente — 2026-12-27:** addon `infiniti_notifications` v1.0.1 (`19.0.1.0.1`). Integración con Evolution API v2.3.7 en el VPS (`https://evapi.adtr3s.tech`, instancia `Infiniti`, estado `open`).
 
 ## 1. Objetivo
 
@@ -118,7 +118,7 @@ Body: {"number": "<telefono_normalizado>", "text": "<mensaje>", "linkPreview": f
 
 ## 5. Verificación local y de producción
 
-- Instalación local con `docker compose run --rm --no-deps odoo -d odoo -i infiniti_notifications --stop-after-init` → `19.0.1.0.0`, vistas cargadas, cron activo y 5 plantillas sembradas.
+- Instalación local con `docker compose run --rm --no-deps odoo -d odoo -i infiniti_notifications --stop-after-init` → `19.0.1.0.1`, vistas cargadas, cron activo y 5 plantillas sembradas.
 - Pruebas con `unittest.mock` en `odoo shell` (sin envíos reales): `send_custom`, asistente de prueba, normalización de teléfono, encolado y cron; pedido `S00035` de prueba confirmado en local → eventos `order_confirmed` y `admin_new_order` encolados y procesados como `sent` (rollback al terminar, sin dejar datos de prueba).
 - En producción, tras desplegar: historial y plantillas visibles en **Configurador → Notificaciones**, cron activo y un envío de prueba real al WhatsApp del propietario desde Odoo con estado `sent` y `response_message_id`.
 - El despliegue (`scripts/deploy-vps.sh`) detecta si `infiniti_notifications` está instalado; si no, ejecuta `-i infiniti_notifications -u infiniti_configurator,infiniti_manufacturing`; en actualizaciones posteriores usa `-u` para los tres addons.

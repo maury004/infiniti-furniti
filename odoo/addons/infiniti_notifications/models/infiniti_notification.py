@@ -129,18 +129,22 @@ class InfinitiNotification(models.Model):
         digits = re.sub(r"\D", "", raw)
         if not digits:
             return None
+        cc = re.sub(r"\D", "", country_code or "")
         if raw.startswith("+"):
             full = digits
         elif digits.startswith("00"):
             full = digits[2:]
         else:
-            cc = re.sub(r"\D", "", country_code or "")
             if digits.startswith("0"):
                 digits = digits.lstrip("0")
             if cc and not digits.startswith(cc):
                 full = f"{cc}{digits}"
             else:
                 full = digits
+        # Quita el 0 de marcación local si vino después del código de país
+        # (p. ej. +593 09 8480 3554 -> 593984803554).
+        if cc and full.startswith(cc) and len(full) > len(cc) and full[len(cc)] == "0":
+            full = f"{cc}{full[len(cc) + 1:]}"
         if len(full) < 8 or len(full) > 15:
             return None
         return full
