@@ -1,6 +1,6 @@
 # 13 — Notificaciones WhatsApp con Evolution API
 
-> **Estado vigente — 2026-12-27:** addon `infiniti_notifications` v1.1.0 (`19.0.1.1.0`). Integración con Evolution API v2.3.7 en el VPS (`https://evapi.adtr3s.tech`, instancia `Infiniti`, estado `open`).
+> **Estado vigente — 2026-12-27:** addon `infiniti_notifications` v1.1.1 (`19.0.1.1.1`). Integración con Evolution API v2.3.7 en el VPS (`https://evapi.adtr3s.tech`, instancia `Infiniti`, estado `open`).
 
 ## 1. Objetivo
 
@@ -169,3 +169,6 @@ Marcadores adicionales del resumen: `{summary_date}`, `{orders_count}`, `{orders
 
 - Local: 8 plantillas sembradas (5 previas + 3 nuevas), vistas y vista calendario cargadas sin errores, solicitud de ubicación `sent`, webhook de ubicación y texto actualizando lat/lng/dirección/estado, agenda `scheduled` con URL de mapa y resumen diario generando log WhatsApp `sent` y log correo controlado (sin SMTP local: `error` explicando falta de servidor).
 - Producción: migración `19.0.1.1.0`, webhook configurado en Evolution API y verificado, resumen diario de prueba enviado por WhatsApp al número interno, y prueba de procesamiento de webhook (ubicación + agenda) con rollback de datos de prueba.
+### 7.5 Corrección LID de WhatsApp (v1.1.1)
+
+WhatsApp puede enviar mensajes con `remoteJid` en formato LID (`<id>@lid`) y el número real en `key.remoteJidAlt` (`5939...@s.whatsapp.net`). El procesador del webhook ahora prioriza `remoteJidAlt`/`participantAlt` y solo cae a `remoteJid` si no es LID; `participant`/`sender` se usan como respaldo. Si la ubicación llega de un número sin pedido confirmado asociado, se registra en **Configurador → Notificaciones → Historial** con evento **Ubicación recibida sin pedido asociado** (`delivery_location_unmatched`, estado `skipped`) con teléfono, coordenadas y enlace de mapa, sin sobreescribir pedidos de otros clientes.
