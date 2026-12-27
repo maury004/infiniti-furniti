@@ -1,6 +1,6 @@
 {
   "name": "Infiniti Furniti Notifications",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "Infiniti Furniti",
   "summary": "Notificaciones WhatsApp/correo, resumen diario, ubicación y agenda de entregas",
   "category": "Website/eCommerce",

@@ -788,6 +788,60 @@ class InfinitiNotification(models.Model):
         return None, None
 
     @api.model
+    def _sender_phone_from_key(self, key, item, country_code):
+        candidates = []
+        for container in (key, item):
+            if not isinstance(container, dict):
+                continue
+            for field_name in (
+                "remoteJidAlt",
+                "participantAlt",
+                "remoteJid",
+                "participant",
+                "sender",
+            ):
+                value = container.get(field_name)
+                if value:
+                    candidates.append(str(value))
+        for candidate in candidates:
+            if candidate.endswith("@g.us") or candidate.endswith("@lid"):
+                continue
+            local = candidate.split("@")[0].split(":")[0]
+            if not local.isdigit():
+                continue
+            phone = self._normalize_phone(local, country_code)
+            if phone:
+                return phone
+        return None
+
+    @api.model
+    def _log_unmatched_location(self, phone, lat, lng, address, source, message_id):
+        body_parts = [f"Ubicación recibida de +{phone} sin pedido asociado."]
+        if address:
+            body_parts.append(f"Dirección / referencia: {address}")
+        if lat is not None and lng is not None:
+            body_parts.append(f"Coordenadas: {lat}, {lng}")
+            body_parts.append(f"Mapa: https://www.google.com/maps?q={lat},{lng}")
+        if message_id:
+            body_parts.append(f"ID de mensaje: {message_id}")
+        return self.sudo().create(
+            {
+                "event": "delivery_location_unmatched",
+                "channel": "whatsapp",
+                "recipient_type": "admin",
+                "phone": phone,
+                "body": "\n".join(body_parts),
+                "state": "skipped",
+                "attempts": MAX_ATTEMPTS,
+                "last_error": (
+                    "No hay un pedido confirmado con ese teléfono; "
+                    f"ubicación recibida por {source} sin asignar."
+                ),
+                "company_id": self.env.company.id,
+            }
+        )
+
+    @api.model
     def _handle_evolution_webhook(self, payload):
         event = str(payload.get("event") or "").replace("_", ".").lower()
         if event != "messages.upsert":
@@ -803,11 +857,7 @@ class InfinitiNotification(models.Model):
             key = item.get("key") or {}
             if key.get("fromMe"):
                 continue
-            remote_jid = str(key.get("remoteJid") or item.get("sender") or "")
-            if not remote_jid or remote_jid.endswith("@g.us"):
-                continue
-            sender = remote_jid.split("@")[0].split(":")[0]
-            phone = self._normalize_phone(sender, country_code)
+            phone = self._sender_phone_from_key(key, item, country_code)
             if not phone:
                 continue
             kind, content = self._extract_message_content(item.get("message") or {})
@@ -831,6 +881,16 @@ class InfinitiNotification(models.Model):
                 )
                 if order:
                     handled.append((order.id, "location"))
+                else:
+                    self._log_unmatched_location(
+                        phone,
+                        lat,
+                        lng,
+                        address,
+                        "whatsapp_location",
+                        key.get("id"),
+                    )
+                    handled.append(("unmatched", "location"))
             elif kind == "text":
                 order = self._record_delivery_location(
                     phone,

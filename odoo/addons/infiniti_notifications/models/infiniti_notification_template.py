@@ -10,6 +10,7 @@ EVENT_SELECTION = [
     ("delivery_location_request", "Solicitud de ubicación de entrega (cliente)"),
     ("daily_orders_summary_whatsapp", "Resumen diario de pedidos (WhatsApp)"),
     ("daily_orders_summary_email", "Resumen diario de pedidos (correo)"),
+    ("delivery_location_unmatched", "Ubicación recibida sin pedido asociado"),
     ("custom", "Mensaje personalizado / prueba"),
 ]
 
