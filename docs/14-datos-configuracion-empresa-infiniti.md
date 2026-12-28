@@ -22,6 +22,8 @@
 | Webhook de ubicación | `https://taller.adtr3s.tech/evolution/webhook/<token>` | Configurado en Evolution API |
 | Moneda base actual | USD (configurable) | Por confirmar si facturas en otra moneda |
 | Impuesto actual del catálogo | 15 % (impuesto por defecto de Odoo) | Por confirmar según tu régimen fiscal |
+| Correo saliente SMTP | `smtp.hostinger.com:587` STARTTLS estricto · cuenta `contacto@adtr3s.tech` | Configurado en Odoo; contraseña guardada solo en Odoo |
+| Correo de empresa / resumen diario | `contacto@adtr3s.tech` | Configurado y probado con envío real |
 
 ---
 
@@ -159,12 +161,12 @@
 
 | Campo | Respuesta | Nota |
 | --- | --- | --- |
-| Servidor SMTP (host) | `[ ... ]` | **Pendiente**: hoy no hay SMTP en Odoo |
-| Puerto / cifrado (SSL/TLS) | `[ ... ]` | `[ ... ]` |
-| Usuario SMTP | `[ ... ]` | `[ ... ]` |
-| Contraseña / app password SMTP | `[ ... ]` | Se carga en Odoo, no en el repositorio |
-| Correo remitente (`From`) | `[ ... ]` | Debe coincidir con el dominio/autenticación |
-| Correos destinatarios del resumen diario | `[ ... ]` | **Pendiente**; hoy el resumen por correo queda omitido |
+| Servidor SMTP (host) | `smtp.hostinger.com` | Configurado en Odoo |
+| Puerto / cifrado (SSL/TLS) | `587` · STARTTLS con validación de certificado | Configurado (465 no disponible desde el VPS) |
+| Usuario SMTP | `contacto@adtr3s.tech` | Configurado en Odoo (`ir.mail_server`) |
+| Contraseña / app password SMTP | `[ configurada en Odoo ]` | No se documenta ni versiona en el repositorio |
+| Correo remitente (`From`) | `Infiniti Furniti <contacto@adtr3s.tech>` | Configurado y verificado con prueba de recepción |
+| Correos destinatarios del resumen diario | `contacto@adtr3s.tech` | Toma el correo de la empresa; se puede cambiar en Ajustes |
 | ¿Resumen diario por WhatsApp? | `[ ] Sí  [ ] No` | Activo; destinatario actual `593963777289` |
 | Hora preferida del resumen diario | `[ ... ]` | El cron corre cada 24 h |
 | Plantillas de mensajes a personalizar | `[ ... ]` | 8 plantillas disponibles |
